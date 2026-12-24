@@ -39,7 +39,7 @@ install -Dm644 LICENSE "$root/usr/share/doc/laterstep-session/copyright"
 install -Dm644 third_party/Smithay-MIT.txt "$root/usr/share/doc/laterstep-session/Smithay-MIT.txt"
 install -Dm755 packaging/laterstep-check "$root/usr/bin/laterstep-check"
 doc="$root/usr/share/doc/laterstep-session"
-install -m644 docs/quickstart.{ja,en}.md "$doc/"
+install -m644 docs/quickstart.{ja,en}.md docs/quickstart.ja.svg "$doc/"
 python3 packaging/notices.py | gzip -n -9 >"$doc/dependencies.txt.gz"
 mkdir -m755 "$root/DEBIAN"
 echo 'Source: laterstep

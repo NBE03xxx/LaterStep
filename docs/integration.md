@@ -17,7 +17,7 @@ sudo apt install swaylock
 | 基本描画・キーボード | `libegl1 libgles2 libwayland-client0 libxkbcommon0 xkb-data` | 対応する描画ドライバーも必要 |
 | 日本語表示・外観 | `fonts-noto-cjk yaru-theme-gtk yaru-theme-icon qt6-gtk-platformtheme` | 日本語フォントやテーマは代替可能 |
 | 直接出力 | `libseat1 libinput10 libudev1 libpixman-1-0 libgbm1` | Ubuntu の systemd-logind または seatd を使用。logind があれば seatd デーモンの追加は不要 |
-| GDM からのサービス起動 | `dbus-bin systemd xdg-desktop-portal xdg-desktop-portal-gtk` | [Wayland 表示先の登録と GTK ポータル](gdm.md#デスクトップサービスの起動) |
+| GDM からのサービス起動 | `dbus-bin systemd xdg-desktop-portal xdg-desktop-portal-gtk` | [Wayland 表示先の登録と GTK ポータル](gdm-validation.md#デスクトップサービスの起動) |
 | PC の電源操作 | `systemd` | 直接出力時に /usr/bin/systemctl を使用。スリープには swaylock も必要 |
 | 音量と消音 | `wireplumber pipewire pipewire-bin` | wpctl で既定の出力を操作し、pw-dump で変更を検出する |
 | 内蔵画面の明るさ | `systemd` | logind の SetBrightness と /sys/class/backlight を使用 |
@@ -230,7 +230,7 @@ GNOME 上で試験版 `target/laterstep-smoke` を準備し、`bash scripts/powe
 
 同日、tty3 の実機試験（`session-seat.sh center`）にて、AMD Radeon 860M の GPU 描画で内蔵画面 eDP-1（1920×1200、60 Hz、1倍）に直接出力した。ログは `lock=presented` → `sleep=prepare locked=true` → `sleep=shield-visible` → `sleep=returned locked=true` → `lock=unlocked` の順で、復帰後までロックを維持した。累積スリープ時間は7.81秒で、試験は正常終了した（`exit=0`）。操作者は Clip と Control Center の新しいアイコンの外観と操作感を良好と評価し、復帰後もロックが維持され、解除できたことを確認した。
 
-[GDM 経由の実機試験](gdm.md#2026年12月18日の実機試験結果)でログアウト、再起動、シャットダウンを確認した。QEMU 内での S3 復帰試験は、Control Center とは別の経路を使用する。
+[GDM 経由の実機試験](gdm-validation.md#2026年12月18日の実機試験結果)でログアウト、再起動、シャットダウンを確認した。QEMU 内での S3 復帰試験は、Control Center とは別の経路を使用する。
 
 ### 外部モニターがない環境での2画面試験（2026年12月18日）
 

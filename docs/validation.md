@@ -16,7 +16,7 @@ bash scripts/check-source.sh
 
 | 対象 | 手順・結果 |
 |---|---|
-| 導入と更新 | [新規インストール](clean-install.md)・[パッケージの導入と削除](distribution.md)・[GDM と電源操作](gdm.md) |
+| 導入と更新 | [新規インストール](clean-install.md)・[パッケージの導入と削除](distribution.md)・[GDM と電源操作](gdm-validation.md) |
 | デスクトップ操作 | [メニュー](menu-system.md)・[検索と日本語変換](launcher.md)・[設定の保存](desktop-settings.md)・[GTK 4 の窓](headerbar-study.md) |
 | アプリと入力 | [互換性](compatibility.md)・[日本語入力](input.md)・[ブラウザーとファイル転送](phase15.md)・[多言語表示](localization.md) |
 | 画面と機器 | [直接出力と複数画面](integration.md#物理出力の直接制御とホットプラグ)・[画面と入力](equipment.md)・[画面共有](integration.md#画面共有の試作) |
