@@ -667,6 +667,15 @@ impl App {
         grid
     }
 
+    fn duplicate_pin(&self, d: &IconDrag, scope: usize) -> Option<usize> {
+        if !matches!(d.action, Control::Pin(source, _) if source != scope) {
+            return None;
+        }
+        self.shell.pins.0[scope]
+            .iter()
+            .position(|id| id == &d.icon.0)
+    }
+
     // Use the same geometry for the drag preview and the button release.
     fn pin_target(&self, d: &IconDrag) -> Option<(usize, Pos)> {
         if !d.moved {
@@ -1293,7 +1302,10 @@ impl App {
                 {
                     target.label.active = true;
                 }
-                if !self.shell.dock_folded && d.targets_dock() {
+                if !self.shell.dock_folded
+                    && d.targets_dock()
+                    && self.duplicate_pin(d, pins::GLOBAL).is_none()
+                {
                     if let Some(slot) = self.dock_target().free() {
                         tiles.push(Tile::new(
                             slot.x,
@@ -1338,7 +1350,15 @@ impl App {
                             t.label.active = true;
                         }
                     }
-                    slot
+                    if let Some(i) = self.duplicate_pin(d, scope) {
+                        // Don't preview a second registration in an empty cell.
+                        tiles
+                            .iter()
+                            .find(|t| t.action == Control::Pin(scope, i))
+                            .map_or(d.pos - Pos::from((side() / 2, side() / 2)), |t| t.rect.loc)
+                    } else {
+                        slot
+                    }
                 } else {
                     d.pos - Pos::from((side() / 2, side() / 2))
                 };
@@ -2737,6 +2757,11 @@ impl App {
                         self.shell.pins.0[n].len()
                     );
                 }
+            } else if matches!(d.action, Control::Pin(..)) {
+                self.local_notice(
+                    if n == pins::GLOBAL { "Dock" } else { "Clip" },
+                    "同じアプリが登録済みのため、両方のピンを残しました",
+                );
             }
             let entries = &self.shell.pins.0[n];
             if let Some(i) = entries.iter().position(|s| s == &id) {
@@ -3051,6 +3076,10 @@ impl App {
         assert_eq!(self.panel_span(&self.areas, Clip), side());
         plain(self, clip, clip, true);
         assert_eq!(self.panel_span(&self.areas, Clip), 2 * side());
+        // Cross-panel drags move the pin. Return it before testing the Dock handle.
+        plain(self, (102, 34).into(), (w - 34, 34).into(), false);
+        assert!(self.shell.pins.0[self.workspace].is_empty());
+        assert_eq!(self.shell.pins.cells(pins::GLOBAL), saved);
         println!("PASS outer drag, seam cursor, Clip click and two-dimensional grid");
         self.reset_reveal();
         let from = Pos::from((w - 34, 34));
@@ -3116,9 +3145,78 @@ impl App {
                     let pos = self.group_track(panel).pos(0, 0) + Pos::from((34, 34));
                     assert_eq!(self.control(pos).and_then(Control::panel), Some(panel));
                 }
+                let center = Pos::from((side() / 2, side() / 2));
+                let from = self.dock_target().position(0).unwrap() + center;
+                let to = self.clip_track().pos(side(), 0) + center;
+                plain(self, from, to, false);
+                assert!(self.shell.pins.0[pins::GLOBAL].is_empty());
+                assert_eq!(
+                    self.shell.pins.cells(self.workspace),
+                    [pins::Cell::new(0, 1)]
+                );
+                plain(self, to, from, false);
+                assert!(self.shell.pins.0[self.workspace].is_empty());
+                assert_eq!(self.shell.pins.cells(pins::GLOBAL), saved);
                 self.reset_reveal();
             }
         }
+        let mut settings = original;
+        settings.layout.move_to(Dock, Left, 0);
+        self.apply_preferences(settings);
+        fit_icons(80, &self.areas);
+        self.reveal.all = true;
+        let path = pins::path();
+        let ws = self.workspace;
+        for (scope, id, col, row) in [
+            (pins::GLOBAL, "a", 2, 2),
+            (pins::GLOBAL, "b", 1, 1),
+            (ws, "c", 1, 0),
+            (ws, "d", 0, 1),
+            (ws, "e", 0, 2),
+        ] {
+            self.shell
+                .pins
+                .place(&path, scope, id, pins::Cell::new(col, row))
+                .unwrap();
+        }
+        let center = Pos::from((40, 40));
+        let from = self.dock_target().position(1).unwrap() + center;
+        let to = self.clip_track().pos(80, 1) + center;
+        plain(self, from, to, false);
+        assert!(!self.shell.pins.0[pins::GLOBAL].iter().any(|id| id == "a"));
+        assert_eq!(self.shell.pins.0[ws].last().unwrap(), "a");
+        plain(self, to, from - Pos::from((80, 0)), false);
+        assert_eq!(self.shell.pins.0[pins::GLOBAL].last().unwrap(), "a");
+        assert_eq!(self.shell.pins.0[ws], ["c", "d", "e"]);
+        assert_eq!(pins::Pins::load(&path).unwrap(), self.shell.pins);
+        self.shell
+            .pins
+            .place(&path, ws, "a", pins::Cell::new(1, 1))
+            .unwrap();
+        self.dirty = true;
+        let saved = std::fs::read(&path).unwrap();
+        let dock_pin = from - Pos::from((80, 0));
+        for (start, existing, scope) in [(dock_pin, to, ws), (to, dock_pin, pins::GLOBAL)] {
+            let empty = self.pin_grid(scope).free().unwrap() + center;
+            self.motion(start.to_f64(), time);
+            self.button(start.to_f64(), LEFT, ButtonState::Pressed, time);
+            self.motion(empty.to_f64(), time);
+            let tiles = self.panels();
+            let ghost = tiles
+                .iter()
+                .find(|t| t.action == Control::Hint && t.label.icon.is_some())
+                .unwrap();
+            assert!(ghost.rect.contains(existing));
+            assert!(!tiles
+                .iter()
+                .any(|t| t.label.text == "＋" && t.rect.contains(empty)));
+            self.button(empty.to_f64(), LEFT, ButtonState::Released, time);
+            assert_eq!(std::fs::read(&path).unwrap(), saved);
+            assert_eq!(pins::Pins::load(&path).unwrap(), self.shell.pins);
+        }
+        println!("PASS left Dock and right Clip, 80px branches, duplicate preview and reload");
+        fit_icons(SIDE, &self.areas);
+        self.reset_reveal();
         for corner in 0..4 {
             let mut settings = original;
             settings.layout.corner = corner;

@@ -52,13 +52,15 @@ D          D
 
 「＋」は右端の列で最初に空いている枠を示す。左下や Clip から既存のピンに重ねても、この枠に追加する。ページが埋まっている場合は既存のピンの上で離す。登録先のページに切り替わり、既存のピンは置き換わらない。同じアプリを再度ドロップすると登録済みのページを開く。
 
-実行中の窓は残る。Clip から Dock、Dock から Clip へピンを移すと、元のマスが空き、他のピンの位置は変わらない。移動先に同じアプリがあれば両方の登録を残す。Esc または対象外の場所で離すと取り消す。Dock のピン同士を重ねる操作は従来どおり並べ替えになる。
+実行中の窓は残る。Clip から Dock、Dock から Clip へピンを移すと、元のマスが空き、他のピンの位置は変わらない。移動先に同じアプリがあれば、表示中の登録済みピンにドラッグの予告を重ねる。離すと両方の登録と個別設定を残し、理由を短い通知で知らせる。片方だけ残すには、不要な側を右クリックして登録解除を選び、確認する。Esc または対象外の場所で離すと取り消す。Dock のピン同士を重ねる操作は従来どおり並べ替えになる。
 
 従来の `~/.config/laterstep/pins` は右端の列に従来の順で読み込む。保存時は従来の登録行に加えて `@dock アプリID 列 行` を記録する。右上を (0, 0) とし、左と下へそれぞれ 68 論理ピクセルずつ進む。画面が狭くなったときは収まらない列のピンを一時的に右端の空き枠に表示する。高さが足りなければページを切り替える。画面構成の変更だけでは保存位置を書き換えない。
 
 Window Maker の [Dock](https://www.windowmaker.org/docs/guidedtour/dock.html) と [Clip](https://www.windowmaker.org/docs/guidedtour/clip.html)、[dock.c](https://github.com/window-maker/wmaker/blob/master/src/dock.c) の `wDockSnapIcon` と `wDockDetach` を調べた。参照した版では通常の Dock は縦一列で、Clip は縦横の位置と近接を判定する。LaterStep ではこの考え方を共通 Dock にも適用し、辺で接する枠への吸着と、解除対象だけを外す処理を Rust で実装した。
 
 Window Maker の [appicon.c](https://github.com/window-maker/wmaker/blob/master/src/appicon.c) と [dock.c](https://github.com/window-maker/wmaker/blob/master/src/dock.c) で、ドラッグ中に `wDockSnapIcon` で吸着位置を求めて表示する処理を参照した。LaterStep では登録先の目印と吸着したアイコンを表示し、ドロップ時にピンを追加する。
+
+`LATERSTEP_PLACEMENT_TEST=1 bash scripts/rootless.sh lazy` で、左右・下辺の全6通りでピンを往復させた。左の Dock と右の Clip に80論理ピクセルのピンを縦横に並べた仮想画面では、重複時の予告位置と、両方向で保存ファイルが変化しないことも確認した。
 
 ## Dockのピン留め解除
 
