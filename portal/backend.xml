@@ -1,0 +1,37 @@
+<node>
+  <interface name="org.freedesktop.impl.portal.Settings">
+    <property name="version" type="u" access="read"/>
+    <signal name="SettingChanged">
+      <arg type="s"/><arg type="s"/><arg type="v"/>
+    </signal>
+    <method name="Read">
+      <arg type="s" direction="in"/><arg type="s" direction="in"/>
+      <arg type="v" direction="out"/>
+    </method>
+    <method name="ReadAll">
+      <arg type="as" direction="in"/>
+      <arg type="a{sa{sv}}" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.freedesktop.impl.portal.ScreenCast">
+    <property name="version" type="u" access="read"/>
+    <property name="AvailableSourceTypes" type="u" access="read"/>
+    <property name="AvailableCursorModes" type="u" access="read"/>
+    <method name="CreateSession">
+      <arg type="o" direction="in"/><arg type="o" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/>
+      <arg type="u" direction="out"/><arg type="a{sv}" direction="out"/>
+    </method>
+    <method name="SelectSources">
+      <arg type="o" direction="in"/><arg type="o" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/>
+      <arg type="u" direction="out"/><arg type="a{sv}" direction="out"/>
+    </method>
+    <method name="Start">
+      <arg type="o" direction="in"/><arg type="o" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/>
+      <arg type="u" direction="out"/><arg type="a{sv}" direction="out"/>
+    </method>
+  </interface>
+  <interface name="org.freedesktop.impl.portal.Session">
+    <method name="Close"/><signal name="Closed"/>
+  </interface>
+  <interface name="org.freedesktop.impl.portal.Request"><method name="Close"/></interface>
+</node>

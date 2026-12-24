@@ -1,0 +1,82 @@
+# 第10段階　配布と導入環境
+
+対象は Ubuntu 26.04 の GDM を備えた PC。まずローカル試験用の Debian パッケージを整備する。一般公開の時期と移行先は所有者が決める。
+
+1. 新規環境。Ubuntu のパッケージ一覧と空の導入済み一覧から依存関係を解決する。実際の新規 OS での起動とは区別する。
+2. 導入・更新・削除。独立した dpkg 管理領域で旧版、新版、削除、再導入を確認する。既存セッションと個人設定を保持する。
+3. 依存関係。本体の共有ライブラリを検出し、動的に読み込むライブラリと外部コマンドを補う。機能別の追加パッケージを案内する。
+4. マニュアル。ログイン、基本操作、障害時の戻り方、更新と削除を同梱する。
+5. 多言語化。ログイン画面、起動時の案内、手引きと導入確認から日本語・英語に対応する。デスクトップ本体の翻訳は別途進める。
+6. 安全性。パッケージの所有者、権限、配置先、管理スクリプトの有無を点検する。試験で実機のサービスや設定を変更しない。
+7. ライセンス。LaterStep と Smithay の表示を保ち、ビルドに使った Rust の依存関係と取得できたライセンス文書を一覧にする。不足分を公開前に確認する。
+8. バージョン。Cargo の版番号を基準にローカル試験版を識別し、更新順、同一条件での再作成とチェックサムを検証する。
+
+ローカル試験後は[第11〜17段階](release-plan.md)でソースと配布物を個別に点検する。
+
+## Ubuntu 26.04 への導入
+
+GDM と既存の Ubuntu セッションを残して、LaterStep を選択肢に追加する。Ubuntu のパッケージ一覧に universe を含める。手元で作成したパッケージを使い、以下はプロジェクトのルートで実行する。ビルド済みなら Rust は不要。
+
+```sh
+(cd target && sha256sum -c laterstep-session.deb.sha256)
+apt-get -s install ./target/laterstep-session.deb
+sudo apt install ./target/laterstep-session.deb
+laterstep-check
+```
+
+新規導入では推奨パッケージも導入すると日本語フォント、IBus、Mozc とトレイ用のライブラリがそろう。導入済みの環境で更新対象を絞る場合は [GDM の手順](gdm.md#導入)を使う。認証には swaylock を必須にしている。音量・ネットワーク・Bluetooth などは[機能別の依存関係](integration.md#ubuntuで利用するパッケージ)を参照。
+
+`laterstep-check` は一般ユーザーで実行し、パッケージの登録とファイルの整合性、GDM の起動項目、実行権限、認証に必要なファイルを確認する。必須項目の失敗は終了値1。任意項目は未導入でも終了値0。実際の認証や機器の操作は行わない。英語表示は `LC_ALL=C laterstep-check`。導入後に読める手引きは以下の2件。
+
+- [日本語](quickstart.ja.md) は `/usr/share/doc/laterstep-session/quickstart.ja.md`
+- [English](quickstart.en.md) は `/usr/share/doc/laterstep-session/quickstart.en.md`
+
+[新規 Ubuntu での導入試験](clean-install.md)では、導入前から表示中の GDM に歯車が現れない場合があった。利用者を選んでも LaterStep を選べず、`laterstep-check` の必須項目に問題がない場合は、作業を保存して再起動し、改めて確認する。
+
+### 更新後の実機確認
+
+1. 更新前に手元の旧版 deb を保管する。更新直後に `laterstep-check` と `dpkg-query -W laterstep-session` を実行する。起動中のプロセスはそのままなので、次のログインから新しい本体が動く。
+2. 作業を保存してログアウトし、GDM に Ubuntu と LaterStep が残っていることを確認する。LaterStep にログインし、Dock・Clip・背景・ワークスペース設定が保持されていることを確認する。
+3. ターミナルとエディターを開き、日本語の変換・確定、デスクトップ設定の表示を確認する。作業を保存してログアウトし、GDM から再度ログインする。通常の更新確認に削除や電源操作は必要ない。
+4. 起動に失敗した場合は GDM で Ubuntu を選び、[セッションログ](gdm.md)と `laterstep-check` の結果を確認する。必要なら Ubuntu から `sudo apt remove laterstep-session` で登録を解除する。旧版に戻す場合は保存した旧版の場所を指定し、`sudo apt install --allow-downgrades ./previous.deb` の変更対象を確認する。個人設定は自動的には以前の内容に戻らない。
+
+## 作成と受け入れ試験
+
+[ビルド環境](integration.md#物理出力の直接制御とホットプラグ)に加え、dpkg-dev、desktop-file-utils、Python 3.11 以上、gzip を用意する。直接リンクするライブラリはビルド機に Ubuntu のパッケージとして導入し、dpkg-shlibdeps が最低版を取得できるようにする。試験には fakeroot、Ubuntu の標準の ubuntu.sources と更新済みの APT 一覧が必要。仮想起動には [Weston と GTK 4](stability.md#再現手順)を使う。
+
+```bash
+# 旧版があれば先に別名で保管する。初回はこの行を省く。
+cp target/laterstep-session.deb target/previous.deb
+bash scripts/build-session.sh
+# 初回は末尾の引数を省く。試験対象は自分で作成した deb に限る。
+bash scripts/test-session-package.sh target/previous.deb
+bash scripts/stability-run.sh package 5
+```
+
+パッケージ試験は sudo を使わず、一時ルートを明示した dpkg と fakeroot で実行する。依存パッケージはホストの登録情報だけを複製し、認証用ファイルと Xwayland は一時ルートへコピーする。既存のセッションと個人設定には確認用ファイルを使う。APT の空の登録一覧での解決、隔離領域でのパッケージ操作、仮想画面での起動を別々に判定する。実際の新規 Ubuntu への導入と GDM のログインは別の試験である。
+
+### 版番号と内容の確認
+
+- `Cargo.toml` の版番号に `~localYYYYMMDDhhmmss`（UTC）を付ける。例として `0.1.0~local20261220011928` は同じ系列の古い試験版より新しく、`0.1.0` より前になる。異なる内容に同じ版を再使用しない。
+- 同じ入力・ツールチェーンで同一版を再作成する場合に限り、環境変数 `SOURCE_DATE_EPOCH` に同じ UNIX 秒を指定する。ビルド時にホームとソースの絶対パスを置き換える。
+- SHA-256 は手元のファイルの照合用で、配布元の認証は行わない。パッケージのファイル一覧、権限、管理スクリプトの不在、導入後の変更検出を試験する。自動的なサービスの再起動は行わない。
+- `/usr/share/doc/laterstep-session/` に LaterStep の copyright、Smithay-MIT.txt、Rust のビルド用依存を含む dependencies.txt.gz を同梱する。追加取得した文書と参照先は [sources.txt](../third_party/cargo/sources.txt) に記録した。更新時は `zgrep ' REVIEW$' /usr/share/doc/laterstep-session/dependencies.txt.gz` を確認する。
+
+### 2026年12月20日の検証結果
+
+Ubuntu 26.04.1、amd64、試験版 `0.1.0~local20261220011928`。
+
+| 試験 | 結果 |
+|---|---|
+| 空の導入済み一覧での APT 解決 | 推奨なし341件、推奨あり452件。いずれも本体を含む |
+| 既存PCでの更新予測 | 推奨なしで本体のみ更新、追加・削除0件 |
+| 隔離した dpkg 操作 | 旧版からの更新、手引きの変更検出、修復、削除、再導入、完全削除が成功。別セッションと設定を保持 |
+| 本体と表示 | 共有ライブラリの未解決なし。deb から展開した本体に GTK 4 が接続し、仮想画面1280×800、等倍を確認 |
+| 再作成 | 同じビルド環境と SOURCE_DATE_EPOCH で2回作成し、deb の全バイトが一致 |
+| ライセンス資料 | Rust の依存172件中167件で文書を収集。残る5件は MIT 表記があるが、使用リビジョンに独立したライセンス文書を確認できなかった |
+
+公開前の確認事項は drm-fourcc、libseat、libseat-sys、pixman、pixman-sys の表示内容、依存全体の再配布条件、新規 OS での導入・起動、デスクトップ本体の翻訳、配布元の認証と公開版番号の決定。今回の試験版は LAN 内での検証用とする。
+
+### 第11段階の追加点検
+
+[公開前の点検記録](publication-audit.md)と[依存関係一覧](cargo-audit.tsv)に、Ubuntu 用172件と構成外103件を区別して記録した。試験版 `0.1.0~local20261220041310` では下位フォルダーの表示、プロトコルの権利表示、option-ext のソースを追加した。隔離した更新・修復・削除・再導入試験と同梱文書の照合に合格。実機の更新は不要。使用版の表示確認が残る5件は REVIEW のまま維持した。

@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Loading</title>
+<style>video { width: 100vw; height: 100vh } body { margin: 0 }</style>
+<video src="sample.webm" muted loop autoplay></video>
+<script>
+const video = document.querySelector("video");
+video.onplaying = () => { document.title = "VideoReady" };
+document.onclick = () => document.fullscreenElement
+    ? document.exitFullscreen() : video.requestFullscreen();
+document.onfullscreenchange = () => {
+    if (!document.fullscreenElement) {
+        document.title = "VideoReady";
+        return;
+    }
+    let frames = 0;
+    function frame() {
+        if (++frames === 12) document.title = "VideoPlaying";
+        else video.requestVideoFrameCallback(frame);
+    }
+    video.requestVideoFrameCallback(frame);
+};
+</script>

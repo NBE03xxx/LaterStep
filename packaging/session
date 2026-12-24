@@ -1,0 +1,18 @@
+#!/bin/sh
+# GDM starts this launcher as the authenticated user on the assigned seat.
+set -eu
+if [ "$(id -u)" = 0 ] || [ -n "${DISPLAY-}${WAYLAND_DISPLAY-}${WAYLAND_SOCKET-}" ]; then
+    case "${LC_ALL:-${LC_MESSAGES:-${LANG:-C}}}" in
+        ja*) echo "ログイン画面で LaterStep を選択してください。" >&2 ;;
+        *) echo "Select LaterStep at the login screen." >&2 ;;
+    esac
+    exit 1
+fi
+if [ -z "${XKB_DEFAULT_LAYOUT-}" ] && [ -r /etc/default/keyboard ]; then
+    layout=$(sed -n 's/^XKBLAYOUT="\([a-zA-Z0-9_,+-]*\)"$/\1/p' /etc/default/keyboard)
+    if [ -n "$layout" ]; then export XKB_DEFAULT_LAYOUT="$layout"; fi
+fi
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=LaterStep
+export LIBSEAT_BACKEND=logind LATERSTEP_SESSION=1
+unset WAYLAND_DEBUG LATERSTEP_STATS LATERSTEP_TRACE_MOVE LATERSTEP_LATENCY
+exec /usr/libexec/laterstep/laterstep --drm

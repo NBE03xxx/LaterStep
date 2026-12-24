@@ -1,0 +1,406 @@
+//! Only the locker spawned on a private Wayland socket may bind ext-session-lock.
+use super::*;
+use smithay::{
+    delegate_session_lock,
+    reexports::wayland_server::protocol::wl_output::WlOutput,
+    wayland::session_lock::{
+        LockSurface, SessionLockHandler, SessionLockManagerState, SessionLocker,
+    },
+};
+use std::{
+    os::unix::net::UnixStream,
+    process::{Child, Command, Stdio},
+    sync::atomic::{AtomicBool, Ordering},
+};
+
+pub struct Lock {
+    manager: SessionLockManagerState,
+    pub requested: bool,
+    pub failed: bool,
+    pub sleeping: bool,
+    pub delay: Option<OwnedFd>,
+    pub active: bool,
+    pub confirmation: Option<SessionLocker>,
+    surfaces: Vec<(Output, LockSurface, bool)>,
+    child: Option<Child>,
+    closed: Arc<AtomicBool>,
+    retried: bool,
+}
+impl Lock {
+    pub fn new(dh: &smithay::reexports::wayland_server::DisplayHandle) -> Self {
+        Self {
+            manager: SessionLockManagerState::new::<App, _>(dh, |c| {
+                c.get_data::<ClientState>()
+                    .is_some_and(|s| s.locker_closed.is_some())
+            }),
+            requested: false,
+            failed: false,
+            sleeping: false,
+            delay: None,
+            active: false,
+            confirmation: None,
+            surfaces: vec![],
+            child: None,
+            closed: Arc::default(),
+            retried: false,
+        }
+    }
+    // Only poll between socket closure and process exit. A live locker needs
+    // no periodic wakeups. Never infer authentication from an exit status.
+    pub fn reap_timeout(&self) -> Option<std::time::Duration> {
+        (self.child.is_some() && !self.sleeping && self.closed.load(Ordering::Acquire))
+            .then_some(std::time::Duration::from_millis(100))
+    }
+    pub fn check_locker(&mut self) {
+        if self.reap_timeout().is_none() {
+            return;
+        }
+        if let Some(child) = &mut self.child {
+            match child.try_wait() {
+                Ok(None) => return,
+                Ok(Some(_)) => self.child = None,
+                Err(_) => {
+                    self.closed.store(false, Ordering::Release);
+                    return;
+                }
+            }
+        }
+        if self.active && !self.retried {
+            self.retried = true;
+            self.requested = true;
+            println!("lock=retry");
+        }
+    }
+    pub fn ready(&self, layout: &[(String, f64)]) -> bool {
+        !layout.is_empty()
+            && layout.iter().all(|(name, _)| {
+                self.surfaces
+                    .iter()
+                    .any(|(o, s, reported)| o.name() == *name && *reported && s.alive())
+            })
+    }
+    pub fn present(&mut self) {
+        #[cfg(feature = "kms")]
+        if self.delay.is_some() {
+            // Compare with the observer's boot/monotonic offset before releasing logind.
+            use smithay::reexports::rustix::time::{clock_gettime, ClockId};
+            let boot = clock_gettime(ClockId::Boottime);
+            let mono = clock_gettime(ClockId::Monotonic);
+            let slept_ms = (boot.tv_sec - mono.tv_sec) * 1000
+                + (boot.tv_nsec - mono.tv_nsec) as i64 / 1_000_000;
+            println!("sleep=shield-visible slept_ms={slept_ms}");
+        }
+        self.delay = None;
+        if let Some(confirm) = self.confirmation.take() {
+            confirm.lock();
+            println!("lock=presented");
+        }
+    }
+    pub fn surface(&self, name: &str) -> Option<&WlSurface> {
+        self.surfaces
+            .iter()
+            .find(|(o, s, _)| o.name() == name && s.alive())
+            .map(|(_, s, _)| s.wl_surface())
+    }
+    // Subsequent commits can reflect typing. Log only initial readiness.
+    pub fn note_frame(&mut self, surface: &WlSurface) {
+        for (_, s, reported) in &mut self.surfaces {
+            if !*reported && s.wl_surface() == surface {
+                *reported = true;
+                println!("lock=surface");
+            }
+        }
+    }
+    pub fn configure(&mut self, layout: &[(String, f64)], areas: &[outputs::Area]) {
+        self.surfaces.retain(|(_, s, _)| s.alive());
+        for (output, surface, _) in &self.surfaces {
+            if let Some(i) = layout.iter().position(|(name, _)| name == &output.name()) {
+                let size = areas[i].size;
+                surface
+                    .with_pending_state(|s| s.size = Some((size.w as u32, size.h as u32).into()));
+                surface.send_configure();
+            }
+        }
+    }
+}
+impl Drop for Lock {
+    fn drop(&mut self) {
+        if let Some(child) = &mut self.child {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+impl App {
+    #[cfg(feature = "kms")]
+    pub fn remove_lock_output(&mut self, removed: &Output) {
+        if !self.lock.active {
+            return;
+        }
+        // A replug can reuse the connector name before the client destroys its old role.
+        self.lock
+            .surfaces
+            .retain(|(output, surface, _)| output != removed && surface.alive());
+        let keyboard = self.seat.get_keyboard().unwrap();
+        if keyboard.current_focus().is_some_and(|focus| {
+            self.lock
+                .surfaces
+                .iter()
+                .any(|(_, s, _)| s.wl_surface() == &focus.0)
+        }) {
+            return;
+        }
+        let focus = self
+            .lock
+            .surfaces
+            .last()
+            .map(|(_, s, _)| x11::Focus::locker(s.wl_surface().clone()));
+        keyboard.set_focus(self, focus, SERIAL_COUNTER.next_serial());
+    }
+
+    pub fn launch_lock(&mut self) -> outputs::Result<()> {
+        self.lock.requested = false;
+        self.lock.failed = false;
+        self.stop_cast("lock");
+        if let Some(child) = &mut self.lock.child {
+            if child.try_wait()?.is_none() {
+                return Ok(());
+            }
+        }
+        let (server, client) = UnixStream::pair()?;
+        let closed = Arc::new(AtomicBool::new(false));
+        self.dh.insert_client(
+            server,
+            Arc::new(ClientState {
+                locker_closed: Some(closed.clone()),
+                ..Default::default()
+            }),
+        )?;
+        #[cfg(not(feature = "smoke-test"))]
+        let program = "/usr/bin/swaylock";
+        #[cfg(feature = "smoke-test")]
+        let program =
+            std::env::var("LATERSTEP_LOCK_TEST").unwrap_or_else(|_| "/usr/bin/swaylock".into());
+        let child = Command::new(program)
+            .args(["-C", "/dev/null", "-c", "142431"])
+            .stdin(Stdio::from(OwnedFd::from(client)))
+            .env("WAYLAND_SOCKET", "0")
+            .env_remove("WAYLAND_DISPLAY")
+            .spawn()?;
+        self.lock.child = Some(child);
+        self.lock.closed = closed;
+        if !self.lock.active {
+            self.lock.retried = false;
+        }
+        self.finish_drag(0);
+        self.shell.gesture = None;
+        self.placement = Default::default();
+        self.shell.super_tap = None;
+        self.close_launcher(false);
+        self.shell.dismiss_menu();
+        self.shell.pressed = None;
+        self.reset_reveal();
+        #[cfg(feature = "kms")]
+        self.screenshot.cancel();
+        self.cleanup_popups(0, true);
+        self.switching = None;
+        self.clear_copy();
+        self.cancel_import();
+        self.lock.active = true;
+        self.lock.surfaces.clear();
+        self.lock.confirmation = None;
+        self.dirty = true;
+        let ptr = self.seat.get_pointer().unwrap();
+        ptr.unset_grab(self, SERIAL_COUNTER.next_serial(), 0);
+        ptr.motion(
+            self,
+            None,
+            &MotionEvent {
+                location: ptr.current_location(),
+                serial: SERIAL_COUNTER.next_serial(),
+                time: 0,
+            },
+        );
+        ptr.frame(self);
+        let keyboard = self.seat.get_keyboard().unwrap();
+        keyboard.change_repeat_info(0, KEY_REPEAT_DELAY);
+        keyboard.unset_grab(self);
+        keyboard.set_focus(self, None, SERIAL_COUNTER.next_serial());
+        println!("lock=shielded");
+        Ok(())
+    }
+}
+impl SessionLockHandler for App {
+    fn lock_state(&mut self) -> &mut SessionLockManagerState {
+        &mut self.lock.manager
+    }
+    fn lock(&mut self, confirmation: SessionLocker) {
+        if self.lock.active {
+            self.lock.confirmation = Some(confirmation);
+            self.dirty = true;
+        }
+    }
+    fn new_surface(&mut self, surface: LockSurface, resource: WlOutput) {
+        if !self.lock.active {
+            return;
+        }
+        let Some(output) = Output::from_resource(&resource) else {
+            return;
+        };
+        let Some(i) = self
+            .layout
+            .iter()
+            .position(|(name, _)| name == &output.name())
+        else {
+            return;
+        };
+        let size = self.areas[i].size;
+        surface.with_pending_state(|s| s.size = Some((size.w as u32, size.h as u32).into()));
+        let focus = x11::Focus::locker(surface.wl_surface().clone());
+        self.lock.surfaces.push((output, surface, false));
+        self.seat.get_keyboard().unwrap().set_focus(
+            self,
+            Some(focus),
+            SERIAL_COUNTER.next_serial(),
+        );
+        self.dirty = true;
+    }
+    fn unlock(&mut self) {
+        if self.lock.active && self.lock.sleeping {
+            println!("lock=early-unlock-rejected");
+            return;
+        }
+        if !self.lock.active || self.lock.confirmation.is_some() {
+            return;
+        }
+        self.lock.surfaces.clear();
+        self.seat
+            .get_keyboard()
+            .unwrap()
+            .change_repeat_info(self.preferences.input.rate, self.preferences.input.delay);
+        self.idle.activity();
+        self.lock.active = false;
+        self.consumed.clear();
+        self.restore_focus();
+        self.dirty = true;
+        println!("lock=unlocked");
+    }
+}
+delegate_session_lock!(App);
+
+// Hold logind's delay inhibitor until the lock frame has reached every CRTC.
+// Virtual seats without logind can still request a manual lock.
+#[cfg(feature = "kms")]
+pub fn watch_sleep(
+    handle: smithay::reexports::calloop::LoopHandle<'static, App>,
+    auto_lock: bool,
+) -> outputs::Result<()> {
+    use gio::{glib, prelude::*};
+    use smithay::reexports::calloop::channel;
+    use std::{cell::RefCell, rc::Rc};
+    const NAME: &str = "org.freedesktop.login1";
+    const PATH: &str = "/org/freedesktop/login1";
+    const MANAGER: &str = "org.freedesktop.login1.Manager";
+    fn inhibit(c: &gio::DBusConnection) -> Option<OwnedFd> {
+        let result = c.call_with_unix_fd_list_sync(
+            Some(NAME),
+            PATH,
+            MANAGER,
+            "Inhibit",
+            Some(
+                &(
+                    "sleep",
+                    "LaterStep",
+                    "Stop sharing and shield outputs",
+                    "delay",
+                )
+                    .to_variant(),
+            ),
+            None,
+            gio::DBusCallFlags::NONE,
+            1500,
+            gio::UnixFDList::NONE,
+            gio::Cancellable::NONE,
+        );
+        match result {
+            Ok((_, Some(fds))) => fds.get(0).ok(),
+            _ => {
+                eprintln!("sleep inhibitor unavailable");
+                None
+            }
+        }
+    }
+    let (tx, rx) = channel::channel::<(bool, Option<OwnedFd>)>();
+    handle.insert_source(rx, move |event, _, app| {
+        if let channel::Event::Msg((sleep, fd)) = event {
+            let phase = if sleep { "prepare" } else { "returned" };
+            println!("sleep={phase} locked={}", app.lock.active);
+            app.idle.activity();
+            app.lock.sleeping = sleep;
+            app.stop_cast("sleep");
+            if sleep && auto_lock {
+                app.lock.delay = fd;
+                app.lock.requested = true;
+            } else {
+                app.lock.delay = None;
+            }
+            app.dirty = true;
+        }
+    })?;
+    std::thread::Builder::new()
+        .name("sleep".into())
+        .spawn(move || {
+            let ctx = glib::MainContext::new();
+            let _ = ctx.with_thread_default(|| {
+                let Ok(c) = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE) else {
+                    return;
+                };
+                c.set_exit_on_close(false);
+                let fd = Rc::new(RefCell::new(None));
+                let slot = fd.clone();
+                let _sub = c.subscribe_to_signal(
+                    Some(NAME),
+                    Some(MANAGER),
+                    Some("PrepareForSleep"),
+                    Some(PATH),
+                    None,
+                    gio::DBusSignalFlags::NONE,
+                    move |signal| {
+                        let Some((sleep,)) = signal.parameters.get::<(bool,)>() else {
+                            return;
+                        };
+                        let _ = tx.send((sleep, slot.borrow_mut().take()));
+                        if !sleep {
+                            *slot.borrow_mut() = inhibit(signal.connection);
+                        }
+                    },
+                );
+                *fd.borrow_mut() = inhibit(&c);
+                glib::MainLoop::new(Some(&ctx), false).run();
+            });
+        })?;
+    Ok(())
+}
+
+#[test]
+fn disconnected_locker_retries_only_once_after_resume() {
+    let display = smithay::reexports::wayland_server::Display::<App>::new().unwrap();
+    let mut lock = Lock::new(&display.handle());
+    lock.active = true;
+    lock.sleeping = true;
+    for attempt in 0..2 {
+        let mut child = Command::new("/bin/true").spawn().unwrap();
+        assert!(child.wait().unwrap().success());
+        lock.child = Some(child);
+        lock.closed.store(true, Ordering::Release);
+        lock.check_locker();
+        assert!(lock.active && !lock.requested && lock.reap_timeout().is_none());
+        lock.sleeping = false;
+        assert!(lock.reap_timeout().is_some());
+        lock.check_locker();
+        assert!(lock.active && lock.child.is_none());
+        assert_eq!(lock.requested, attempt == 0);
+        lock.requested = false;
+        lock.sleeping = true;
+    }
+}

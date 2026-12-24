@@ -1,0 +1,48 @@
+#!/usr/bin/python3 -I
+"""Read-only installation check. No display, activation or privileged access."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ja = (os.getenv("LC_ALL") or os.getenv("LC_MESSAGES") or os.getenv("LANG", "")).startswith("ja")
+package = "laterstep-session"
+parser = argparse.ArgumentParser()
+parser.add_argument("--root", type=Path, default=Path("/"),
+                    help="検査するルート" if ja else "installation root to inspect")
+root = parser.parse_args().root.resolve()
+dpkg = ["/usr/bin/dpkg-query", f"--admindir={root / 'var/lib/dpkg'}"]
+base = root / "usr/libexec/laterstep"
+desktop = root / "usr/share/wayland-sessions/laterstep.desktop"
+failed = False
+
+
+def report(ok, label, required=True):
+    global failed
+    if not ok and required:
+        failed = True
+    state = ("正常" if ja else "OK") if ok else (
+        ("要確認" if ja else "CHECK") if required else ("任意・未導入" if ja else "OPTIONAL"))
+    print(f"[{state}] {label}")
+
+
+query = subprocess.run([*dpkg, "-W", "-f=${db:Status-Status} ${Version}", package],
+                       stdout=subprocess.PIPE, text=True)
+report(query.returncode == 0 and query.stdout.startswith("installed "),
+       f"LaterStep {query.stdout.split()[-1] if query.stdout else '?'}")
+verify = subprocess.run(["/usr/bin/dpkg", f"--root={root}", "--verify", package], stdout=subprocess.PIPE)
+report(verify.returncode == 0 and not verify.stdout, "パッケージの整合性" if ja else "Package integrity")
+if verify.stdout:
+    print(verify.stdout.decode(errors="replace").strip())
+report(desktop.is_file() and "Exec=/usr/libexec/laterstep/session" in desktop.read_text().splitlines(),
+       "ログイン画面の登録" if ja else "Login entry")
+for path in (base / "laterstep", base / "session", root / "usr/bin/Xwayland", root / "usr/bin/swaylock"):
+    report(path.is_file() and os.access(path, os.X_OK), path)
+report(os.access(root / "etc/pam.d/swaylock", os.R_OK), "/etc/pam.d/swaylock")
+for name in ("ibus", "ibus-mozc", "fonts-noto-cjk", "python3-dbus", "wireplumber",
+             "pipewire-bin", "nm-connection-editor", "blueman", "upower", "power-profiles-daemon"):
+    status = subprocess.run([*dpkg, "-W", "-f=${db:Status-Status}", name],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    report(status.stdout == b"installed", name, False)
+sys.exit(int(failed))

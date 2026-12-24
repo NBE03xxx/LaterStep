@@ -1,0 +1,35 @@
+name: Source checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libwayland-dev libxkbcommon-dev \
+            libegl1-mesa-dev libglib2.0-dev libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev \
+            libseat-dev libinput-dev libudev-dev libpixman-1-dev libgbm-dev libdrm-dev
+          rustup default stable
+          rustup component add rustfmt
+      - run: bash scripts/check-source.sh
+      - run: cargo build --locked --features kms
+      - name: Compare locked dependency inventory
+        run: |
+          cargo fetch --locked
+          python3 packaging/notices.py --audit >target/cargo-audit.tsv
+          diff -u docs/cargo-audit.tsv target/cargo-audit.tsv

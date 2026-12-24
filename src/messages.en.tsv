@@ -1,0 +1,557 @@
+コントロールセンター     ×	Control Center     ×
+‹  コントロールセンター	‹  Control Center
+コントロールセンター  ›	Control Center  ›
+電源とログアウト  ›	Power and Sign Out  ›
+画面をロック	Lock Screen
+ネットワーク     ×	Network     ×
+ネットワーク設定…	Network Settings…
+デバイス設定  ›	Device Settings  ›
+デスクトップ設定…	Desktop Settings…
+通知  ›	Notifications  ›
+画面共有を停止	Stop Screen Sharing
+Dock に追加	Add to Dock
+電源操作は直接出力時のみ	Power actions require a direct display
+キャンセル	Cancel
+スリープ	Suspend
+ログアウト	Sign Out
+再起動	Restart
+シャットダウン	Shut Down
+画面をロックして PC をスリープしますか？	Lock the screen and suspend the computer?
+LaterStep からログアウトしますか？	Sign out of LaterStep?
+PC を再起動しますか？	Restart the computer?
+PC をシャットダウンしますか？	Shut down the computer?
+画面共有を停止します。	Screen sharing will stop.
+LaterStep を終了します。作業を保存してください。	LaterStep will close. Save your work first.
+PC 全体に影響します。作業を保存してください。	This affects the whole computer. Save your work first.
+次のウィンドウ	Next Window
+エディターを開く	Open Text Editor
+アプリケーション  ›	Applications  ›
+アプリケーション	Applications
+読み込み中…	Loading…
+‹  前へ	‹  Previous
+次へ  ›	Next  ›
+デスクトップ設定	Desktop Settings
+表示方法	Visibility
+呼び出し	Reveal
+常時表示	Always Visible
+ステータス	Status
+外観	Appearance
+背景	Background
+配置	Placement
+ディスプレイ	Display
+マウス	Mouse
+キーボード	Keyboard
+電源管理	Power Management
+セッション	Session
+テーマ	Themes
+保存	Save
+電源設定を保存	Save Power Settings
+入力を保存	Save Input Settings
+元に戻す	Revert
+初期値	Defaults
+未保存の変更	Unsaved changes
+キーが重複しています	A key is assigned more than once.
+モード	Mode
+GTK テーマ	GTK Theme
+フォント	Font
+文字サイズ	Font Size
+文字の拡大率	Text Scale
+アイコン	Icons
+カーソル	Cursor
+サイズ	Size
+アイコン寸法	Icon Size
+ダーク	Dark
+ライト	Light
+グラデーションを使う（両モード共通）	Use gradients in both modes
+文字の拡大率は100〜150%の整数で入力してください。	Enter a whole number from 100 to 150 for text scaling.
+表示倍率は変わりません。ファイル（Nautilus）などの GTK アプリは再ログイン後に反映されます。独自の描画を使うアプリではアプリ内のズームをお試しください。	Display scale stays the same. Sign in again for GTK apps such as Files (Nautilus). For apps with custom rendering, try their zoom controls.
+デスクトップの背景	Desktop Background
+設定対象	Apply to
+配置の見本	Preview
+共通の背景を使う	Use common background
+画像を選ぶ…	Choose Image…
+ピンを展開	Show Pins
+ピンを折りたたむ	Hide Pins
+新しいウィンドウ	New Window
+個別設定…	Properties…
+ログイン時に起動する	Start at Login
+Dock を折りたたむ	Collapse Dock
+Dock と Clip	Dock and Clip
+デスクトップ	Desktop
+外観と背景	Appearance and Background
+機器と電源	Devices and Power
+ワークスペース	Workspaces
+アプリメニュー	Application Menu
+窓の装飾	Window Decorations
+通知	Notifications
+視覚効果	Visual Effects
+配置例	Layout Preview
+現在の設定	Current Settings
+画面を消灯	Blank Screen
+無操作時の動作	When Idle
+電源設定を保存しました	Power settings saved.
+電源設定を保存できませんでした	Could not save power settings.
+最大化をプレビュー	Preview Maximized Windows
+初期配置に戻す	Restore Default Placement
+配置編集モード	Edit Placement
+ワークスペース {number}	Workspace {number}
+コントロールセンター	Control Center
+窓と重なった部分を隠す	Hide Behind Windows
+最大化するとアイコンを隠します。	Maximized windows cover the icons.
+最大化したときだけ隠す	Hide for Maximized Windows
+通常の窓より手前に表示します。	Icons stay in front of regular windows.
+すべて常に表示する	Always Show All Panels
+右・左・下に余白を取ります。	Reserve space at the right, left, and bottom.
+自動的に隠す	Hide Automatically
+呼び出したときだけ表示します。	Reveal panels on demand.
+常時表示のページでパネルごとに余白を選べます。	Use Always Visible to reserve space for individual panels.
+画面端に押し込む	Push Against the Screen Edge
+端に着いた後、さらにマウスを動かします。	Keep moving the pointer after it reaches the edge.
+画面端で待つ	Pause at the Screen Edge
+端にポインターを約0.35秒置きます。	Keep the pointer at the edge for about 0.35 seconds.
+ピンの幅と状態表示の場所を確保します。	Reserve space for the Dock pins and status indicators.
+Clip と専用ピンの場所を確保します。	Reserve space for the Clip and its pins.
+実行中アイコン	Running Applications
+実行中・最小化中の窓の場所を確保します。	Reserve space for running and minimized window icons.
+閉じる	Close
+保存しました	Settings saved.
+保存できませんでした	Could not save settings.
+（標準）	 (Default)
+アイコンを標準（68 px）より小さくしても、読みやすさを保つためステータスの各項目の幅は68 pxのままです。	Status indicators stay 68 px wide for readability at smaller icon sizes.
+Dock・Clip・実行中アイコンの寸法は保存後すぐに変わります。アイコンテーマ、カーソル、GTK・Qt アプリへの反映は再ログイン後です。	Icon sizes change when saved. Sign in again to apply changes to icon and cursor themes and to GTK and Qt apps.
+すべてのワークスペース	All Workspaces
+ティール	Teal
+グラファイト	Graphite
+ネイビー	Navy
+フォレスト	Forest
+ボルドー	Bordeaux
+音量	Volume
+音量     ×	Volume     ×
+‹  デバイス設定	‹  Device Settings
+画面の明るさ	Brightness
+バッテリー	Battery
+バッテリーなし	No Battery
+充電中	Charging
+放電中	Discharging
+残量なし	Empty
+充電完了	Fully Charged
+充電待ち	Pending Charge
+放電待ち	Pending Discharge
+状態不明	Unknown Status
+取得中…	Checking…
+利用不可	Unavailable
+処理中…	Working…
+オフにする…	Turn Off…
+オンにする	Turn On
+アダプターを利用できません	Adapter Unavailable
+機器の設定…	Manage Devices…
+機器の設定には Blueman が必要です	Install Blueman to manage devices
+機器の設定には blueman が必要です	Install Blueman to manage devices
+変更できませんでした	Change Failed
+変更できませんでした    再取得	Change Failed    Retry
+消音を解除	Unmute
+消音する	Mute
+消音	Mute
+オン    オフにする…	On    Turn Off…
+オフ    オンにする	Off    Turn On
+Bluetooth 機器の設定…	Manage Bluetooth Devices…
+状態を更新	Refresh Status
+0〜100 で入力	Enter 0–100
+Esc 取消	Esc to cancel
+Enter 決定	Enter to apply
+数値入力…	Enter Value…
+Bluetooth をオフにしますか？	Turn off Bluetooth?
+マウスやキーボードも切断されます。	Bluetooth mice and keyboards will disconnect.
+Bluetooth をオフにする	Turn Off Bluetooth
+電源モード     ×	Power Mode     ×
+●  省電力	●  Power Saver
+○  省電力	○  Power Saver
+●  バランス	●  Balanced
+○  バランス	○  Balanced
+●  高パフォーマンス	●  Performance
+○  高パフォーマンス	○  Performance
+高パフォーマンスは制限中です	Performance mode is limited
+切り替え中…	Switching…
+切り替えられませんでした	Could not switch modes
+入力モード	Input Mode
+入力モード     ×	Input Mode     ×
+直接入力	Direct Input
+ひらがな	Hiragana
+全角カタカナ	Full-width Katakana
+半角カタカナ	Half-width Katakana
+全角英数	Full-width Alphanumeric
+半角英数	Half-width Alphanumeric
+Mozc の設定…	Mozc Settings…
+不明	Unknown
+未接続	Offline
+有線	Wired
+接続中	Online
+時計	Clock
+ネットワーク	Network
+通知ベル	Notification Bell
+システムトレイ	System Tray
+Dock にステータスを表示する	Show Status in the Dock
+左の取っ手をドラッグして並べ替え	Drag the handles on the left to reorder
+トレイのアプリ	Tray Applications
+更新	Refresh
+起動中のアプリと非表示にした項目を一覧に表示します。	The list includes running apps and hidden items.
+アイコンを隠してもアプリの実行や通知の受信は続きます。	Apps keep running and receiving notifications when their icons are hidden.
+機器やサービスが利用できない項目は自動的に省略されます。	Unavailable devices and services are omitted.
+表示できるアプリはありません。	No applications to show.
+{item}を移動	Move {item}
+{item}を上へ	Move {item} up
+{item}を下へ	Move {item} down
+未確認	Unverified
+配色に合わせる	Match Color Scheme
+単色	Solid Color
+グラデーション（縦）	Vertical Gradient
+グラデーション（横）	Horizontal Gradient
+グラデーション（斜め）	Diagonal Gradient
+画像全体を収める	Fit Image
+画面いっぱいに拡大・縮小	Fill Screen
+画面に合わせて伸縮	Stretch to Fill
+原寸で中央に配置	Center at Original Size
+タイル状に並べる	Tile
+背景色	Background Color
+終了色	End Color
+PNG・JPEG（最大6,400万画素）を使用できます。画像を移動・削除すると背景色で表示します。	PNG and JPEG up to 64 megapixels are supported. Moved or deleted images fall back to the background color.
+画像を選択してください	Choose an image
+画像を読み込めません	Could not load the image
+共通背景	Common Background
+{target}の画像を選んでください	Choose an image for {target}
+背景画像を選択	Choose a Background Image
+選択	Select
+通知の操作     ×	Notification Actions     ×
+‹  通知に戻る	‹  Back to Notifications
+この通知の操作は終了しました	These notification actions are no longer available
+アプリ別のバナー設定     ×	Banner Settings by App     ×
+設定ファイルを読み書きできません	Could not access the settings file
+停止する	Pause
+停止中のアプリはありません	No apps are paused
+再開する	Resume
+次のページ	Next Page
+本文	Message
+通知     ×	Notifications     ×
+先頭に戻る	Back to Start
+続きを読む	Read More
+通知の操作  ›	Notification Actions  ›
+操作期限が切れました	Actions Expired
+‹  新しい通知	‹  Newer Notification
+以前の通知  ›	Older Notification  ›
+この通知を消す	Dismiss This Notification
+最新の通知を読む	Read Latest Notification
+通知はありません	No Notifications
+バナー表示を再開	Resume Banners
+バナー表示を一時停止	Pause Banners
+アプリ別のバナー設定  ›	Banner Settings by App  ›
+開く	Open
+次へ	Next
+操作できる項目がありません	No Actions Available
+選んだ場所は常に手前に表示し、最大化した窓と重ならないようにします。	Selected panels stay visible beside maximized windows.
+選ばなかった場所には「表示方法」の設定が適用されます。	Unselected panels follow the Visibility setting.
+デスクトップ表示・復元を有効にする	Enable Show Desktop and Restore Windows
+左上	Top left
+右上	Top right
+左下	Bottom left
+右下	Bottom right
+各辺の両端からアイコン1個分を除いた範囲で呼び出せます。	Leave a gap of one icon at each corner to reveal a panel.
+常に表示する場合は呼び出し不要です。GNOME 上の試作では待機操作を使います。	Always-visible panels need no reveal gesture. In a nested session, pause at the edge.
+辺への配置	Screen Edges
+対象	Panel
+辺	Edge
+離隔 (px)	Gap (px)
+アプリ	Running Apps
+右辺	Right edge
+左辺	Left edge
+底辺	Bottom edge
+同じ辺を選ぶと、二つの列が入れ替わります。	Choosing an occupied edge swaps the two panels.
+変更を保存してから編集できます。設定画面を閉じ、移動する列をドラッグしてください。Esc で中止します。	Save changes before entering this mode. Drag a panel after the window closes. Press Esc to exit.
+四方向矢印が出る外周を左ドラッグすると全体を移動できます。Alt＋左ドラッグも使えます。	Drag a panel by its border when the four-way pointer appears. Alt+left drag also works.
+最後の操作からの時間を分単位で指定します。0 は無効です。	Set the idle time in minutes. Enter 0 to disable an action.
+AC 電源	Plugged In
+残量警告	Low Battery Warning
+%（0 で無効）	% (0 disables the warning)
+LaterStep へのログイン時に有効です。消灯だけではロックされません。スリープ前には必ずロックします。	Applies when signed into LaterStep. Screen blanking and locking use separate timers. The screen always locks before suspend.
+画面共有中や動画アプリなどが抑制を要求している間は、無操作の計測を休止します。	The idle timer pauses while screen sharing or while an app has an active idle inhibitor.
+マウスとウィンドウ	Mouse and Windows
+移動速度	Pointer Speed
+ポインターの加速を使う	Enable pointer acceleration
+左右のボタンを入れ替える	Swap left and right buttons
+スクロール量	Scroll Speed
+ホイールの方向を反転する	Reverse scroll direction
+ダブルクリック間隔	Double-click Interval
+リピート速度	Repeat Rate
+回/秒（0 で停止）	per second (0 disables repeat)
+開始まで	Repeat Delay
+配列	Layout
+システム既定	System Default
+日本語	Japanese
+英語（米国）	English (US)
+英語（英国）	English (UK)
+ドイツ語	German
+フランス語	French
+ショートカット　Super ＋ 文字キー	Shortcuts with Super and a Letter
+割り当てなし	Unassigned
+デスクトップ表示	Show Desktop
+パネル表示	Show Panels
+最大化・復元	Maximize or Restore
+最小化	Minimize
+文字キーは日本語・米国配列の位置です。従来の Alt 系の操作も使えます。	Letter shortcuts use the key positions on Japanese and US keyboards. Existing Alt shortcuts also work.
+画面端と四隅でウィンドウをスナップする	Snap windows to screen edges and corners
+タイトルバーのダブルクリックでシェードする	Double-click a title bar to shade the window
+オフのときは最大化・復元します。LaterStep のタイトルバーが対象です。	When off, double-clicking maximizes or restores the window. Applies to LaterStep title bars.
+窓を移動するときに他の窓の辺に吸着する	Snap moving windows to other window edges
+Shift を押しながら移動すると、一時的に吸着を解除できます。	Hold Shift while dragging to temporarily disable snapping.
+ポインターを重ねた窓を手前に出して入力する	Raise and focus the window under the pointer
+オフのときはクリックした窓に入力します。	When off, click a window to give it focus.
+対象画面	Display
+横	Landscape
+縦（90°）	Portrait (90°)
+横（180°）	Landscape (180°)
+縦（270°）	Portrait (270°)
+解像度	Resolution
+更新頻度	Refresh Rate
+表示倍率	Display Scale
+向き	Orientation
+複数画面では左右にドラッグして並べ替えられます	Drag displays left or right to change their order
+左へ移動	Move Left
+右へ移動	Move Right
+変更は15秒間試せます。確認しなければ元の設定に戻ります。	Try changes for 15 seconds. The previous settings return unless you confirm.
+変更を試す	Try Changes
+画面を再検出	Detect Displays
+直接出力の LaterStep セッションで利用できます。	Available in a direct LaterStep session.
+（推奨）	 (Recommended)
+左から　{displays}	From left  {displays}
+表示の確認	Confirm Display Settings
+この表示を維持しますか？	Keep these display settings?
+変更を維持	Keep Changes
+あと {seconds} 秒で元に戻ります。	Reverting in {seconds} seconds.
+入力設定を保存しました	Input settings saved.
+入力設定を保存できませんでした	Could not save input settings.
+表示を保存しました	Display settings saved.
+元に戻しました	Previous settings restored.
+適用できませんでした。画面共有や接続状態をご確認ください。	Could not apply settings. Check screen sharing and display connections.
+標準（アプリ本来のデザイン）	Standard (App Default)
+Window Maker 風	Window Maker Style
+NeXTSTEP 風	NeXTSTEP Style
+フラット	Flat
+丸形カラー	Colored Circles
+保存した内容は次回ログイン時に反映されます。	Changes take effect the next time you sign in.
+面数	Workspace Count
+空欄は標準名。面数を減らしても名前、ピン、背景は残ります。	Leave a name blank to use its default. Reducing the count keeps names, pins, and backgrounds for later use.
+各カテゴリで優先項目を先に表示します。Dock と Clip は変更しません。	Prioritized apps appear first in each category. Dock and Clip keep their existing items.
+名前またはアプリ ID	Name or application ID
+デザイン	Design
+見本	Preview
+見本を読み込めません	Could not load preview
+LaterStep と対応する GTK アプリに適用します。	Applies to LaterStep and supported GTK apps.
+配置と表示（LaterStep のタイトルバーのみ）	Placement and Visibility (LaterStep Title Bars)
+ボタンを左端に配置	Place buttons on the left
+最小化ボタンを表示	Show the minimize button
+最大化・復元ボタンを表示	Show the maximize and restore button
+ログイン時にバナーを表示する	Show notification banners at sign-in
+標準秒数	Default Duration (seconds)
+履歴の上限（件）	History Limit
+アプリ指定の秒数を優先します。重要な通知は標準で自動消去しません。	Apps can specify their own duration. Important notifications stay visible by default.
+メニューを半透明にする	Make menus translucent
+メニューの背後をぼかす	Blur behind menus
+ぼかしは描画負荷が増えます。軽さを優先する場合は両方を無効にします。	Blur adds rendering work. Turn off both effects for the lowest rendering load.
+通常	Normal
+優先	Show First
+非表示	Hidden
+保存しました。次回ログイン時に反映されます。	Saved. Changes take effect the next time you sign in.
+設定を保存できませんでした。	Could not save settings.
+外観と背景の現在の選択を保存します。画像は元の場所を参照します。	Save the current appearance and backgrounds. Images remain in their original locations.
+テーマ名	Theme Name
+新規保存	Save New Theme
+新しいテーマ	New Theme
+読み込む	Load
+保存済み	Saved Themes
+読み込んだ内容を「外観」「背景」で確認し、「保存」で適用します。	Review the loaded theme in Appearance and Background, then select Save to apply it.
+テーマ名と背景の設定を確認してください。	Check the theme name and background settings.
+すでにある名前です。別の名前を入力してください。	A theme already uses that name. Enter another name.
+テーマを保存しました。	Theme saved.
+テーマを保存できませんでした。	Could not save the theme.
+読み込みました。適用するには「保存」を押してください。	Theme loaded. Select Save to apply it.
+読み込めません。テーマの形式と必要なフォントなどを確認してください。	Could not load the theme. Check the file format and required fonts.
+ログイン時の自動起動	Startup Applications
+利用者の登録のみ	User entries only
+システムの登録も含める	Include system entries
+自動起動しない	Disable startup applications
+チェックを外すと LaterStep でのみ自動起動を止めます。	Clear a checkbox to disable the entry in LaterStep.
+アプリ側の登録	Application-Provided Entries
+対象の登録はありません。	No matching startup entries.
+ログアウト時のワークスペースとアプリを復元する	Restore workspaces and apps from the last session
+「位置とサイズを記憶」したアプリを次回ログイン時に各1回開きます。文書や未保存の内容は保存しません。自動起動とは独立した設定です。	Reopen each app with saved position and size once at the next sign-in. This saves window layout only and operates independently of startup applications.
+保存済みのデスクトップ設定	Desktop Settings Backup
+画面の解像度、壁紙の画像ファイル、作業内容は含みません。復元は次回ログイン時に適用します。	Backups cover desktop preferences. Display resolution, wallpaper files, and open work are outside the backup. Restoring takes effect at the next sign-in.
+バックアップを作成	Create Backup
+バックアップを復元	Restore Backup
+復元前の設定に戻す	Undo Last Restore
+復元予約を取り消す	Cancel Scheduled Restore
+設定を読み込めないため自動起動を停止しました。	Startup applications are disabled because their settings could not be read.
+次回ログイン時にピン内で起動します。変更は個別設定にもすぐに保存され、実行中の DockApp は停止しません。	Launch inside the pin at the next sign-in. Changes save immediately and running DockApps stay open.
+すべてオン	Enable All
+すべてオフ	Disable All
+登録された DockApp はありません。	No DockApps are registered.
+保存しました。	Settings saved.
+登録が変更されたか、個別設定が開いています。閉じてからもう一度お試しください。	The entries changed or pin properties are open. Close pin properties and try again.
+保存できませんでした。	Could not save settings.
+手動登録  ·  LaterStep のみ	Manual Entries · LaterStep
+一覧から追加するか、Dock・Clip・アプリメニューからこのウィンドウへドラッグします。手動登録の変更はすぐに保存されます。	Choose an app from the list or drag it here from the Dock, Clip, or application menu. Changes to manual entries save immediately.
+＋ 追加	+ Add
+自動起動全体がオフの間は、手動登録と DockApp も起動しません。	Manual entries and DockApps launch when startup applications are enabled.
+（未検出）	 (Not Found)
+削除…	Remove…
+このアプリの手動登録を削除しますか？	Remove this manual startup entry?
+削除する	Remove
+手動登録を読み込めませんでした	Could not read manual startup entries.
+手動登録はありません。	No manual entries.
+保存しました。次回ログイン時に反映します	Saved. Changes take effect the next time you sign in.
+次回ログイン時の復元を予約しました	Restore scheduled for the next sign-in.
+前のバックアップを上書きします。	This will overwrite the previous backup.
+次回ログイン時に設定を置き換えます。	Settings will be replaced at the next sign-in.
+ 確定するには同じボタンをもう一度押してください。	 Press the same button again to confirm.
+バックアップを作成しました	Backup created.
+復元予約を取り消しました	Scheduled restore canceled.
+設定ファイルを確認してください。操作を完了できませんでした。	Could not complete the operation. Check the settings files.
+起動可能なアプリの登録が見つかりません	No launchable entry was found for this application.
+このアプリは登録できません	This application cannot be added.
+すでに手動登録されています	This application is already in the manual list.
+登録しました。自動起動全体がオフになっています	Entry added. Startup applications are currently disabled.
+ログイン時に起動するアプリに追加しました	Added to startup applications.
+手動登録を削除しました	Manual entry removed.
+手動登録を変更しました	Manual entry updated.
+登録が変更されました。一覧を確認してください	The entries changed. Review the list and try again.
+手動登録を保存できませんでした	Could not save manual entries.
+登録できませんでした	Could not add the entry.
+（休止中）	 (Inactive)
+（{column}列 {row}行）	(Column {column}, row {row})
+起動	Open
+未登録	Entry Unavailable
+右クリックでメニュー	Right-click for options
+Dock を展開	Expand Dock
+DockApp を停止	Stop DockApp
+DockApp を追加…	Add DockApp…
+＋ 自動起動に登録	+ Add to Startup
+ウィンドウ一覧	Windows
+{panel} からピン留めを解除	Unpin from {panel}
+自動起動	Startup Applications
+ウィンドウを復元	Restore Windows
+デスクトップを表示	Show Desktop
+移動する列をドラッグ　Esc で中止	Drag a panel · Esc to cancel
+離して配置を保存　Esc で中止	Release to save placement · Esc to cancel
+すべて	All Applications
+インターネット	Internet
+オフィス	Office
+開発	Development
+グラフィックス	Graphics
+サウンドとビデオ	Sound & Video
+ゲーム	Games
+教育	Education
+科学	Science
+設定	Settings
+システム	System
+アクセサリー	Accessories
+その他	Other
+全画面表示を解除	Exit Full Screen
+元のサイズに戻す	Restore
+最大化	Maximize
+シェードを解除	Unshade
+シェード（タイトルバーのみ）	Shade (Title Bar Only)
+✓ 常に手前に表示	✓ Always on Top
+常に手前に表示	Always on Top
+✓ すべてのワークスペースに表示	✓ Show on All Workspaces
+すべてのワークスペースに表示	Show on All Workspaces
+記憶した位置とサイズを更新	Update Saved Position and Size
+このアプリの位置とサイズを記憶	Remember Position and Size
+位置とサイズの記憶を削除	Forget Position and Size
+ウィンドウの切り替え	Switch Windows
+ウィンドウ	Window
+記憶した配置を削除しました	Removed the saved window layout.
+このアプリの位置とサイズを記憶しました	Saved the window position and size for this app.
+配置を保存できませんでした	Could not save the layout.
+個別設定	Properties
+起動コマンド	Launch Command
+空欄でアプリ標準の起動方法を使用	Leave blank to use the default command
+引数は引用符で囲めます。シェル展開は行いません。	You can quote arguments. Shell expansion is disabled.
+起動先	Open On
+現在のワークスペース	Current Workspace
+アイコン画像	Icon Image
+空欄で標準画像を使用	Leave blank to use the default icon
+選択…	Choose…
+X11 DockApp としてピン内に表示	Run inside the pin as an X11 DockApp
+ログイン時に自動起動する	Start at Login
+専用のコマンドが必要です。左クリックで開始、右クリックから停止できます。	Enter a DockApp command. Left-click to start it and right-click for the stop option.
+標準に戻す	Reset to Defaults
+画像を選択	Choose an Image
+実行ファイルと引数を確認してください。	Check the executable and its arguments.
+PNG、JPEG、SVG、XPM の画像を選択してください。	Choose a PNG, JPEG, SVG, or XPM image.
+コマンドと Xvfb・python3-xlib の導入を確認してください	Check the command and make sure Xvfb and python3-xlib are installed.
+開いている設定画面を閉じてください	Close the open properties window first.
+起動できませんでした	Could not open the properties window.
+起動コマンドを確認してください	Check the launch command.
+Xvfb、xauth、python3-xlib が必要です	Install Xvfb, xauth, and python3-xlib to use DockApps.
+以前の設定を削除できませんでした	Could not remove the previous settings.
+設定をコピーできませんでした	Could not copy the settings.
+セッションの復旧	Session Recovery
+前回の終了または設定に問題があったため、今回は自動起動とアプリの復元を停止しました。	A shutdown or settings issue prevented automatic startup and app restoration for this session.
+残量は {n}% です。電源を接続してください。	Battery at {n}%. Connect the charger.
+同期状態を取得できません	Could not retrieve sync status.
+アプリ ID 不明	Unknown app ID
+{name} の画面全体を共有しますか？	Share the entire screen on {name}?
+要求元	Requested by
+Alt＋Shift＋Y  この回だけ許可	Alt+Shift+Y  Allow Once
+Esc  拒否	Esc  Deny
+画面共有中   Alt＋Shift＋S  停止	Sharing screen · Alt+Shift+S to stop
+  ·  画面共有中	  ·  Sharing Screen
+{action}できませんでした（Esc で閉じる）	{action} failed. Press Esc to close.
+ロックできません。swaylock を確認してください（Esc で閉じる）	Lock failed. Check swaylock. Press Esc to close.
+クリップボード	Clipboard
+保持を解除しました	Released the saved copy.
+保持できませんでした	Could not keep the copy.
+コピーした内容を保持しました	Kept the copied content.
+すでに保持しています	This copy is already saved.
+このコピーは保持できません	Cannot keep this copy.
+コピー元で操作してください	Use the app you copied from.
+コピー元が見つかりません	Could not find the source app.
+従来の配色	Classic
+Dock と Clip のピン背景	Dock and Clip Pin Backgrounds
+共通の塗り方	Shared Fill
+GTK 4 のヘッダーバー	GTK 4 header bars
+ファイル（Nautilus）	Files (Nautilus)
+テキストエディター	Text Editor
+自動（従来の表示）	Auto (existing style)
+LaterStep ＋ アプリ	LaterStep + app
+アプリ標準	App default
+LaterStep から新しく起動した対応アプリが対象です。	Applies to supported apps newly launched from LaterStep.
+ソフトウェア	Software
+お気に入り	Favorites
+アプリケーションを検索	Search applications
+Dock に登録済み	Already in Dock
+該当するアプリはありません	No matching applications
+アプリを起動できませんでした	Could not launch application
+アプリを検索    Super	Search Apps    Super
+ターミナルを開く	Open Terminal
+ターミナルが見つかりません	No terminal found
+ワークスペース  ›	Workspaces  ›
+‹  ワークスペース	‹  Workspaces
+Dock の管理  ›	Manage Dock  ›
+‹  Dock の管理	‹  Manage Dock
+今月	Today
+よく使う項目	Frequently Used
+音と画面	Sound & Display
+接続	Connections
+入力	Input
+日本語入力	Japanese Input
+電源モード	Power Mode
+オン	On
+オフ	Off
+ロック	Lock
+電源	Power
+明るさ	Brightness
+音量の数値入力  ›	Enter Volume  ›
+その他  ›	More  ›
+アプリを右クリックして	Right-click an app and
+「Dock に追加」を選択	choose “Add to Dock”.
+ピンを移動できませんでした	Could not move the pin.

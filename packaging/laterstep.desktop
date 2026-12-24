@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=LaterStep
+Comment=Start the LaterStep Wayland desktop
+Comment[ja]=LaterStep の Wayland デスクトップを開始します
+Exec=/usr/libexec/laterstep/session
+TryExec=/usr/libexec/laterstep/session
+Type=Application
+DesktopNames=LaterStep

@@ -1,0 +1,126 @@
+#!/bin/bash
+set -euo pipefail
+mkdir -p target/probes
+if pkg-config --exists Qt6Widgets; then
+    g++ -std=c++17 -fPIC tests/qt_probe.cpp $(pkg-config --cflags --libs Qt6Widgets) -o target/probes/check
+else
+    q=target/probes/usr/include/x86_64-linux-gnu/qt6
+    g++ -std=c++17 -fPIC -I"$q" -I"$q/QtWidgets" -I"$q/QtCore" -I"$q/QtGui" tests/qt_probe.cpp \
+        -l:libQt6Widgets.so.6 -l:libQt6Gui.so.6 -l:libQt6Core.so.6 -o target/probes/check
+fi
+work=$(mktemp -d)
+export XDG_CONFIG_HOME=$work XDG_CACHE_HOME=$work
+mkdir -p "$work/laterstep"
+trap 'if [[ -n ${sender:-} ]]; then kill "$sender" 2>/dev/null || true; fi; kill "$pid" 2>/dev/null || true; wait "$pid" || true; rm -rf -- "$work"' EXIT
+bin=target/debug/laterstep
+args=()
+if [[ ${1:-} == x11 ]]; then
+    args=(--xwayland)
+    unset DISPLAY XAUTHORITY
+fi
+retained=0
+if [[ ${3:-} == keep ]]; then
+    LATERSTEP_SMOKE=1 LATERSTEP_TRANSFER_TEST=keep target/laterstep-smoke "${args[@]}" >"$work/log" &
+else
+    "$bin" "${args[@]}" >"$work/log" &
+fi
+pid=$!
+for i in {1..100}; do
+    grep -q '^WAYLAND_DISPLAY=' "$work/log" && break
+    sleep 0.05
+done
+socket=$(sed -n 's/^WAYLAND_DISPLAY=//p' "$work/log")
+test -n "$socket"
+[[ $socket == laterstep-* ]]
+export WAYLAND_DISPLAY="$socket"
+export GDK_DEBUG=no-portals
+unset PROBE_TOKEN PROBE_TEXT PROBE_X11 PROBE_FILE PROBE_MIME
+for mode in light dark; do
+    cat > "$work/laterstep/appearance.ini" <<INI
+[Appearance]
+PrivateProfile=true
+Mode=$mode
+Font=DejaVu Sans
+FontSize=13
+CursorSize=31
+INI
+    echo "$mode"
+    for cmd in gtk-query-settings gtk4-query-settings; do
+        "$bin" --run "$cmd" > "$work/settings"
+        grep -q 'gtk-font-name: "DejaVu Sans 13"' "$work/settings"
+        grep -q 'gtk-icon-theme-name: "Yaru"' "$work/settings"
+        grep -q 'gtk-cursor-theme-name: "Yaru"' "$work/settings"
+        grep -q 'gtk-cursor-theme-size: 31' "$work/settings"
+        theme=Yaru-prussiangreen
+        if [[ $mode == dark ]]; then theme+=-dark; fi
+        grep -q "gtk-theme-name: \"$theme\"" "$work/settings"
+        echo "PASS $cmd $mode"
+    done
+    PROBE=$mode timeout 5 "$bin" --run target/probes/check
+done
+gtk=(/usr/bin/python3 tests/gtk_probe.py)
+qt=(target/probes/check)
+transfer() {
+    local -n src=$1 dst=$2
+    export PROBE_TOKEN=$(tr -d '-' </proc/sys/kernel/random/uuid)
+    : >"$work/ready"
+    PROBE=send timeout 10 "$bin" --run "${src[@]}" >"$work/ready" &
+    sender=$!
+    for i in {1..100}; do
+        grep -q "^ready$" "$work/ready" && break
+        sleep .05
+    done
+    grep -q "^ready$" "$work/ready"
+    if [[ ${keep:-} == yes ]]; then
+        retained=$((retained+1))
+        for i in {1..100}; do
+            [[ $(grep -c '^PASS clipboard retained' "$work/log") == "$retained" ]] && break
+            sleep .05
+        done
+        [[ $(grep -c '^PASS clipboard retained' "$work/log") == "$retained" ]]
+        kill "$sender"
+        wait "$sender" || true
+        unset sender
+    fi
+    PROBE=receive timeout 8 "$bin" --run "${dst[@]}"
+    if [[ -n ${sender:-} ]]; then
+        kill "$sender"
+        wait "$sender" || true
+        unset sender
+    fi
+    echo "PASS $1 -> $2 ${PROBE_MIME:-default}"
+}
+if [[ ${1:-} == x11 ]]; then
+    display=$(sed -n 's/^DISPLAY=//p' "$work/log")
+    [[ $display =~ ^:[0-9]+$ ]]
+    xcb=(env DISPLAY="$display" PROBE_X11="$display" QT_QPA_PLATFORM=xcb target/probes/check)
+    export PROBE_TEXT=1
+    if [[ ${3:-} == keep ]]; then keep=yes; fi
+    transfer gtk xcb
+    transfer xcb gtk
+else
+    transfer gtk qt
+    transfer qt gtk
+fi
+if [[ ${2:-} == data ]]; then
+    if [[ ${3:-} == keep ]]; then keep=yes; fi
+    other=qt
+    if [[ ${1:-} == x11 ]]; then other=xcb; fi
+    python3 - "$work" <<'PY'
+import os, sys, struct, zlib, pathlib
+root = pathlib.Path(sys.argv[1])
+def chunk(tag, data):
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+pixels = b"".join(b"\0" + os.urandom(3072) for _ in range(768))
+(root / "image").write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1024,768,8,2,0,0,0))
+    + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+(root / "text").write_bytes(("日本語と English\n"*120000).encode())
+PY
+    for kind in image text; do
+        export PROBE_FILE="$work/$kind"
+        export PROBE_MIME=image/png
+        if [[ $kind == text ]]; then export PROBE_MIME='text/plain;charset=utf-8'; fi
+        transfer gtk "$other"
+        transfer "$other" gtk
+    done
+fi

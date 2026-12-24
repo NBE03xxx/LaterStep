@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>IME</title>
+<style>#normal { margin: 60px 0 0 150px; width: 320px; font-size: 22px; }</style>
+<input autofocus id="normal">
+<input type="password" id="secret">
+<script>
+const field = document.querySelector("#normal");
+const secret = document.querySelector("#secret");
+field.focus();
+function report() {
+    if (field.value === "日本語") {
+        document.title = field.selectionStart === 0 && field.selectionEnd === 3
+            ? "Selected" : "Converted";
+    } else if (field.value === "ニホンゴ") {
+        document.title = "Reconverted";
+    } else {
+        document.title = "IME";
+    }
+}
+field.onselect = report;
+document.addEventListener("selectionchange", () => {
+    if (document.activeElement === field) report();
+});
+field.oninput = event => {
+    if (!event.isComposing) report();
+};
+field.addEventListener("compositionend", () => setTimeout(report, 0));
+secret.oninput = () => {
+    if (["日本語", "ニホンゴ"].includes(field.value) && secret.value === "a") document.title = "Direct";
+};
+</script>
