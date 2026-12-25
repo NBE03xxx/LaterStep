@@ -6,9 +6,9 @@ Ubuntu 26.04（amd64）のログイン画面に **LaterStep** を追加します
 
 ### 1. パッケージを作る
 
-作成済みのパッケージとチェックサムが `target` フォルダーにある場合は、手順 2 に進めます。
+初回ベータ版はソースから導入します。すでに手元でパッケージとチェックサムを作成した場合は、手順 2 に進めます。
 
-ソースから作る場合は、Ubuntu の端末で Rust と Cargo を用意します。初めて使う場合は `sudo apt install rustc cargo` で導入できます。続いて、ビルドに使うパッケージをインストールします。
+Ubuntu の端末で `sudo apt update` を実行し、パッケージの一覧を更新します。Rust と Cargo が未導入なら `sudo apt install rustc cargo` で導入します。続いて、ビルドに使うパッケージをインストールします。
 
 ```bash
 sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev \
@@ -17,9 +17,9 @@ sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev \
   libgbm-dev libdrm-dev dpkg-dev desktop-file-utils python3 gzip
 ```
 
-LaterStep のソースにある `Cargo.toml` と同じフォルダーで、次のコマンドを実行します。
-
 ビルド中に Ubuntu の APT から管理者認証用の `mate-polkit` を取得します。インターネット接続と Ubuntu の標準のリポジトリ設定（universe を含む）が必要です。認証画面は LaterStep 専用に組み込まれます。MATE デスクトップを追加する必要はありません。
+
+LaterStep のソースにある `Cargo.toml` と同じフォルダーで、次のコマンドを実行します。
 
 ```bash
 bash scripts/build-session.sh
@@ -76,7 +76,9 @@ laterstep-check
 sudo apt install --no-install-recommends ./target/laterstep-session.deb
 ```
 
-**Ubuntu の「ソフトウェア」から更新する**ときに再起動が必要になると、LaterStep に確認画面が表示されます。作業を保存して「再起動」を選びます。あとで再起動する場合は「キャンセル」を選びます。
+### システム更新時の再起動
+
+GNOME Software（「ソフトウェア」）から再起動の要求が届くと、LaterStep に確認画面が表示されます。作業を保存して「再起動」を選びます。あとで再起動する場合は「キャンセル」を選びます。
 
 ## 登録の解除
 

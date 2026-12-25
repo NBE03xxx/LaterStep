@@ -6,9 +6,9 @@ On Ubuntu 26.04 (amd64), you can choose **LaterStep** or your usual Ubuntu deskt
 
 ### 1. Build the package
 
-If you already have a package and its checksum in the `target` folder, skip to step 2.
+Build the first beta from source. If you have already built the package and generated its checksum locally, skip to step 2.
 
-To build from source, install Rust and Cargo if you need them with `sudo apt install rustc cargo`. Then install the build dependencies in an Ubuntu terminal.
+Open an Ubuntu terminal and run `sudo apt update` to refresh the package list. If you need Rust and Cargo, run `sudo apt install rustc cargo`. Then install the build dependencies.
 
 ```bash
 sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev \
@@ -17,9 +17,9 @@ sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev \
   libgbm-dev libdrm-dev dpkg-dev desktop-file-utils python3 gzip
 ```
 
-In the LaterStep source folder containing `Cargo.toml`, run the build script.
-
 The build downloads `mate-polkit` through Ubuntu APT. Use an internet connection and the standard Ubuntu repositories including universe. The package includes a private authentication agent for LaterStep. You do not need to install the MATE desktop.
+
+Run the build script in the LaterStep source folder containing `Cargo.toml`.
 
 ```bash
 bash scripts/build-session.sh
@@ -76,7 +76,9 @@ To update LaterStep, repeat steps 1 and 2 with the new source, then sign out and
 sudo apt install --no-install-recommends ./target/laterstep-session.deb
 ```
 
-If an update in Ubuntu Software requires a restart, LaterStep asks you to confirm. Save your work and choose **Restart**, or choose **Cancel** to postpone it.
+### Restart after a system update
+
+When GNOME Software requests a restart, LaterStep asks you to confirm. Save your work and choose **Restart**, or choose **Cancel** to postpone it.
 
 ## Remove LaterStep
 

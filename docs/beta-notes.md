@@ -4,10 +4,11 @@
 
 ## 日本語
 
-LaterStep は Window Maker の操作感を取り入れた Wayland デスクトップです。最初のベータ版では Ubuntu 26.04（amd64）と GDM を対象に、ソースコードから手元でパッケージを作成して導入します。
+LaterStep は Window Maker の操作感を取り入れた Wayland デスクトップです。最初のベータ版では Ubuntu 26.04（amd64）と GDM を対象に、ソースから手元でパッケージを作成して導入します。ビルドにはインターネット接続と Ubuntu の universe リポジトリが必要です。
 
 - **Super** でアプリを検索し、よく使うアプリを Dock やワークスペースごとの Clip に登録できます。
 - コントロールセンターから音量や電源を操作し、デスクトップ設定から配色や配置、文字の大きさを変更できます。
+- 管理者権限が必要なときは、LaterStep 専用の認証画面が開きます。
 - 日本語と英語の表示、IBus・Mozc、Wayland と XWayland のアプリ、画面共有と画面ロックに対応します。
 
 背景を右クリックして **ヘルプ** を選ぶと、オフラインで使い方を読めます。デスクトップ設定では **F1** で表示中の項目の説明が開きます。
@@ -23,10 +24,11 @@ LaterStep は Window Maker の操作感を取り入れた Wayland デスクト�
 
 ## English
 
-LaterStep is a Wayland desktop inspired by Window Maker. The first beta targets Ubuntu 26.04 (amd64) with GDM. Build the session package locally from the source archive.
+LaterStep is a Wayland desktop inspired by Window Maker. The first beta targets Ubuntu 26.04 (amd64) with GDM. Build the session package locally from source. You’ll need an internet connection and the Ubuntu universe repository.
 
 - Press **Super** to find apps. Pin them to the Dock or to a workspace's Clip.
 - Use Control Center for volume and power. Adjust colors, layout and text size in Desktop Settings.
+- LaterStep provides its own authentication dialog for tasks that require administrator privileges.
 - Try the English or Japanese interface, IBus and Mozc, Wayland and XWayland apps, screen sharing and screen locking.
 
 Right-click the desktop and choose **Help** to read the offline guide. In Desktop Settings, press **F1** for help with the current page.

@@ -18,6 +18,6 @@ Right-click the desktop and choose **Help** to read the offline guide. In Deskto
 
 ## Get started
 
-On Ubuntu 26.04 (amd64), [build and install the package](docs/gdm.en.md#installation). At the GDM login screen, select your account and choose **LaterStep** from the gear menu.
+On Ubuntu 26.04 (amd64), [build and install the package from source](docs/gdm.en.md#installation). At the GDM login screen, select your account and choose **LaterStep** from the gear menu.
 
-[MIT license](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [Changelog](CHANGELOG.md) · [Image credits](docs/images/README.md) · [Developer documentation](docs/development.md)
+[MIT license](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [Release notes](docs/beta-notes.md#english) · [Changelog](CHANGELOG.md) · [Image credits](docs/images/README.md) · [Developer documentation](docs/development.md)

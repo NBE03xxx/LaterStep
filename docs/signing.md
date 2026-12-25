@@ -6,7 +6,16 @@ The release signature covers the SHA-256 manifest for the maintainer’s source 
 
 ## 検証する / Verify
 
-署名済みの配布物を入手したら、展開する前に以下を実行します。公開鍵 `laterstep-release.pub` の SHA256 指紋を、配布ファイルと別の信頼できる経路で所有者から入手した指紋と照合してください。指紋が未確認の場合や、いずれかの検査に失敗した場合は作業を中止してください。
+署名付きソースを検証するには、次の4ファイルを同じフォルダーに保存します。
+
+Save these four files in the same folder before verifying the signed source archive.
+
+- `LaterStep.tar.gz`
+- `SHA256SUMS`
+- `SHA256SUMS.sig`
+- `laterstep-release.pub`
+
+展開する前に、下のコマンドをそのフォルダーで実行します。公開鍵 `laterstep-release.pub` の SHA256 指紋を、配布ファイルと別の信頼できる経路で所有者から入手した指紋と照合してください。指紋が未確認の場合や、いずれかの検査に失敗した場合は作業を中止してください。
 
 Before unpacking, compare the key fingerprint with one obtained from the owner through an independent trusted channel. Stop if you cannot confirm the fingerprint or if either check fails.
 
@@ -14,7 +23,9 @@ Before unpacking, compare the key fingerprint with one obtained from the owner t
 ssh-keygen -lf laterstep-release.pub -E sha256
 ```
 
-指紋の確認後、取得した4ファイルがあるディレクトリで実行します。After confirming the fingerprint, run these commands in the download directory.
+指紋が一致したら、同じフォルダーで署名とチェックサムを検証します。
+
+If the fingerprint matches, verify the signature and checksum in the same folder.
 
 ```sh
 (

@@ -18,6 +18,6 @@ LaterStep は、Window Maker の操作感を受け継いだ軽量な Wayland デ
 
 ## はじめる
 
-Ubuntu 26.04（amd64）で[パッケージを作成・インストール](docs/gdm.md#導入)し、ログイン画面の歯車から **LaterStep** を選びます。
+Ubuntu 26.04（amd64）で[ソースからパッケージを作成してインストール](docs/gdm.md#導入)します。ログイン画面（GDM）で自分の名前を選び、右下の歯車から **LaterStep** を選びます。
 
-[MIT ライセンス](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [変更履歴](CHANGELOG.md) · [画像の出典](docs/images/README.md) · [開発資料](docs/development.md)
+[MIT ライセンス](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [リリースノート](docs/beta-notes.md) · [変更履歴](CHANGELOG.md) · [画像の出典](docs/images/README.md) · [開発資料](docs/development.md)

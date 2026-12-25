@@ -12,7 +12,7 @@
 - 共通の Dock、ワークスペースごとの Clip、実行中の窓のアイコンを配置。ピンをドラッグして個別設定と一緒に移動できる。
 - Super キーで開くアプリ一覧、背景の右クリックメニュー、コントロールセンターを統一。カテゴリと日本語検索からアプリを起動できる。
 - ウィンドウの移動、サイズ変更、最大化、スナップ、デスクトップの表示と復元に対応。LaterStep のタイトルバーはボタン配置に合わせて中央揃え。
-- 配色、背景、文字倍率、アイコン寸法、画面ごとの倍率、マウスとキーボード、自動起動を設定できる。
+- 配色、背景、文字の拡大率、アイコン寸法、画面ごとの倍率、マウスとキーボード、自動起動を設定できる。
 
 ### アプリとシステム
 
@@ -27,17 +27,18 @@
 ### 操作と導入の改善
 
 - Ptyxis から XWayland アプリへ日本語を貼り付ける際、コピー元が提供する UTF-8 を優先し、文字化けを防ぐ。
-- 日英の検索付きオフラインヘルプを同梱し、設定画面の F1 から各項目の説明を開けるようにしました。
+- 日英の検索付きオフラインヘルプを同梱し、設定画面で F1 を押すと該当する項目の説明が開く。
 - Dock と Clip の両方に同じアプリがある場合は、移動先の登録を示し、両方の設定を保持する。
 - 標準テーマで「配置」と「視覚効果」のアイコンが欠ける場合に代替を表示する。
-- 日英の導入・操作ガイドに図を追加し、設定画面の画像9枚を更新した。
+- 日英の導入・操作ガイドに図を追加し、設定画面の画像9枚を更新。
 
 ### English
 
-LaterStep prefers UTF-8 when pasting text from Ptyxis into XWayland applications.
+The first source beta targets Ubuntu 26.04 (amd64) with GDM. Build the session package locally from source.
 
-LaterStep starts its own MATE authentication agent for administrative prompts during a LaterStep login.
-
-Search the offline guide in English or Japanese. Press F1 in settings to open the relevant topic.
-
-The first source beta targets Ubuntu 26.04 (amd64) and GDM. It includes a Wayland compositor, XWayland support, a shared Dock, workspace Clips, app search, Japanese input, screen locking and screen sharing. Moving a pin preserves existing registrations on both sides when the destination already contains the app. Desktop Settings uses fallback icons for layout and effects. Illustrated guides cover installation, everyday use and removal.
+- Launch apps with Super, search in Japanese or English, and pin apps to the shared Dock or a workspace’s Clip. Dragging a pin moves its settings with it. If the destination already has the app, both registrations are preserved.
+- Snap and restore windows, adjust display and text scaling independently, and choose colors and backgrounds in Desktop Settings.
+- Use IBus and Mozc with Wayland and XWayland apps. LaterStep prefers UTF-8 when you paste text from Ptyxis into XWayland apps.
+- Manage volume, network connections and power from Control Center. LaterStep starts a dedicated MATE authentication agent when you sign in.
+- Share your screen, lock the desktop and resume from sleep. See the [release notes](docs/beta-notes.md#before-testing) for precautions.
+- Press F1 in settings to open the relevant topic in the searchable offline guide. Illustrated guides cover installation, everyday use and removal.
