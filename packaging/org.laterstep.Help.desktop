@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=LaterStep Help
+Name[ja]=LaterStep ヘルプ
+Comment=Browse the offline desktop guide
+Comment[ja]=デスクトップの使い方をオフラインで読む
+Keywords=Guide;Manual;Settings;
+Keywords[ja]=ヘルプ;使い方;マニュアル;設定;
+Exec=/usr/bin/laterstep-help
+Icon=help-browser
+Terminal=false
+Categories=Utility;Documentation;
+OnlyShowIn=LaterStep;

@@ -10,6 +10,8 @@ LaterStep は Window Maker の操作感を取り入れた Wayland デスクト�
 - コントロールセンターから音量や電源を操作し、デスクトップ設定から配色や配置、文字の大きさを変更できます。
 - 日本語と英語の表示、IBus・Mozc、Wayland と XWayland のアプリ、画面共有と画面ロックに対応します。
 
+背景を右クリックして **ヘルプ** を選ぶと、オフラインで使い方を読めます。デスクトップ設定では **F1** で表示中の項目の説明が開きます。
+
 [導入と削除](gdm.md) · [基本操作](quickstart.ja.md) · [変更履歴](../CHANGELOG.md)
 
 ### 試す前に
@@ -26,6 +28,8 @@ LaterStep is a Wayland desktop inspired by Window Maker. The first beta targets 
 - Press **Super** to find apps. Pin them to the Dock or to a workspace's Clip.
 - Use Control Center for volume and power. Adjust colors, layout and text size in Desktop Settings.
 - Try the English or Japanese interface, IBus and Mozc, Wayland and XWayland apps, screen sharing and screen locking.
+
+Right-click the desktop and choose **Help** to read the offline guide. In Desktop Settings, press **F1** for help with the current page.
 
 [Install or remove](gdm.en.md) · [Quick start](quickstart.en.md) · [Changelog](../CHANGELOG.md)
 

@@ -2,6 +2,8 @@
 
 On the Ubuntu 26.04 login screen, select your account. Click the gear in the bottom right, choose **LaterStep** and sign in.
 
+Right-click the desktop and choose **Help** to read the offline guide. In Desktop Settings, press **F1** for help with the current page. You can also press **F1** in Pin Properties. Search the guide or switch languages at the top of the page.
+
 ## Open an app
 
 Tap **Super** to open the launcher. Click the search box or press `/` and type part of an app name. Use the arrow keys to select an app and **Enter** to open it. Press **Esc** to close the launcher.

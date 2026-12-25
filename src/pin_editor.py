@@ -58,6 +58,7 @@ def open_editor(app):
     buttons = Gtk.Box(spacing=8)
     column.append(buttons)
     reset, cancel, save = [Gtk.Button(label=tr(s)) for s in ["標準に戻す", "キャンセル", "保存"]]
+    buttons.append(help_button(win, lambda: "pins"))
     for b in (reset, cancel, save):
         buttons.append(b)
     cancel.set_hexpand(True)

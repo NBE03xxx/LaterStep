@@ -2,7 +2,33 @@
 
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, GObject, Pango
+from gi.repository import Gtk, GObject, Pango, Gdk, GLib, Gio
+
+
+def help_button(window, get_topic):
+    button = Gtk.Button(label=tr("ヘルプ"))
+    button.set_tooltip_text("F1")
+
+    def open_help(*_):
+        try:
+            # Never send browser output to the private settings protocol.
+            Gio.Subprocess.new(["/usr/bin/laterstep-help", get_topic()],
+                               Gio.SubprocessFlags.STDOUT_SILENCE)
+        except GLib.Error:
+            button.set_tooltip_text(tr("ヘルプを開けませんでした"))
+
+    def on_key(controller, key, code, state):
+        if key != Gdk.KEY_F1 or state & Gtk.accelerator_get_default_mod_mask():
+            return False
+        open_help()
+        return True
+
+    keys = Gtk.EventControllerKey()
+    keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+    keys.connect("key-pressed", on_key)
+    window.add_controller(keys)
+    button.connect("clicked", open_help)
+    return button
 
 
 def use_settings_frame(window):

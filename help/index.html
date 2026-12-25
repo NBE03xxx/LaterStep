@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>LaterStep Help</title>
+<style>{{style}}</style>
+<header><a id="brand" href="#ja/home">LaterStep</a><span>{{version}}</span>
+<button id="mode"></button><a id="lang" href="#en/home" hreflang="en">English</a></header>
+<div class="layout">
+<aside>
+<label><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12 12l6 6"/></svg><input type="search" id="query" autocomplete="off" spellcheck="false"></label>
+<p id="count" role="status"></p>
+<nav></nav>
+</aside>
+<main tabindex="-1">
+{{content}}
+<footer><a id="prev"></a><a id="next"></a></footer>
+</main>
+</div>
+<script>{{script}}</script>
+</html>

@@ -1,0 +1,275 @@
+# Getting started {#home}
+
+Open your first app by tapping **Super** and clicking an app in the launcher. On many keyboards the Super key carries the Windows logo.
+
+![The Clip belongs to one workspace. The Dock on the right is shared. Running windows appear at the bottom.](map)
+
+## What would you like to do?
+
+- [Find and launch an app](#basics)
+- [Keep a favorite app in the Dock](#dock)
+- [Arrange two windows side by side](#windows)
+- [Enlarge text without changing resolution](#settings-appearance)
+- [Bring hidden icons back](#settings-reveal)
+
+In a settings window, choose **Help** or press `F1` for the current topic. Try searching this guide for “volume” or “move pin”.
+
+# Opening apps {#basics}
+
+## Search by name
+
+Tap `Super`, click the magnifying glass field or press `/`, then type part of the name. Use the arrow keys and `Enter` to open the app. Press `Esc` to return to the previous window.
+
+![The launcher has a search field. Right-click an app to see pinning options.](launcher)
+
+## Browse by category
+
+Right-click the desktop and choose **Applications**. If windows cover the desktop, press `Super+F10` instead. Use the up and down arrows to choose an item. Right opens a submenu and Left goes back.
+
+Click a window icon at the bottom to bring it forward, even when minimized.
+
+# Pinning apps to the Dock {#dock}
+
+Use the Dock for apps you want on every workspace.
+
+- **Add** an app by right-clicking it in the launcher and selecting Add to Dock. You can also drag a running window icon onto a plus sign in the Dock.
+- **Move** a pin by dragging its center to a free adjacent slot. Extend the grid horizontally or vertically. Other pins stay in place when you leave a gap.
+- **Remove** a pin by right-clicking it and confirming Unpin from Dock. This removes that pin’s settings and leaves the app installed.
+
+Clicking a pin restores a minimized window first. Right-click to choose a specific window or open a new one.
+
+## Move the entire Dock
+
+Move the pointer over the outside rim until a four-way arrow appears. Drag with the left button. Moving onto another panel’s edge swaps their positions. [Adjust placement](#settings-placement)
+
+# Pin properties and DockApps {#pins}
+
+Right-click an app pin in the Dock or Clip, then select **Properties**. Changes apply to this pin only.
+
+- **Workspace** selects where to launch. Returning to an existing window takes you to its workspace.
+- **Icon** lets you choose an image and check the preview. Keep the file in place.
+- **Command** can usually stay blank. Use only trusted programs. Commands are saved as plain text, so keep passwords out of this field.
+
+Choose Save to apply, or Reset to Defaults and then Save to use the original app registration.
+
+## Run a small clock inside a pin
+
+Enter the command for a compatible X11 DockApp and enable in-pin display. Leave this off for ordinary apps. Click to start and use the right-click menu to stop it. Start at Login is shared with [Session](#settings-session).
+
+# The Clip and workspaces {#clip}
+
+The Clip shows your workspace number. Click its arrows or roll the wheel over it to switch workspaces. Click the center to fold the pins away. Click again to expand them.
+
+## Keep an app on this workspace
+
+Drag the center of a Dock pin to an empty slot beside or below the Clip. Its properties move with it. Drag back to the Dock to share it across workspaces. If the destination already has the app, both registrations stay in place.
+
+Right-click the Clip to choose a workspace or show the desktop. [Name your workspaces](#settings-workspaces)
+
+# Using status indicators {#status}
+
+Click the clock or a status symbol in the Dock. If one is missing, check [Status](#settings-status).
+
+- **Clock** opens the calendar. Scroll to change months and choose This Month to return.
+- **Network and Bluetooth** show connection details and offer settings or device management.
+- **Volume and battery** let you adjust sound and choose an available power mode.
+- **Input Mode** switches between direct input and Japanese modes. [Type in Japanese](#ime)
+- **Bell** shows received notifications. Its count can differ from your unread mail count.
+- **Tray** shows icons supplied by running apps. Right-click actions vary by app.
+
+# Managing windows {#windows}
+
+Drag an empty part of the title bar. You can also hold `Alt` and drag inside the window with the left button. To resize, drag an edge or corner when a double arrow appears.
+
+## Work side by side
+
+Drag the first window to the left edge and release when the half-screen outline appears. Drag the second to the right edge. Corners give you quarter-screen layouts. If the outline is missing, enable snapping in [Mouse](#settings-mouse).
+
+## Keep only the title bar
+
+Right-click a LaterStep title bar and choose Shade. Right-click again to undo it. Press `Alt+Space` for more options, including keeping a window on top or showing it on all workspaces.
+
+# Desktop Settings {#settings}
+
+Click the mixer in the upper right and choose **Desktop Settings** in Control Center. Select a page on the left and adjust its controls on the right. Small screens use a selector at the top.
+
+- **Dock and Clip** · [Visibility](#settings-visibility) · [Reveal](#settings-reveal) · [Always Visible](#settings-always) · [Placement](#settings-placement)
+- **Desktop** · [Workspaces](#settings-workspaces) · [Application Menu](#settings-apps) · [Status](#settings-status) · [Notifications](#settings-notices) · [Session](#settings-session)
+- **Appearance and Background** · [Appearance](#settings-appearance) · [Background](#settings-background) · [Window Decorations](#settings-decoration) · [Visual Effects](#settings-effects) · [Themes](#settings-themes)
+- **Devices and Power** · [Display](#settings-display) · [Mouse](#settings-mouse) · [Keyboard](#settings-keyboard) · [Power Management](#settings-power)
+
+Choose Revert to discard pending edits. Defaults brings back the standard values. Save changes on each page.
+
+# Visibility {#settings-visibility}
+
+Choose Hide Behind Windows to let windows cover overlapping icons. Choose Hide for Maximized Windows to keep panels above ordinary windows.
+
+Use Preview Maximized Windows to check the space available and save. To keep just the Dock on screen, see [Always Visible](#settings-always).
+
+# Reveal {#settings-reveal}
+
+Push the pointer against the edge where the panel is hidden, at least one icon away from either corner. For an easier gesture, choose the waiting option and pause at the edge for about 0.35 seconds.
+
+Enable Show Desktop and Restore Windows to reveal a temporary icon when you push into the selected corner. The default is bottom right.
+
+# Always Visible {#settings-always}
+
+To keep only the Dock visible, choose a mode other than Always Show All Panels in [Visibility](#settings-visibility). Then check only Dock here and save.
+
+Maximized windows reserve space for each checked panel. Clear its checkbox to reclaim that space.
+
+# Placement {#settings-placement}
+
+Assign the right, left and bottom edges to the Dock, Clip and running icons. Choosing an occupied edge swaps panels. Set the gap to zero to sit flush against the edge.
+
+To move along an edge, drag the outer rim when the four-way cursor appears. Use Restore Default Placement to return to the initial arrangement.
+
+# Workspaces {#settings-workspaces}
+
+Choose between one and nine workspaces. For example, increase the count to five, name the fifth Research, save and sign in again. Press `Alt+5` to switch to it. Clear a name to use the default.
+
+Reducing the count preserves the hidden workspaces’ Clip pins and backgrounds. Increase it again to use them.
+
+# Application Menu {#settings-apps}
+
+Find the app by name. Choose Show First, Normal or Hidden to its right, save and sign in again.
+
+Show First puts it in the leading group for its category. Hiding it leaves pins and startup entries intact. Choose Normal to bring it back.
+
+# Status {#settings-status}
+
+Enable Show Status in the Dock and choose the indicators to display. Drag the handles on the left up or down, or use the arrow buttons. Save your changes.
+
+Choose which apps appear in the tray. If an app is missing, start it and refresh the list. To start it automatically, check [Session](#settings-session).
+
+# Notifications {#settings-notices}
+
+Increase the default duration if banners disappear too soon. Choose how many entries to keep in history. Save and sign in again.
+
+Use the bell menu to customize banners for one app. If no notifications arrive, check the app’s own notification settings.
+
+# Session {#settings-session}
+
+## Start an app at login
+
+Search for the app in the manual registration section and add it. You can also drag a pin from the Dock or Clip into this window. Manual changes are saved immediately. Disabling all startup apps prevents them from starting next time.
+
+Removing a manual entry leaves the app installed. Clear the checkbox for entries registered by apps themselves. DockApps have their own list.
+
+## Restore your workspace
+
+In the window you want to restore, press `Alt+Space` and choose Remember Position and Size. Enable workspace and app restoration here and save. Save documents separately before signing out.
+
+Restoring a settings backup replaces settings at the next sign-in after confirmation. Custom pin commands are excluded.
+
+# Appearance {#settings-appearance}
+
+## Enlarge text without changing resolution
+
+Enter **125** in the text scale field and save. Type a whole number from 100 to 150 percent, or use the arrows for five-point steps. Some apps also have their own zoom controls.
+
+## Change colors and icons
+
+Select Dark or Light and preview menu and title bar colors, gradients and pin backgrounds. The default icon size is 68. Status indicators keep a readable width at smaller sizes.
+
+The numbers beside GTK themes identify compatible GTK versions. After changing themes or cursors, save and sign in again.
+
+# Background {#settings-background}
+
+Select all workspaces. Choose one color for a solid background or two colors and a direction for a gradient. Save the result. If you select an image, keep the original file in place.
+
+To change just one workspace, select it and disable the shared background. Enable it again to return to the common design.
+
+# Window Decorations {#settings-decoration}
+
+Preview button shapes and placement. LaterStep title bars use the palette selected in [Appearance](#settings-appearance).
+
+For supported GTK 4 apps, choose the combined LaterStep and app header bar option. Save, sign in again and start the app from LaterStep. Apps drawing their own title bars can look different.
+
+# Visual Effects {#settings-effects}
+
+Choose menu transparency and blur independently. Save, sign in again and open the desktop menu over your wallpaper to check the result.
+
+Turn both options off for solid menus and lighter rendering.
+
+# Themes {#settings-themes}
+
+Give the current appearance and background a name and choose Save New Theme. Use a different name to keep another combination.
+
+Select a saved theme and choose Load. Check the previews in Appearance and Background, then Save to apply. Wallpaper images still use their original files.
+
+# Display {#settings-display}
+
+Select a monitor, then choose its resolution, refresh rate, scale and orientation. For multiple displays, arrange them from left to right on the map.
+
+Choose **Try Changes**. If everything looks right, choose Keep Changes within 15 seconds. If you cannot read the screen, wait for the old settings to return. For larger text alone, see [Appearance](#settings-appearance).
+
+# Mouse {#settings-mouse}
+
+Adjust pointer speed, acceleration, button mapping and scrolling speed or direction. Choose Save Input Settings.
+
+Edge snapping and snapping to other windows are independent. Hold `Shift` to temporarily disable snapping to nearby windows. Disable focus on hover if you prefer to click before typing in a window.
+
+# Keyboard {#settings-keyboard}
+
+Set the key repeat speed and delay. A speed of zero disables repeating.
+
+Choose a layout or letter shortcuts for `Super`, then Save Input Settings. Existing `Alt` shortcuts still work. [Review shortcuts](#shortcuts)
+
+# Power Management {#settings-power}
+
+Set separate inactivity timers for blanking, locking and suspending on AC and battery. Choose Save Power Settings. Zero minutes disables the corresponding action.
+
+Blanking alone leaves the session unlocked. Press `Alt+Shift+L` and check for the lock screen before leaving.
+
+# Japanese input {#ime}
+
+Click a text field and press the half-width/full-width key on a Japanese keyboard, or choose Hiragana from the input indicator. LaterStep uses IBus and Mozc.
+
+- **Convert** by typing “nihongo” to get にほんご. Press `Space` to select 日本語 and `Enter` to confirm.
+- **Reconvert** by selecting text in an editable field and pressing the conversion key (変換). Support varies by app.
+- **Return to Latin letters** by selecting Direct Input. See [Troubleshooting](#trouble) if this fails.
+
+# Keyboard shortcuts {#shortcuts}
+
+- `Super` opens or closes the launcher. Press `/` after opening to search.
+- `Super+F10` opens the desktop menu. `Alt+Space` opens the window menu.
+- `Alt+F9` minimizes. `Alt+F10` maximizes or restores.
+- `Super+D` shows the desktop or restores windows.
+- `Alt+number` switches workspaces. `Alt+Shift+number` moves the window there.
+- `Alt+Shift+L` locks the screen.
+- `F1` opens contextual help in LaterStep settings windows.
+
+# Power and sign-out {#power}
+
+Choose Lock in Control Center before leaving. After waking, check for the lock screen before typing your password. If the authentication screen disappears, press `Alt+Shift+L` to bring it back.
+
+Save your work. Choose Power, select suspend, sign out, restart or shut down, then confirm. Restart and shutdown affect the entire computer. Choose Cancel to go back.
+
+See [Session](#settings-session) for startup apps and [Power Management](#settings-power) for automatic actions.
+
+# Troubleshooting {#trouble}
+
+## The Dock or mixer is missing
+
+Press `Super+D` to hide windows temporarily. Right-click the desktop and open Control Center. If you removed the mixer, choose Add to Dock under Frequently Used.
+
+## Japanese input is unavailable
+
+Try the input indicator in a text editor. Run `laterstep-check` in a terminal to check IBus and Mozc. Save your work before restarting.
+
+## I cannot sign in
+
+Select your account at the login screen and choose **Ubuntu** from the gear menu. Sign in and run `laterstep-check` in a terminal. Review missing components and back up personal settings before changing them.
+
+![Use the gear at the login screen to choose your session.](login)
+
+# About LaterStep {#about}
+
+LaterStep {{version}} is a Wayland desktop inspired by Window Maker. It uses Rust and Smithay.
+
+LaterStep is distributed under the MIT license. The installed package includes copyright, Smithay-MIT.txt and dependency notices under `/usr/share/doc/laterstep-session`.
+
+Yaru icons in the launcher screenshot © 2018 Sam Hewitt, CC BY-SA 4.0, scaled for display. Source https://github.com/ubuntu/yaru and license https://creativecommons.org/licenses/by-sa/4.0/
+
+The guide works offline and searches locally within the page. Your browser controls its own history and preferences.

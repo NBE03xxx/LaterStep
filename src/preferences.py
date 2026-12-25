@@ -304,6 +304,15 @@ class StatusPage:
         return str(int(self.master.get_active())), ",".join(self.order), flags, "x"+encoded
 
 
+HELP_TOPICS = {
+    "表示方法": "visibility", "呼び出し": "reveal", "常時表示": "always", "配置": "placement",
+    "ワークスペース": "workspaces", "アプリメニュー": "apps", "ステータス": "status",
+    "通知": "notices", "セッション": "session", "外観": "appearance", "背景": "background",
+    "窓の装飾": "decoration", "視覚効果": "effects", "テーマ": "themes",
+    "ディスプレイ": "display", "マウス": "mouse", "キーボード": "keyboard", "電源管理": "power",
+}
+
+
 class Preferences:
     def __init__(self, app, start_appearance=False):
         self.saved = (*sys.argv[1:4], sys.argv[9])
@@ -480,6 +489,8 @@ class Preferences:
         footer = box()
         footer.add_css_class("footer")
         root.append(footer)
+        self.help = help_button(self.win, lambda: "settings-" + HELP_TOPICS[self.stack.get_visible_child_name()])
+        footer.append(self.help)
         self.status = label("")
         self.status.set_hexpand(True)
         if compact:

@@ -10,6 +10,7 @@ Window Maker の操作感を Wayland 上で実現する。日常の操作に必�
 
 | 領域 | 設計と操作 |
 |---|---|
+| 利用者向けヘルプ | [同梱ヘルプの設計と生成](help.md) |
 | アプリの起動 | [メニュー](menu-system.md)・[ランチャー](launcher.md)・[日本語入力](input.md) |
 | Dock と Clip | [アイコン](icons.md)・[ピンと DockApp](pin-settings.md)・[配置](placement.md)・[画面端の操作](edge-reveal.md) |
 | 窓と外観 | [操作ボタン](window-buttons.md)・[GTK 4 の装飾](headerbar-study.md)・[配色](palettes.md) |

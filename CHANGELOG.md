@@ -25,10 +25,13 @@
 
 ### 操作と導入の改善
 
+- 日英の検索付きオフラインヘルプを同梱し、設定画面の F1 から各項目の説明を開けるようにしました。
 - Dock と Clip の両方に同じアプリがある場合は、移動先の登録を示し、両方の設定を保持する。
 - 標準テーマで「配置」と「視覚効果」のアイコンが欠ける場合に代替を表示する。
 - 日英の導入・操作ガイドに図を追加し、設定画面の画像9枚を更新した。
 
 ### English
+
+Search the offline guide in English or Japanese. Press F1 in settings to open the relevant topic.
 
 The first source beta targets Ubuntu 26.04 (amd64) and GDM. It includes a Wayland compositor, XWayland support, a shared Dock, workspace Clips, app search, Japanese input, screen locking and screen sharing. Moving a pin preserves existing registrations on both sides when the destination already contains the app. Desktop Settings uses fallback icons for layout and effects. Illustrated guides cover installation, everyday use and removal.

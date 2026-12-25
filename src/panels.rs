@@ -121,6 +121,7 @@ impl App {
             ("コントロールセンター  ›", Center),
             ("ターミナルを開く", Terminal),
             ("その他  ›", More),
+            ("ヘルプ", Help),
         ]
         .into_iter()
         .enumerate()
@@ -156,7 +157,7 @@ impl App {
         {
             rows.push(Tile::new(
                 x,
-                p.y + (7 + count + i as i32) * h,
+                p.y + (8 + count + i as i32) * h,
                 w,
                 tr(label).into(),
                 false,
@@ -169,6 +170,7 @@ impl App {
                 Applications(_) => Some(Symbol::Grid),
                 Center => Some(Symbol::Mixer),
                 More => Some(Symbol::More),
+                Help => Some(Symbol::Help),
                 LockScreen => Some(Symbol::Lock),
                 PowerMenu => Some(Symbol::Power),
                 Terminal => Some(Symbol::Terminal),
@@ -261,6 +263,7 @@ impl App {
                     add(tr("Dock に追加"), PinCenter);
                 }
                 add(tr("デバイス設定  ›"), Devices);
+                add(tr("ヘルプ"), Help);
             }
             Connection => {
                 add(tr("ネットワーク設定…"), NetworkSettings);
@@ -397,6 +400,7 @@ pub(super) enum Symbol {
     Mixer,
     Terminal,
     More,
+    Help,
     Lock,
     Power,
     Screen,
@@ -446,6 +450,13 @@ impl Symbol {
                 cr.rectangle(1., 3., 18., 14.);
                 line(&[(5, 7), (8, 10), (5, 13)]);
                 line(&[(11, 13), (15, 13)]);
+            }
+            Self::Help => {
+                cr.arc(10., 10., 8., 0., TAU);
+                cr.new_sub_path();
+                cr.arc(10., 8., 3., PI, 2.5 * PI);
+                cr.line_to(10., 12.);
+                line(&[(10, 14), (10, 15)]);
             }
             Self::More => {
                 for x in [3., 10., 17.] {

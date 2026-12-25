@@ -316,6 +316,7 @@ pub enum Control {
     Center,
     PinCenter,
     Preferences,
+    Help,
     PowerMenu,
     AskPower(power::Action),
     ConfirmPower(power::Action),
@@ -1727,6 +1728,7 @@ impl App {
                     cmd.arg("--mode=config_dialog");
                     cmd
                 }
+                Control::Help => std::process::Command::new("/usr/bin/laterstep-help"),
                 Control::NetworkSettings => std::process::Command::new("nm-connection-editor"),
                 Control::BluetoothSettings => match devices::manager() {
                     Ok(command) => command,
@@ -1965,9 +1967,10 @@ impl App {
                     self.toggle_pin(pins::GLOBAL, pins::CENTER);
                 }
             }
-            Control::ImeSettings | Control::NetworkSettings | Control::BluetoothSettings => {
-                self.launch_settings(c)
-            }
+            Control::Help
+            | Control::ImeSettings
+            | Control::NetworkSettings
+            | Control::BluetoothSettings => self.launch_settings(c),
             Control::AskBluetoothOff => {
                 self.shell.menu = Some(p);
                 self.shell.center = Some(CenterPage::BluetoothOff {

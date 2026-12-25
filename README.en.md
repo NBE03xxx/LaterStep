@@ -14,6 +14,8 @@ Right-click the desktop to switch workspaces or open the Control Center to custo
 
 ![The desktop menu in light mode](docs/images/system-menu.en.png)
 
+Right-click the desktop and choose **Help** to read the offline guide. In Desktop Settings, press **F1** for help with the current page.
+
 ## Get started
 
 On Ubuntu 26.04 (amd64), [build and install the package](docs/gdm.en.md#installation). At the GDM login screen, select your account and choose **LaterStep** from the gear menu.

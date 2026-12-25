@@ -1130,6 +1130,7 @@ impl Check {
                     Control::LockScreen,
                     Control::Status(shell::status::Item::Network),
                     Control::Devices,
+                    Control::Help,
                     Control::Preferences,
                 ] {
                     assert_eq!(app.control(app.menu_target(control)), Some(control));
@@ -1143,6 +1144,7 @@ impl Check {
                 click(app, x, 155, LEFT);
                 assert!(app.shell.pins.0[pins::GLOBAL].is_empty());
                 click(app, 120, 10, RIGHT);
+                app.menu_target(Control::Help);
                 let pos = app.menu_target(Control::Center);
                 click(app, pos.x, pos.y, LEFT);
                 let pos = app.menu_target(Control::PinCenter);

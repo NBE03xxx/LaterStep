@@ -41,6 +41,13 @@ install -Dm644 LICENSE "$root/usr/share/doc/laterstep-session/copyright"
 install -Dm644 third_party/Smithay-MIT.txt "$root/usr/share/doc/laterstep-session/Smithay-MIT.txt"
 install -Dm755 packaging/laterstep-check "$root/usr/bin/laterstep-check"
 doc="$root/usr/share/doc/laterstep-session"
+# Validate the standard fields separately from our session identifier.
+grep -Fxq 'OnlyShowIn=LaterStep;' packaging/org.laterstep.Help.desktop
+sed '/^OnlyShowIn=LaterStep;$/d' packaging/org.laterstep.Help.desktop >"$work/help.desktop"
+desktop-file-validate "$work/help.desktop"
+install -Dm755 packaging/laterstep-help "$root/usr/bin/laterstep-help"
+install -Dm644 packaging/org.laterstep.Help.desktop "$root/usr/share/applications/org.laterstep.Help.desktop"
+python3 scripts/build-help.py "$doc/help.html"
 install -m644 docs/quickstart.{ja,en}.md docs/quickstart.{ja,en}.svg "$doc/"
 python3 packaging/notices.py | gzip -n -9 >"$doc/dependencies.txt.gz"
 mkdir -m755 "$root/DEBIAN"

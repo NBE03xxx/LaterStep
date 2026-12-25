@@ -13,6 +13,8 @@
 
 ローカル試験後は[第11〜17段階](release-plan.md)でソースと配布物を個別に点検する。
 
+[同梱ヘルプ](help.md)は `/usr/share/doc/laterstep-session/help.html` に配置する。`/usr/bin/laterstep-help` から既定ブラウザーで開く。アプリ一覧の `org.laterstep.Help.desktop` は LaterStep でのみ表示する。
+
 ## Ubuntu 26.04 への導入
 
 GDM と既存の Ubuntu セッションを残して、LaterStep を選択肢に追加する。Ubuntu のパッケージ一覧に universe を含める。手元で作成したパッケージを使い、以下はプロジェクトのルートで実行する。ビルド済みなら Rust は不要。

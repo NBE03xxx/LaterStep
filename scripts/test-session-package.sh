@@ -40,6 +40,7 @@ for option in ("--ctrl-tarfile", "--fsys-tarfile"):
             allowed = str(path) in ("control", "md5sums")
         else:
             allowed = str(path) in (
+                "usr/bin/laterstep-help", "usr/share/applications/org.laterstep.Help.desktop",
                 "usr/bin/laterstep-check", "usr/libexec/laterstep/laterstep",
                 "usr/libexec/laterstep/session", "usr/lib/systemd/user/laterstep-session.target",
                 "usr/share/wayland-sessions/laterstep.desktop",
@@ -109,6 +110,13 @@ if grep -aFq "$HOME/" "$binary"; then echo 'Embedded home path'; exit 1; fi
 ldd "$binary" >"$work/libs"
 if grep 'not found' "$work/libs"; then exit 1; fi
 doc=$root/usr/share/doc/$pkg
+help_cmd=$root/usr/bin/laterstep-help
+help_entry=$root/usr/share/applications/org.laterstep.Help.desktop
+test -x "$help_cmd"
+cmp packaging/laterstep-help "$help_cmd"
+cmp packaging/org.laterstep.Help.desktop "$help_entry"
+python3 scripts/build-help.py "$work/help.html"
+cmp "$work/help.html" "$doc/help.html"
 cmp "$doc/copyright" LICENSE
 cmp "$doc/Smithay-MIT.txt" third_party/Smithay-MIT.txt
 gzip -t "$doc/dependencies.txt.gz"
@@ -133,7 +141,7 @@ grep -q 'quickstart.en.md' "$work/damaged"
 run_dpkg --install "$deb"
 "$check" --root "$root" >/dev/null
 run_dpkg --remove "$pkg"
-for path in "$root/usr/share/xdg-desktop-portal/portals/laterstep.portal" "$binary" "$check" "$doc" "$root/usr/share/wayland-sessions/laterstep.desktop" \
+for path in "$help_cmd" "$help_entry" "$doc/help.html" "$root/usr/share/xdg-desktop-portal/portals/laterstep.portal" "$binary" "$check" "$doc" "$root/usr/share/wayland-sessions/laterstep.desktop" \
     "$root/usr/lib/systemd/user/laterstep-session.target" "$root/usr/share/xdg-desktop-portal/laterstep-portals.conf"; do
     [[ ! -e $path ]]
 done

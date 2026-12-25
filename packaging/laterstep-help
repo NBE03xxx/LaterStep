@@ -1,0 +1,71 @@
+#!/usr/bin/python3 -I
+"""Open one local topic in the user's browser without a web server."""
+import os
+from pathlib import Path
+import re
+import sys
+from tempfile import NamedTemporaryFile
+
+from gi.repository import Gio, GLib
+
+
+def route(topic):
+    locale = next((os.environ[k] for k in ("LC_ALL", "LC_MESSAGES", "LANG") if os.getenv(k)), "")
+    lang = "en" if re.split(r"[_@.-]", locale)[0] in ("en", "C", "POSIX") else "ja"
+    mode = "dark"
+    settings = GLib.KeyFile()
+    try:
+        settings.load_from_file(str(Path(GLib.get_user_config_dir()) / "laterstep/appearance.ini"),
+                                GLib.KeyFileFlags.NONE)
+        if settings.get_string("Appearance", "Mode") == "light":
+            mode = "light"
+    except GLib.Error:
+        pass
+    if not re.fullmatch("[a-z-]+", topic):
+        topic = "home"
+    return f"{lang}/{topic}/{mode}"
+
+
+def portal_page(page, initial):
+    # The document portal passes a file to sandboxed browsers and drops its
+    # URI fragment. Keep a separate, self-contained copy per requested topic.
+    data = page.read_bytes()
+    topic = initial.split("/")[1]
+    if f'data-route="ja/{topic}"'.encode() not in data:
+        return page
+    data = data.replace(b'<html lang="ja">', f'<html lang="ja" data-start="{initial}">'.encode(), 1)
+    folder = Path(GLib.get_user_cache_dir()) / "laterstep/help"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    dest = folder / f"{topic}.html"
+    if dest.is_file() and not dest.is_symlink() and dest.read_bytes() == data:
+        return dest
+    with NamedTemporaryFile(dir=folder, delete=False) as tmp:
+        try:
+            tmp.write(data)
+            tmp.close()
+            os.replace(tmp.name, dest)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+    return dest
+
+
+if __name__ == "__main__":
+    # LaterStep may have started the GTK settings view with a private theme profile.
+    config = Path(os.getenv("XDG_CONFIG_HOME", ""))
+    if config.parts[-2:] == ("laterstep", "client-config"):
+        os.environ["XDG_CONFIG_HOME"] = str(config.parent.parent)
+        os.environ.pop("GSETTINGS_BACKEND", None)
+    os.environ.pop("LATERSTEP_MESSAGES", None)
+    page = Path(__file__).resolve().parents[1] / "share/doc/laterstep-session/help.html"
+    if not page.is_file():
+        sys.exit("LaterStep Help: missing help.html")
+    initial = route(sys.argv[1] if len(sys.argv) == 2 else "home")
+    browser = Gio.AppInfo.get_default_for_uri_scheme("https") or Gio.AppInfo.get_default_for_type("text/html", True)
+    if not browser:
+        sys.exit("LaterStep Help: no browser available")
+    if any(browser.has_key(key) for key in ("X-SnapInstanceName", "X-Flatpak")):
+        try:
+            page = portal_page(page, initial)
+        except OSError:
+            pass  # The packaged manual is still usable without a writable cache.
+    browser.launch_uris([f"{page.as_uri()}#{initial}"], None)

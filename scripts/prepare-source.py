@@ -26,6 +26,8 @@ excluded = {"AGENTS.md", "HEADERBAR.md", "LAUNCHER.md", "MENUSYSTEM.md",
             ".git", ".env", "target", ".codex", ".ssh", ".aws"}
 required = {"README.md", "README.en.md", "CHANGELOG.md", "CONTRIBUTING.md",
             "SECURITY.md", "LICENSE", "third_party/Smithay-MIT.txt", "Cargo.lock",
+            "help/ja.md", "help/en.md", "help/index.html", "help/search.js", "help/style.css",
+            "scripts/build-help.py", "packaging/laterstep-help", "packaging/org.laterstep.Help.desktop",
             "Cargo.toml", "src/main.rs", ".github/workflows/check.yml"}
 files = set()
 with tarfile.open(archive) as tar:
