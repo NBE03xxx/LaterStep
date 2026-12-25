@@ -19,6 +19,8 @@ sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev \
 
 In the LaterStep source folder containing `Cargo.toml`, run the build script.
 
+The build downloads `mate-polkit` through Ubuntu APT. Use an internet connection and the standard Ubuntu repositories including universe. The package includes a private authentication agent for LaterStep. You do not need to install the MATE desktop.
+
 ```bash
 bash scripts/build-session.sh
 ```

@@ -19,6 +19,8 @@ sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev \
 
 LaterStep のソースにある `Cargo.toml` と同じフォルダーで、次のコマンドを実行します。
 
+ビルド中に Ubuntu の APT から管理者認証用の `mate-polkit` を取得します。インターネット接続と Ubuntu の標準のリポジトリ設定（universe を含む）が必要です。認証画面は LaterStep 専用に組み込まれます。MATE デスクトップを追加する必要はありません。
+
 ```bash
 bash scripts/build-session.sh
 ```

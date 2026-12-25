@@ -33,8 +33,18 @@ socket=$(sed -n 's/^WAYLAND_DISPLAY=//p' "$work/log")
 test -n "$socket"
 [[ $socket == laterstep-* ]]
 export WAYLAND_DISPLAY="$socket"
+# Query the disposable PrivateProfile, independent of the login session.
+# GTK 3 honors GTK_USE_PORTAL even when GTK 4 uses GDK_DEBUG=no-portals.
+unset GTK_USE_PORTAL
 export GDK_DEBUG=no-portals
 unset PROBE_TOKEN PROBE_TEXT PROBE_X11 PROBE_FILE PROBE_MIME
+expect_setting() {
+    if ! grep -Fq "$1" "$work/settings"; then
+        echo "FAIL $cmd $mode: expected $1" >&2
+        grep -F "${1%%:*}:" "$work/settings" >&2 || true
+        exit 1
+    fi
+}
 for mode in light dark; do
     cat > "$work/laterstep/appearance.ini" <<INI
 [Appearance]
@@ -47,13 +57,13 @@ INI
     echo "$mode"
     for cmd in gtk-query-settings gtk4-query-settings; do
         "$bin" --run "$cmd" > "$work/settings"
-        grep -q 'gtk-font-name: "DejaVu Sans 13"' "$work/settings"
-        grep -q 'gtk-icon-theme-name: "Yaru"' "$work/settings"
-        grep -q 'gtk-cursor-theme-name: "Yaru"' "$work/settings"
-        grep -q 'gtk-cursor-theme-size: 31' "$work/settings"
+        expect_setting 'gtk-font-name: "DejaVu Sans 13"'
+        expect_setting 'gtk-icon-theme-name: "Yaru"'
+        expect_setting 'gtk-cursor-theme-name: "Yaru"'
+        expect_setting 'gtk-cursor-theme-size: 31'
         theme=Yaru-prussiangreen
         if [[ $mode == dark ]]; then theme+=-dark; fi
-        grep -q "gtk-theme-name: \"$theme\"" "$work/settings"
+        expect_setting "gtk-theme-name: \"$theme\""
         echo "PASS $cmd $mode"
     done
     PROBE=$mode timeout 5 "$bin" --run target/probes/check
@@ -91,6 +101,10 @@ transfer() {
     echo "PASS $1 -> $2 ${PROBE_MIME:-default}"
 }
 if [[ ${1:-} == x11 ]]; then
+    for i in {1..100}; do
+        grep -q '^DISPLAY=' "$work/log" && break
+        sleep .05
+    done
     display=$(sed -n 's/^DISPLAY=//p' "$work/log")
     [[ $display =~ ^:[0-9]+$ ]]
     xcb=(env DISPLAY="$display" PROBE_X11="$display" QT_QPA_PLATFORM=xcb target/probes/check)

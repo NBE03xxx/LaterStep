@@ -1,6 +1,7 @@
 #!/bin/bash
 # Read-only checks inside the Ubuntu test guest. No login or power actions.
 set -euo pipefail
+agent=/usr/libexec/laterstep/polkit-mate-authentication-agent-1
 phase=${1:-}
 case "$phase" in
     clean|installed|running|removed) ;;
@@ -27,7 +28,7 @@ case "$phase" in
             echo "FAIL: LaterStep is still installed" >&2
             exit 1
         fi
-        for f in /usr/bin/laterstep-help /usr/share/doc/laterstep-session/help.html /usr/share/applications/org.laterstep.Help.desktop \
+        for f in "$agent" /usr/bin/laterstep-help /usr/share/doc/laterstep-session/help.html /usr/share/applications/org.laterstep.Help.desktop \
                  /usr/share/wayland-sessions/laterstep.desktop /usr/libexec/laterstep/laterstep \
                  /usr/libexec/laterstep/session /usr/bin/laterstep-check \
                  /usr/share/xdg-desktop-portal/laterstep-portals.conf /usr/lib/systemd/user/laterstep-session.target; do
@@ -42,12 +43,14 @@ case "$phase" in
     installed|running)
         require installed laterstep-session
         require laterstep-check
+        require test -x "$agent"
         require test -x /usr/bin/laterstep-help
         require test -s /usr/share/doc/laterstep-session/help.html
         require test -f /usr/share/applications/org.laterstep.Help.desktop
         if [[ $phase == running ]]; then
             require pgrep -u "$UID" -x laterstep >/dev/null
             require systemctl --user is-active --quiet laterstep-session.target
+            require test "$(pgrep -u "$UID" -fc "^$agent$" || true)" = 1
             require installed ibus-mozc
             require installed fonts-noto-cjk
         fi

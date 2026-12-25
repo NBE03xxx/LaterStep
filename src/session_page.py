@@ -28,6 +28,14 @@ class SessionPage:
                         or (info.has_key("X-GNOME-Autostart-enabled")
                             and not info.get_boolean("X-GNOME-Autostart-enabled"))):
                     continue
+                try:
+                    _, command = GLib.shell_parse_argv(info.get_string("Exec"))
+                except GLib.Error:
+                    continue
+                if command and Path(command[0]).name == "env":
+                    command = [word for word in command[1:] if "=" not in word]
+                if command and Path(command[0]).name == "polkit-mate-authentication-agent-1":
+                    continue
                 item = Gtk.CheckButton(label=info.get_display_name())
                 item.set_tooltip_text(name)
                 item.connect("toggled", self.changed)

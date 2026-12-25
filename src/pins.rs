@@ -507,6 +507,24 @@ fn move_and_reload() {
     assert_eq!(Pins::load(&path).unwrap(), pins);
 }
 
+// MATE installs an XDG entry on some systems. Also recognize a manual env
+// wrapper without treating an arbitrary command argument as the executable.
+fn auth_entry(app: &gio::DesktopAppInfo) -> bool {
+    let Some(args) = app
+        .commandline()
+        .and_then(|line| gio::glib::shell_parse_argv(line).ok())
+    else {
+        return false;
+    };
+    let mut words = args.iter();
+    let mut exe = words.next();
+    if exe.and_then(|s| Path::new(s).file_name()) == Some("env".as_ref()) {
+        exe = words.find(|word| !word.as_encoded_bytes().contains(&b'='));
+    }
+    exe.and_then(|s| Path::new(s).file_name())
+        == Some("polkit-mate-authentication-agent-1".as_ref())
+}
+
 // User entries shadow system files even when hidden or no longer executable.
 fn startup_entries(dirs: impl IntoIterator<Item = std::path::PathBuf>) -> Vec<gio::DesktopAppInfo> {
     let mut seen = std::collections::HashSet::new();
@@ -527,6 +545,7 @@ fn startup_entries(dirs: impl IntoIterator<Item = std::path::PathBuf>) -> Vec<gi
                 continue;
             };
             if app.is_hidden()
+                || auth_entry(&app)
                 || !app.shows_in(Some("LaterStep"))
                 || (app.has_key("X-GNOME-Autostart-enabled")
                     && !app.boolean("X-GNOME-Autostart-enabled"))
@@ -585,14 +604,14 @@ pub fn autostart(
                 let Some(app) = crate::login_apps::installed(&id) else {
                     continue;
                 };
-                if launched.insert(startup_identity(&app)) {
+                if !auth_entry(&app) && launched.insert(startup_identity(&app)) {
                     launch_entry(&id, app, &socket, display.as_ref(), false);
                 }
             }
         }
         for id in restore {
             let Some(app) = resolve(&id) else { continue };
-            if !app.is_hidden() && launched.insert(startup_identity(&app)) {
+            if !app.is_hidden() && !auth_entry(&app) && launched.insert(startup_identity(&app)) {
                 launch_entry(&id, app, &socket, display.as_ref(), false);
             }
         }
@@ -622,6 +641,10 @@ fn startup_precedence() {
         )
         .unwrap();
     }
+    std::fs::write(
+        dirs[0].join("autostart/agent.desktop"),
+        "[Desktop Entry]\nType=Application\nName=Agent\nExec=/usr/bin/env GDK_BACKEND=wayland /usr/libexec/polkit-mate-authentication-agent-1\n",
+    ).unwrap();
     let apps = startup_entries(dirs);
     assert_eq!(apps.len(), 1);
     assert_eq!(apps[0].name(), "visible");

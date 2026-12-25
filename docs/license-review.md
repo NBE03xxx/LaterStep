@@ -45,3 +45,7 @@ python3 packaging/notices.py --require-reviewed >target/kms-notices.txt
 - [画面例](images/README.md)の外部アイコンの帰属・変更内容とライセンスへのリンクを保持する。案内図2点は独自の SVG。画像単体の再利用時も出典を参照する。[初回監査](publication-audit.md)の12枚と README 用4枚を区別する。
 
 参照先は [MIT](https://opensource.org/license/mit)、[MPL 2.0 FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/)、[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。この判定は試験公開するファイルの選定であり、依存を再配布する全条件の確認完了を意味しない。
+
+## ローカル試験版の管理者認証
+
+Ubuntu 26.04 の [mate-polkit](https://packages.ubuntu.com/resolute/mate-polkit)（調査版 1.26.1-6、[上流](https://github.com/mate-desktop/mate-polkit)）を利用する。Ubuntu の copyright に実行ファイルの主要ソースは LGPL-2+ と記載されている。ローカル用 deb には原パッケージの表示、入手版と参照元を残す。Git のソース候補にバイナリは含めない。deb の一般配布は、従来の検討事項に加えて当該版の対応ソースの提供方法も点検するまで保留する。

@@ -54,3 +54,7 @@ VM は LaterStep を削除した状態で正常に停止。追加したアプリ
 5. GDM で Ubuntu に戻り、GNOME Shell の稼働中に LaterStep だけを削除。removed に合格し、ubuntu.desktop とネットワークが残った。pins と appearance.ini は更新前、更新後、削除後の SHA-256 が一致した。
 
 第20段階の試験コードと第21段階以降の文書・同梱変更はこの GitHub コミットには含まれない。日英の手引きと配置図の新版は別途、隔離 dpkg 環境で照合した。
+
+## 第27段階の再試験
+
+ヘルプを含む非公開候補 `074de7a` での新規導入、更新、削除と管理者認証の結果は[最終点検](final-review.md)に記録した。

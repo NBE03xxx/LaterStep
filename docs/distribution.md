@@ -82,3 +82,11 @@ Ubuntu 26.04.1、amd64、試験版 `0.1.0~local20261220011928`。
 ### 第11段階の追加点検
 
 [公開前の点検記録](publication-audit.md)と[依存関係一覧](cargo-audit.tsv)に、Ubuntu 用172件と構成外103件を区別して記録した。試験版 `0.1.0~local20261220041310` では下位フォルダーの表示、プロトコルの権利表示、option-ext のソースを追加した。隔離した更新・修復・削除・再導入試験と同梱文書の照合に合格。実機の更新は不要。使用版の表示確認が残る5件は REVIEW のまま維持した。
+
+## 管理者認証の同梱
+
+Ubuntu 26.04 amd64 のビルドでは、APT の `/etc/apt/sources.list.d/ubuntu.sources` を使って `mate-polkit` を取得する。ネットワークと universe が必要。システムの APT 一覧を更新してからビルドする。共通の XDG 登録を含む mate-polkit-common は追加しない。認証用の実行ファイルは未変更のまま `/usr/libexec/laterstep/polkit-mate-authentication-agent-1` に配置する。polkitd と共有ライブラリは OS 側を利用する。出典・版と元の deb のハッシュは同梱の mate-polkit.source、表示文書は mate-polkit.copyright を参照。
+
+**保守上の注意**　専用コピーは mate-polkit の更新に自動追従しない。修正版が提供されたら APT の一覧を更新し、LaterStep を再ビルド・更新して再ログインする。共通の翻訳カタログがない環境では認証画面の一部が英語で表示される場合がある。既存の認証エージェントや GNOME の自動起動設定を上書きしない。
+
+更新後、LaterStep 内の通常の端末で `bash scripts/check-auth.sh` を実行する。1回目はキャンセル、2回目は認証ダイアログ内だけで認証する。終了値は順に3と0を期待する。pkcheck で認証の可否を照会するだけで、管理者権限で別のプログラムを起動しない。端末やチャットには認証用パスワードを入力しない。

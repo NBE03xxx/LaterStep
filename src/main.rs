@@ -1153,6 +1153,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         None
     };
     let _session = session::activate(&app.shell.socket, direct, app.x11.display.as_ref());
+    let mut auth_agent = session::AuthAgent::start(&app.shell.socket, direct);
     let reboot_test =
         cfg!(feature = "smoke-test") && std::env::var_os("LATERSTEP_REBOOT_TEST").is_some();
     if reboot_test {
@@ -1354,6 +1355,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         display.dispatch_clients(&mut app)?;
         app.lock.check_locker();
+        if auth_agent.as_mut().is_some_and(session::AuthAgent::exited) {
+            auth_agent = None;
+        }
         app.cleanup_popups(time, false);
         let lost = app
             .views

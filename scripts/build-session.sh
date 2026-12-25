@@ -41,6 +41,23 @@ install -Dm644 LICENSE "$root/usr/share/doc/laterstep-session/copyright"
 install -Dm644 third_party/Smithay-MIT.txt "$root/usr/share/doc/laterstep-session/Smithay-MIT.txt"
 install -Dm755 packaging/laterstep-check "$root/usr/bin/laterstep-check"
 doc="$root/usr/share/doc/laterstep-session"
+# The distro's mate-polkit-common installs a global autostart entry. Take
+# only the unmodified agent and its notices from Ubuntu's verified archive.
+agent=polkit-mate-authentication-agent-1
+(
+    cd "$work"
+    apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources \
+        -o Dir::Etc::sourceparts=- download mate-polkit
+    archive=(mate-polkit_*.deb)
+    [[ ${#archive[@]} == 1 && $(dpkg-deb -f "$archive" Package) == mate-polkit ]]
+    dpkg-deb -x "$archive" mate
+    install -Dm755 "mate/usr/libexec/$agent" "$root/usr/libexec/laterstep/$agent"
+    install -m644 mate/usr/share/doc/mate-polkit/copyright "$doc/mate-polkit.copyright"
+    {
+        dpkg-deb -f "$archive" Package Version Architecture
+        sha256sum "$archive"
+    } >"$doc/mate-polkit.source"
+)
 # Validate the standard fields separately from our session identifier.
 grep -Fxq 'OnlyShowIn=LaterStep;' packaging/org.laterstep.Help.desktop
 sed '/^OnlyShowIn=LaterStep;$/d' packaging/org.laterstep.Help.desktop >"$work/help.desktop"
@@ -55,7 +72,7 @@ echo 'Source: laterstep
 
 Package: laterstep-session
 Architecture: any' >"$work/debian/control"
-depends=$(cd "$work" && unset LD_LIBRARY_PATH && dpkg-shlibdeps -O -edebian/laterstep-session/usr/libexec/laterstep/laterstep)
+depends=$(cd "$work" && unset LD_LIBRARY_PATH && dpkg-shlibdeps -O -edebian/laterstep-session/usr/libexec/laterstep/laterstep -e"debian/laterstep-session/usr/libexec/laterstep/$agent")
 [[ $depends == shlibs:Depends=lib* ]]
 (cd "$root" && find usr -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum >DEBIAN/md5sums)
 cat >"$root/DEBIAN/control" <<META
@@ -66,7 +83,7 @@ Priority: optional
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Architecture: $(dpkg --print-architecture)
 Maintainer: LaterStep contributors <laterstep@localhost>
-Depends: ${depends#shlibs:Depends=}, xwayland, xkb-data, libegl1, libgles2, libwayland-client0, libwayland-egl1, systemd, swaylock, dbus-bin, dbus-daemon, xdg-desktop-portal, xdg-desktop-portal-gtk, python3, python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-gtk-3.0
+Depends: ${depends#shlibs:Depends=}, xwayland, xkb-data, libegl1, libgles2, libwayland-client0, libwayland-egl1, systemd, swaylock, polkitd, accountsservice, dbus-bin, dbus-daemon, xdg-desktop-portal, xdg-desktop-portal-gtk, python3, python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-gtk-3.0
 Recommends: pipewire-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-pipewire, ibus, ibus-gtk4, ibus-gtk3, ibus-mozc, mozc-utils-gui, gir1.2-ibus-1.0, fonts-noto-cjk, python3-dbus, gir1.2-gdkpixbuf-2.0
 Suggests: xvfb, xauth, python3-xlib, wmclock, wireplumber, pipewire, upower, power-profiles-daemon, bluez, blueman, network-manager, nm-connection-editor, gnome-text-editor
 Description: LaterStep Wayland desktop session for a local installation

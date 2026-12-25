@@ -25,6 +25,16 @@ pub struct State {
 }
 
 impl State {
+    // X11 TEXT maps to bare text/plain. GTK can escape non-ASCII bytes
+    // in this fallback even when the same selection offers UTF-8.
+    pub fn x11_text_target<'a>(&self, requested: &'a str) -> &'a str {
+        if requested == "text/plain" && self.types.iter().any(|t| t == "text/plain;charset=utf-8") {
+            "text/plain;charset=utf-8"
+        } else {
+            requested
+        }
+    }
+
     pub fn new(handle: LoopHandle<'static, App>) -> outputs::Result<Self> {
         let (tx, rx) = channel::channel::<Reply>();
         handle.insert_source(rx, |event, _, app| {

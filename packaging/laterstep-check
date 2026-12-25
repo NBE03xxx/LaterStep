@@ -39,7 +39,7 @@ report(desktop.is_file() and "Exec=/usr/libexec/laterstep/session" in desktop.re
        "ログイン画面の登録" if ja else "Login entry")
 for name in ("usr/share/doc/laterstep-session/help.html", "usr/share/applications/org.laterstep.Help.desktop"):
     report((root / name).is_file(), root / name)
-for path in (root / "usr/bin/laterstep-help", base / "laterstep", base / "session", root / "usr/bin/Xwayland", root / "usr/bin/swaylock"):
+for path in (root / "usr/bin/laterstep-help", base / "laterstep", base / "session", base / "polkit-mate-authentication-agent-1", root / "usr/bin/Xwayland", root / "usr/bin/swaylock"):
     report(path.is_file() and os.access(path, os.X_OK), path)
 report(os.access(root / "etc/pam.d/swaylock", os.R_OK), "/etc/pam.d/swaylock")
 for name in ("ibus", "ibus-mozc", "fonts-noto-cjk", "python3-dbus", "wireplumber",

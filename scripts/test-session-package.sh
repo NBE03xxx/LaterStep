@@ -40,6 +40,7 @@ for option in ("--ctrl-tarfile", "--fsys-tarfile"):
             allowed = str(path) in ("control", "md5sums")
         else:
             allowed = str(path) in (
+                "usr/libexec/laterstep/polkit-mate-authentication-agent-1",
                 "usr/bin/laterstep-help", "usr/share/applications/org.laterstep.Help.desktop",
                 "usr/bin/laterstep-check", "usr/libexec/laterstep/laterstep",
                 "usr/libexec/laterstep/session", "usr/lib/systemd/user/laterstep-session.target",
@@ -105,6 +106,13 @@ if [[ -n $old ]]; then
     echo "PASS previous version"
 fi
 run_dpkg --install "$deb"
+agent=$root/usr/libexec/laterstep/polkit-mate-authentication-agent-1
+test -x "$agent"
+test ! -e "$root/etc/xdg/autostart"
+test -s "$root/usr/share/doc/$pkg/mate-polkit.copyright"
+grep -qx 'Package: mate-polkit' "$root/usr/share/doc/$pkg/mate-polkit.source"
+dpkg-deb -f "$deb" Depends | grep -q 'libpolkit-agent-1-0'
+if dpkg-deb -f "$deb" Depends Recommends | grep -q 'mate-polkit'; then exit 1; fi
 cmp "$binary" target/release/laterstep
 if grep -aFq "$HOME/" "$binary"; then echo 'Embedded home path'; exit 1; fi
 ldd "$binary" >"$work/libs"
@@ -141,7 +149,7 @@ grep -q 'quickstart.en.md' "$work/damaged"
 run_dpkg --install "$deb"
 "$check" --root "$root" >/dev/null
 run_dpkg --remove "$pkg"
-for path in "$help_cmd" "$help_entry" "$doc/help.html" "$root/usr/share/xdg-desktop-portal/portals/laterstep.portal" "$binary" "$check" "$doc" "$root/usr/share/wayland-sessions/laterstep.desktop" \
+for path in "$agent" "$help_cmd" "$help_entry" "$doc/help.html" "$root/usr/share/xdg-desktop-portal/portals/laterstep.portal" "$binary" "$check" "$doc" "$root/usr/share/wayland-sessions/laterstep.desktop" \
     "$root/usr/lib/systemd/user/laterstep-session.target" "$root/usr/share/xdg-desktop-portal/laterstep-portals.conf"; do
     [[ ! -e $path ]]
 done

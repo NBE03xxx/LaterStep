@@ -495,12 +495,13 @@ impl XwmHandler for App {
     }
     fn send_selection(&mut self, _: XwmId, target: SelectionTarget, mime: String, fd: OwnedFd) {
         if target == SelectionTarget::Clipboard {
+            let mime = self.clipboard.x11_text_target(&mime);
             if current_data_device_selection_userdata(&self.seat)
                 .is_some_and(|owner| owner.is_none())
             {
-                return self.clipboard.send(&mime, fd);
+                return self.clipboard.send(mime, fd);
             }
-            if let Err(e) = request_data_device_client_selection(&self.seat, mime, fd) {
+            if let Err(e) = request_data_device_client_selection(&self.seat, mime.to_owned(), fd) {
                 eprintln!("Wayland clipboard transfer: {e:?}");
             }
         }

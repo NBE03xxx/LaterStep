@@ -117,3 +117,121 @@ impl Drop for GraphicalSession {
         }
     }
 }
+
+// Keep the agent in this logind session. A user service could instead inherit
+// the display of another desktop running under the same account.
+const AGENT: &str = "/usr/libexec/laterstep/polkit-mate-authentication-agent-1";
+
+pub struct AuthAgent {
+    child: std::process::Child,
+    next_check: std::time::Instant,
+}
+
+fn manages_agent(direct: bool, session: Option<&str>, desktop: Option<&str>) -> bool {
+    direct && session == Some("1") && desktop == Some("LaterStep")
+}
+
+impl AuthAgent {
+    pub fn start(socket: &std::ffi::OsStr, direct: bool) -> Option<Self> {
+        if !manages_agent(
+            direct,
+            std::env::var("LATERSTEP_SESSION").ok().as_deref(),
+            std::env::var("XDG_CURRENT_DESKTOP").ok().as_deref(),
+        ) {
+            return None;
+        }
+        match Self::spawn(AGENT, socket) {
+            Ok(agent) => {
+                record("auth-agent=spawned");
+                Some(agent)
+            }
+            Err(_) => {
+                record("auth-agent=failed");
+                None
+            }
+        }
+    }
+
+    fn spawn(program: &str, socket: &std::ffi::OsStr) -> std::io::Result<Self> {
+        use std::process::{Command, Stdio};
+        let child = Command::new(program)
+            .env("WAYLAND_DISPLAY", socket)
+            .env("GDK_BACKEND", "wayland")
+            .env_remove("WAYLAND_SOCKET")
+            .env_remove("WAYLAND_DEBUG")
+            .env_remove("DISPLAY")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        Ok(Self {
+            child,
+            next_check: std::time::Instant::now(),
+        })
+    }
+
+    // Check only on existing event-loop wakeups. Never retry in a loop when
+    // another agent already owns the session's registration.
+    pub fn exited(&mut self) -> bool {
+        let now = std::time::Instant::now();
+        if now < self.next_check {
+            return false;
+        }
+        self.next_check = now + std::time::Duration::from_secs(5);
+        if matches!(self.child.try_wait(), Ok(Some(_))) {
+            record("auth-agent=exited");
+            return true;
+        }
+        false
+    }
+}
+
+impl Drop for AuthAgent {
+    fn drop(&mut self) {
+        if matches!(self.child.try_wait(), Ok(None)) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+            record("auth-agent=stopped");
+        }
+    }
+}
+
+#[test]
+fn agent_only_for_laterstep_login() {
+    assert!(manages_agent(true, Some("1"), Some("LaterStep")));
+    assert!(!manages_agent(false, Some("1"), Some("LaterStep")));
+    assert!(!manages_agent(true, None, Some("LaterStep")));
+    for desktop in [None, Some("ubuntu:GNOME"), Some("MATE"), Some("KDE")] {
+        assert!(!manages_agent(true, Some("1"), desktop));
+    }
+}
+
+#[test]
+fn auth_child_uses_private_display_and_is_reaped() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let probe = dir.path().join("agent");
+    let ready = dir.path().join("ready");
+    std::fs::write(
+        &probe,
+        r#"#!/bin/sh
+test "$WAYLAND_DISPLAY" = test-socket && test "$GDK_BACKEND" = wayland &&
+test -z "${DISPLAY+x}${WAYLAND_SOCKET+x}${WAYLAND_DEBUG+x}" || exit 1
+touch "$(dirname "$0")/ready"
+exec /bin/sleep 10
+"#,
+    )
+    .unwrap();
+    std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let agent = AuthAgent::spawn(probe.to_str().unwrap(), "test-socket".as_ref()).unwrap();
+    let pid = agent.child.id();
+    for _ in 0..100 {
+        if ready.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(ready.exists());
+    drop(agent);
+    assert!(!std::path::Path::new(&format!("/proc/{pid}")).exists());
+}

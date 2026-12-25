@@ -16,6 +16,7 @@
 
 ### アプリとシステム
 
+- LaterStep のログイン時に専用の MATE 認証エージェントを起動し、管理者認証のダイアログを表示する。
 - Wayland と XWayland のアプリ起動、IBus・Mozc の日本語入力、クリップボード共有、ファイルのドラッグに対応。
 - 時計、音量、ネットワーク、電源、Bluetooth、入力モード、通知、システムトレイを Dock に表示。
 - 画面共有の許可・停止、画面ロック、スリープ復帰と電源操作を統合。
@@ -25,12 +26,17 @@
 
 ### 操作と導入の改善
 
+- Ptyxis から XWayland アプリへ日本語を貼り付ける際、コピー元が提供する UTF-8 を優先し、文字化けを防ぐ。
 - 日英の検索付きオフラインヘルプを同梱し、設定画面の F1 から各項目の説明を開けるようにしました。
 - Dock と Clip の両方に同じアプリがある場合は、移動先の登録を示し、両方の設定を保持する。
 - 標準テーマで「配置」と「視覚効果」のアイコンが欠ける場合に代替を表示する。
 - 日英の導入・操作ガイドに図を追加し、設定画面の画像9枚を更新した。
 
 ### English
+
+LaterStep prefers UTF-8 when pasting text from Ptyxis into XWayland applications.
+
+LaterStep starts its own MATE authentication agent for administrative prompts during a LaterStep login.
 
 Search the offline guide in English or Japanese. Press F1 in settings to open the relevant topic.
 

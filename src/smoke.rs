@@ -509,8 +509,8 @@ impl Check {
             }
         }
         if let Ok(toolkit) = std::env::var("LATERSTEP_SCROLL_TEST") {
-            if toolkit == "copy" {
-                return self.browser_copy(app, time);
+            if toolkit == "copy" || toolkit == "ptyxis" {
+                return self.browser_copy(app, time, toolkit == "ptyxis");
             }
             if toolkit == "browser" {
                 return self.browser_scroll(app, time);
@@ -2834,7 +2834,7 @@ impl Check {
 }
 
 impl Check {
-    fn browser_copy(&mut self, app: &mut App, time: u32) -> bool {
+    fn browser_copy(&mut self, app: &mut App, time: u32, terminal: bool) -> bool {
         if time < self.next {
             return false;
         }
@@ -2852,14 +2852,52 @@ impl Check {
             .title()
             .contains("CopyTest-PASS")
         {
-            println!("PASS XWayland Chromium context menu copy and paste");
+            let source = if terminal { "Ptyxis" } else { "context menu" };
+            println!("PASS XWayland Chromium {source} copy and paste");
             return true;
         }
         let rect = owner.rect();
         self.next = time + 300;
-        match self.stage {
-            0 => (),
-            1 | 2 => {
+        if terminal && self.stage < 4 {
+            match self.stage {
+                0 => {
+                    let Some(i) = app
+                        .views
+                        .iter()
+                        .position(|v| v.app_id().to_lowercase().contains("ptyxis"))
+                    else {
+                        return false;
+                    };
+                    app.focus(i);
+                    self.next = time + 2200;
+                }
+                1 | 2 => {
+                    // Ptyxis: Ctrl+Shift+A, then Ctrl+Shift+C.
+                    let key = if self.stage == 1 { 38u32 } else { 54 };
+                    for k in [37, 50, key] {
+                        app.key(k.into(), KeyState::Pressed, time);
+                    }
+                    for k in [key, 50, 37] {
+                        app.key(k.into(), KeyState::Released, time);
+                    }
+                }
+                3 if !app.clipboard.test_ready() => return false,
+                3 => {
+                    let i = app
+                        .views
+                        .iter()
+                        .position(|v| v.surface == owner.surface)
+                        .unwrap();
+                    app.focus(i);
+                }
+                _ => unreachable!(),
+            }
+            self.stage += 1;
+            return false;
+        }
+        match (terminal, self.stage) {
+            (false, 0) => (),
+            (false, 1 | 2) => {
                 let (pos, b) = if self.stage == 1 {
                     (
                         rect.loc + Pos::from((rect.size.w / 2, rect.size.h / 2)),
@@ -2889,7 +2927,7 @@ impl Check {
                 );
                 app.button(pos.to_f64(), b, ButtonState::Released, time);
             }
-            3 => {
+            (false, 3) | (true, 4) => {
                 for (code, state) in [
                     (37u32, KeyState::Pressed),
                     (55, KeyState::Pressed),
