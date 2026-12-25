@@ -222,7 +222,14 @@ for cycle in 1 2 3; do
 done
 wait "$mouse" || echo "pointer test failed"
 if [ -x /bin/pipewire ]; then
+    session_sample() {
+        pss=$(awk '/^Pss:/ {print $2}' "/proc/$pid/smaps_rollup")
+        threads=$(awk '/^Threads:/ {print $2}' "/proc/$pid/status")
+        fds=$(ls "/proc/$pid/fd" | wc -l)
+        echo "session-sample=$1 pss_kib=$pss fds=$fds threads=$threads"
+    }
     if ! pw-link -o |grep LaterStep; then echo "capture-ended"; fi
+    session_sample desktop
     WAYLAND_DISPLAY=laterstep-0 /usr/bin/swaylock && echo "lock-global-private"
     kill -USR2 "$pid"
     for i in $(seq 1 50); do [ -f /run/test-lock-ready ] && break; sleep .1; done
@@ -231,8 +238,10 @@ if [ -x /bin/pipewire ]; then
         sleep 1
         check-frame before 3 && echo verified-before
     fi
+    session_sample locked
     echo "sleep-modes=$(cat /sys/power/state)"
     echo deep >/sys/power/mem_sleep && echo mem >/sys/power/state && echo "guest-resumed"
+    session_sample resumed
     if [ -x /bin/check-frame ]; then
         check-frame resumed 3 && echo verified-resumed
         echo LOCK_UNPLUG
@@ -250,6 +259,7 @@ if [ -x /bin/pipewire ]; then
         check-frame unlocked 3 && echo verified-unlocked
     fi
     pointer-test && echo "after-resume-input"
+    session_sample unlocked
     cycles=$(cat /sleep-cycles)
     for cycle in $(seq 2 "$cycles"); do
         echo "s3-repeat-start=$cycle"
@@ -344,6 +354,9 @@ if [[ ${LATERSTEP_VM_SESSION:-0} == 1 ]]; then
     expected_bytes=$((BASH_REMATCH[1]*BASH_REMATCH[2]*8))
     grep -q "capture-bytes=$expected_bytes" "$log"
     grep -qx 'capture-ended' "$log"
+    for stage in desktop locked resumed unlocked; do
+        grep -Ex "session-sample=$stage pss_kib=[1-9][0-9]* fds=[1-9][0-9]* threads=[1-9][0-9]*" "$log"
+    done
     for marker in lock-global-private guest-locked lock=presented lock=unlocked repeat-restored after-resume-input; do
         grep -qx "$marker" "$log"
     done

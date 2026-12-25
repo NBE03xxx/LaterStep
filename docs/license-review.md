@@ -1,6 +1,6 @@
 # 公開候補の依存関係と表示文書
 
-Ubuntu 26.04 amd64 向けの 0.1.0 開発版が対象。[初回点検](publication-audit.md)と[版ごとの一覧](cargo-audit.tsv)も参照。
+Ubuntu 26.04 amd64 向けの 0.1.0-beta.1が対象。[初回点検](publication-audit.md)と[版ごとの一覧](cargo-audit.tsv)も参照。
 
 ## 配布範囲
 
@@ -35,3 +35,13 @@ python3 packaging/notices.py --require-reviewed >target/kms-notices.txt
 ```
 
 最後のコマンドは未解決の依存を列挙して非ゼロで終了する。終了値を必ず確認する。全対象を点検する場合は `--audit --require-reviewed` を使う。ローカル試験用 deb は従来どおり REVIEW 表示を残して作成できる。
+
+## 第18段階の判定
+
+非公開候補 `2c814cc` の初回配布対象を **ソースのみ** とする。Git の追跡対象に含まれるコード、テスト、ビルド手順、文書・図、Cargo.lock、LICENSE、third_party を一緒に保つ。開発用の履歴、内部指針、ローカル deb、取得した依存ソース一式、ビルド結果、試験ログを含めない。一般公開の実施は別途承認を待つ。
+
+- crates.io のインデックスで上記5件のチェックサムが Cargo.lock と一致し、取り下げなし。いずれも最終掲載版が固定版と同じで、新しい版への更新では解消できない。上記3件の再確認時の上流ツリーを再取得し、drm-fourcc の後続 LICENSE だけが見つかった。固定版への適用は推定しない。問い合わせは未送信。
+- 全275件の再生成結果は [保存済み一覧](cargo-audit.tsv) と一致。KMS 版の厳格な検査は172件中5件の資料不足で終了値1。試験用 deb の表示資料に option-ext の Cargo.toml.orig と Rust ソース2件の本文を照合した。Wayland XML、Plasma、ANGLE の生成物に関する判断は継続する。deb と実行ファイルの一般配布は見送る。
+- [画面例](images/README.md)の外部アイコンの帰属・変更内容とライセンスへのリンクを保持する。案内図2点は独自の SVG。画像単体の再利用時も出典を参照する。[初回監査](publication-audit.md)の12枚と README 用4枚を区別する。
+
+参照先は [MIT](https://opensource.org/license/mit)、[MPL 2.0 FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/)、[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。この判定は試験公開するファイルの選定であり、依存を再配布する全条件の確認完了を意味しない。

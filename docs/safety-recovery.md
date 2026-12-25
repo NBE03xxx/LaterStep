@@ -71,3 +71,26 @@ LATERSTEP_VM_SESSION=1 LATERSTEP_VM_SLEEP_CYCLES=3 bash scripts/kms-vm.sh vkms
 ```
 
 ゲストでは3回の復帰、各回のロック表示、解除後の画面と入力復帰を確認した。2・3回目は復帰前後のロック画面のハッシュが各出力で一致した。QMP が記録した休止・復帰は1組、約2.002秒。ゲストの3回の記録をもって3回のS3成功とは判定せず、試験は不合格とした。仮想表示の復帰と連続S3の原因調査を継続する。実機の電源と既存の PVE ゲストは操作していない。
+
+## 第19段階の再確認
+
+非公開候補 `2c814cc` と同じ実装で、入れ子の2出力での swaylock 異常終了後の自動復旧・手動再起動、専用ポータルの拒否・許可・停止、専用 PipeWire の受信中の停止を再確認した。ロック表示より先に共有が停止し、停止後の300 ms に受信フレームは増えなかった。模擬復帰、セッション監視、ソース試験も通過した。実機での反復、起動障害と破損時の確認は上記の既存記録と区別する。Virtio GPU 復帰と連続 S3 は引き続き未解決。
+
+候補の3コミットに対し `python3 scripts/review-history.py` を実行。現在の271オブジェクトに PNG 16枚、PNG のメタデータ検出なし。既知の秘密鍵、トークン形式、認証情報入り URL、プライベート IP の一致なし。パス、メール、代入の一致は別途目視点検する。検出対象外の形式まで保証しない。
+
+### 依存の勧告
+
+[OSV の crates.io 一括データ](https://osv-vulnerabilities.storage.googleapis.com/crates.io/all.zip)から撤回済みを除く3,236件を取得。固定275件に対し版一覧とバージョン範囲を簡易照合した。Git のコミット範囲は対象外。公開直前に最新データで再確認する。
+
+- [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436.html) は pixman 経由の paste 1.0.15、[RUSTSEC-2026-0196](https://rustsec.org/advisories/RUSTSEC-2026-0196.html) は Smithay 経由の cgmath 0.18.0 の保守終了。上流の依存更新を追跡する。
+- [RUSTSEC-2026-0197](https://osv.dev/vulnerability/RUSTSEC-2026-0197) は同じ cgmath の行列操作に関する勧告。取得したデータには修正版の記載がない。
+
+### cgmath の影響確認
+
+2026年12月25日、[OSV の個別データ](https://api.osv.dev/v1/vulns/RUSTSEC-2026-0197)と[上流の報告](https://github.com/rustgd/cgmath/issues/565)を確認した。Matrix2、Matrix3、Matrix4 で同じ列を指定して `swap_columns` を使うと未定義動作になり得る。固定版 0.18.0 は勧告対象で、確認時の crates.io の最新版も 0.18.0。
+
+**現行の固定構成では問題の処理に至る呼び出し経路を確認できなかった。** 依存は維持し、初回ソース候補をこの勧告だけで差し止めない。勧告を監査の除外リストには入れない。修正版の提供、Smithay の更新、描画経路の変更時と公開直前に以下を再確認する。該当処理への経路が生じた場合は判定を保留し、修正版への移行か該当経路の回避を検討する。
+
+1. `cargo tree --locked -i cgmath` を標準、`--features kms`、`--all-features` で比較した。いずれも LaterStep → Smithay 0.7.0 → cgmath 0.18.0 の1経路。
+2. 固定版のソースを `rg -n -w swap_columns` で確認した。LaterStep と Smithay の src には該当なし。cgmath の src では structure.rs のトレイト宣言1件と matrix.rs の実装3件のみで、内部からの呼び出しもなかった。Smithay は backend/renderer/mod.rs と gles/mod.rs で Matrix3 を使い、出力の向きや描画位置の変換を行う。
+3. Ubuntu 26.04 amd64 で `cargo build --locked` と `cargo build --locked --features kms` の各直後に `nm -C target/debug/laterstep` で照合した。両方で cgmath を含む行は29件、うち Matrix3 は18件、swap_columns は0件。インライン展開などで名前が残らない場合があるため、シンボルはソース調査を補う材料とした。将来の版や別構成にはこの判定を適用しない。

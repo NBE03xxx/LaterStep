@@ -17,6 +17,8 @@ cargo build --locked --release --features kms
 umask 022
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(date +%s)}
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+# Keep the beta newer than legacy ~local snapshots and older than 0.1.0.
+version=${version/-beta./~preview.beta.}
 version="$version~local$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y%m%d%H%M%S)"
 dpkg --validate-version "$version"
 work=$(mktemp -d "$PWD/target/session.XXXXXXXX")
@@ -39,7 +41,7 @@ install -Dm644 LICENSE "$root/usr/share/doc/laterstep-session/copyright"
 install -Dm644 third_party/Smithay-MIT.txt "$root/usr/share/doc/laterstep-session/Smithay-MIT.txt"
 install -Dm755 packaging/laterstep-check "$root/usr/bin/laterstep-check"
 doc="$root/usr/share/doc/laterstep-session"
-install -m644 docs/quickstart.{ja,en}.md docs/quickstart.ja.svg "$doc/"
+install -m644 docs/quickstart.{ja,en}.md docs/quickstart.{ja,en}.svg "$doc/"
 python3 packaging/notices.py | gzip -n -9 >"$doc/dependencies.txt.gz"
 mkdir -m755 "$root/DEBIAN"
 echo 'Source: laterstep

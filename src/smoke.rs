@@ -1683,6 +1683,20 @@ impl Check {
         let k = app.seat.get_keyboard().unwrap();
         match self.stage {
             0 if app.views.len() == 2 => {
+                if std::env::var_os("LATERSTEP_SWITCH_LOAD").is_some() {
+                    let windows: Vec<_> = app.views.iter().map(|v| v.surface.clone()).collect();
+                    assert_eq!(app.workspace, 0);
+                    for _ in 0..500 {
+                        app.perform(workspace::Action::Switch(1), time);
+                        assert_eq!(app.workspace, 1);
+                        assert!(app.views.is_empty());
+                        app.perform(workspace::Action::Switch(0), time);
+                        assert_eq!(app.workspace, 0);
+                        assert!(app.views.iter().map(|v| &v.surface).eq(&windows));
+                    }
+                    println!("PASS 1000 workspace switches with two X11 windows");
+                    return true;
+                }
                 if std::env::var_os("LATERSTEP_PLACEMENT_TEST").is_some() {
                     app.check_placement(time);
                     return true;

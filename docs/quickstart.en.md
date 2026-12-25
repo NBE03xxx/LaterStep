@@ -1,27 +1,61 @@
 # Getting started with LaterStep
 
-This local test build targets GDM on Ubuntu 26.04. Save your work and log out. Select your account, choose LaterStep from the gear menu and sign in. Start the session from the login screen. Desktop menus follow the session language and support Japanese and English.
+On the Ubuntu 26.04 login screen, select your account. Click the gear in the bottom right, choose **LaterStep** and sign in.
 
-If the gear menu or LaterStep is missing after installation, run laterstep-check in Ubuntu. If all required checks pass, save your work, restart the computer and select your account again at the login screen.
+## Open an app
 
-## Everyday controls
+Tap **Super** to open the launcher. Click the search box or press `/` and type part of an app name. Use the arrow keys to select an app and **Enter** to open it. Press **Esc** to close the launcher.
 
-- Tap Super to open the launcher. Click the search field or press `/` to start typing an app name, select it with the arrow keys and press Enter to launch. Escape closes the launcher. Right-click and choose Add to Dock or drag an app to the Dock.
-- Right-click the desktop or press Super+F10. Browse Applications by category or choose Search Apps. Use Up, Down, Home and End to select, Enter to activate, Right to open a submenu, and Left or Escape to go back.
-- Right-click the mixer and choose Manage Dock to collapse the Dock, add a DockApp or unpin the mixer. Click the clock to see the calendar. Use the wheel or the arrows to change months.
-- On the desktop menu, select a workspace number or click the workspace name for the list. More includes the editor, window cycling, Show Desktop and settings.
-- In Control Center, select a category on the left. Release the volume or brightness slider to apply, or press Esc while dragging to cancel. Sound & Display also offers numeric volume entry.
-- Open Control Center (コントロールセンター) from that menu or the mixer at the top right. Choose Desktop Settings (デスクトップ設定) for appearance and layout.
-- In Appearance, choose Dark or Light. The entire settings window follows this choice. In Window Decorations, choose LaterStep + app for a supported GTK 4 app. Save and sign in again, then launch it from LaterStep to see the shared title bar.
-- Drag a running application icon from the bottom to the Dock on the right for all workspaces or to the Clip at the top left for this workspace. Right-click a pin to remove it after confirmation.
-- Alt+Space opens the window menu. Alt+F9 minimizes, Alt+F10 toggles maximization and Super+D shows or restores the desktop.
-- Alt+Shift+L locks the screen. Enter your password only on the lock screen. If the authentication screen disappears, try the same shortcut again.
-- Save your work. In Control Center, choose Power (電源), then Sign Out (ログアウト) and confirm. Select Ubuntu in the gear menu to return to your usual desktop.
+If you remember what the app does but not its name, right-click the desktop and choose **Applications** to browse by category.
 
-## Check, update or remove
+![Default layout with the Clip at the top left, the mixer and Dock on the right and running windows at the bottom](quickstart.en.svg)
 
-Run laterstep-check in a terminal to check installation integrity and optional packages. Missing optional components do not fail the basic check. Japanese input requires IBus and Mozc.
+## Pin your favorite apps
 
-If login fails, select Ubuntu and run laterstep-check there. Session logs normally live in ~/.local/state/laterstep/session-*.log. Never start LaterStep as root.
+- **On every workspace** — Right-click an app in the launcher and choose **Add to Dock**, or drag it to the Dock on the right.
+- **On this workspace** — Drag a pin from its center on the Dock to the Clip in the top left. Drag it back to make it available everywhere.
+- **Already running** — Drag the window icon at the bottom of the screen to the Dock or Clip.
 
-Run sudo apt install ./laterstep-session.deb from the directory containing the update and sign in again. To remove LaterStep, return to Ubuntu and run sudo apt remove laterstep-session. Personal preferences normally remain in ~/.config/laterstep.
+If the app is already pinned at the destination, both pins keep their settings. To remove one, right-click that pin, choose the unpin option and confirm.
+
+## Switch workspaces and windows
+
+Right-click the desktop and choose a workspace number. Select the workspace name to see the full list.
+
+| Action | Shortcut |
+|---|---|
+| Open the desktop menu | Super+F10 |
+| Open the window menu | Alt+Space |
+| Minimize a window | Alt+F9 |
+| Maximize a window or restore its size | Alt+F10 |
+| Show the desktop or bring the windows back | Super+D |
+
+Use ↑ and ↓ to move through a menu, Home and End to jump to the first and last items, and Enter to select. Press → to open a submenu or ← or Esc to go back.
+
+## Adjust sound and appearance
+
+Click the **mixer** at the top right to open Control Center. You can also right-click the desktop and choose **Control Center**.
+
+- **Volume and brightness** — Drag a slider and release to apply. Press Esc while dragging to cancel. You can also enter a volume level under **Sound & Display**.
+- **Colors and layout** — Open **Desktop Settings**. Choose **Dark** or **Light** under **Appearance** to change the desktop and the settings window together.
+- **Title bars** — Under **Window Decorations**, choose **LaterStep + app** for a supported GTK 4 app. Save, sign out and sign back in, then open the app from LaterStep.
+
+Right-click the mixer and choose **Manage Dock** to collapse the Dock, add a DockApp or unpin the mixer. Click the clock to open the calendar. Use the wheel or the arrows to change months.
+
+## Lock the screen or sign out
+
+Press **Alt+Shift+L** to lock. Enter your password only when the lock screen is visible. If the authentication screen disappears, try the shortcut again.
+
+Save your work, then choose **Power → Sign Out** in Control Center and confirm. To return to Ubuntu, choose **Ubuntu** from the gear menu on the login screen.
+
+## If you have trouble signing in
+
+Sign in to Ubuntu and run `laterstep-check` in a terminal. If the required checks pass but the gear or LaterStep is missing, save your work, restart the computer and select your account again.
+
+Choose optional packages according to the features you use. Japanese input uses IBus and Mozc. Session logs normally live in `~/.local/state/laterstep/session-*.log`. Start LaterStep from the login screen as a regular user.
+
+## Update or remove LaterStep
+
+To update, run `sudo apt install ./laterstep-session.deb` from the folder containing the new package. Sign out and back in.
+
+To remove LaterStep, return to Ubuntu and run `sudo apt remove laterstep-session`. Your settings normally remain in `~/.config/laterstep`.

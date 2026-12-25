@@ -375,6 +375,9 @@ class Preferences:
         self.extra = {}
         self.current_extra = None
         self.hardware = Equipment(self)
+        icon_theme = Gtk.IconTheme.get_for_display(self.win.get_display())
+        fallbacks = {"transform-move": "object-flip-horizontal-symbolic",
+                     "preferences-desktop-effects": "starred-symbolic"}
         for name, icon, options in [("表示方法", "preferences-desktop-display", MODES),
                                     ("呼び出し", "input-mouse", REVEAL),
                                     ("常時表示", "preferences-desktop", PANELS),
@@ -392,6 +395,9 @@ class Preferences:
             tab = Gtk.ToggleButton()
             content = box(False, 8)
             tab.set_hexpand(True)
+            if icon in fallbacks and not icon_theme.has_icon(icon):
+                symbolic = icon + "-symbolic"
+                icon = symbolic if icon_theme.has_icon(symbolic) else fallbacks[icon]
             image = Gtk.Image.new_from_icon_name(icon)
             image.set_pixel_size(22)
             if not compact:

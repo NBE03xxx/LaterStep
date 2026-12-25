@@ -120,6 +120,7 @@ for credit in "src/spin/LICENSE" "protocols/COPYING" "plasma-wayland-protocols/L
 done
 for language in ja en; do cmp "$doc/quickstart.$language.md" "docs/quickstart.$language.md"; done
 cmp "$doc/quickstart.ja.svg" docs/quickstart.ja.svg
+cmp "$doc/quickstart.en.svg" docs/quickstart.en.svg
 "$check" --root "$root" >"$work/en"
 grep -F "[OK] LaterStep $version" "$work/en"
 LC_ALL=ja_JP.UTF-8 "$check" --root "$root" >"$work/ja"

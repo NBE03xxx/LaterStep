@@ -115,3 +115,5 @@ LaterStep のタイトルバーを右クリックするか、Alt＋Space で[ウ
 - [Smithay](https://github.com/Smithay/smithay)・[Niri](https://github.com/niri-wm/niri) — Rustによるコンポジターの設計と描画
 - [COSMIC](https://github.com/pop-os/cosmic-comp)・[Otto](https://github.com/nongio/otto) — デスクトップの構成と視覚表現
 - [KDE GTK Config](https://github.com/KDE/kde-gtk-config)・[Themix](https://github.com/themix-project/themix-gui) — ツールキット間の設定同期とテーマ生成
+
+初回ベータ版に向けた第18〜24段階は[公開計画](release-plan.md)にまとめています。進捗は[検証記録](validation.md)から確認できます。

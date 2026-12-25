@@ -57,7 +57,7 @@ bash scripts/stability-run.sh package 5
 
 ### 版番号と内容の確認
 
-- `Cargo.toml` の版番号に `~localYYYYMMDDhhmmss`（UTC）を付ける。例として `0.1.0~local20261220011928` は同じ系列の古い試験版より新しく、`0.1.0` より前になる。異なる内容に同じ版を再使用しない。
+- `Cargo.toml` の `0.1.0-beta.1` は Debian 用に `0.1.0~preview.beta.1` とし、旧 `0.1.0~local…` より新しく正式版より前になるようにする。末尾に `~localYYYYMMDDhhmmss`（UTC）を付ける。例として `0.1.0~local20261220011928` は同じ系列の古い試験版より新しく、`0.1.0` より前になる。異なる内容に同じ版を再使用しない。
 - 同じ入力・ツールチェーンで同一版を再作成する場合に限り、環境変数 `SOURCE_DATE_EPOCH` に同じ UNIX 秒を指定する。ビルド時にホームとソースの絶対パスを置き換える。
 - SHA-256 は手元のファイルの照合用で、配布元の認証は行わない。パッケージのファイル一覧、権限、管理スクリプトの不在、導入後の変更検出を試験する。自動的なサービスの再起動は行わない。
 - `/usr/share/doc/laterstep-session/` に LaterStep の copyright、Smithay-MIT.txt、Rust のビルド用依存を含む dependencies.txt.gz を同梱する。追加取得した文書と参照先は [sources.txt](../third_party/cargo/sources.txt) に記録した。更新時は `zgrep ' REVIEW$' /usr/share/doc/laterstep-session/dependencies.txt.gz` を確認する。

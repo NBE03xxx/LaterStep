@@ -17,7 +17,7 @@ unset XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME DISPLAY WAYLAN
 if [[ ${1:-laterstep} != gnome && ${1:-laterstep} != gnome-load ]]; then
     base="$PWD/target/auto-weston/usr"
     weston=weston
-    lib="$base/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
+    lib="$base/lib/$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("MULTIARCH"))')"
     opts=()
     if [[ -x $base/bin/weston ]]; then
         weston="$base/bin/weston"

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300" role="img" aria-labelledby="title">
+  <title id="title">Choose LaterStep at sign-in</title>
+  <rect width="900" height="300" fill="#172a40"/>
+  <g font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="bold" fill="white">
+    <g fill="#85e2d6"><text x="28" y="44">01</text><text x="322" y="44">02</text><text x="616" y="44">03</text></g>
+    <text x="68" y="44">Select your account</text><text x="362" y="44">Click the gear</text><text x="656" y="44">Choose LaterStep</text>
+    <g fill="#292831" stroke="#687c91"><rect x="26" y="68" width="260" height="204"/><rect x="320" y="68" width="260" height="204"/><rect x="614" y="68" width="260" height="204"/></g>
+    <g fill="none" stroke="#85e2d6" stroke-width="3"><path d="M295 161l9 9-9 9M589 161l9 9-9 9"/><rect x="50" y="138" width="212" height="64" rx="10"/><circle cx="549" cy="240" r="22"/></g>
+    <g fill="#c8d4df"><circle cx="84" cy="162" r="10"/><path d="M67 186a17 13 0 0 1 34 0Z"/><circle cx="450" cy="115" r="13"/><path d="M429 145a21 16 0 0 1 42 0Z"/></g>
+    <g font-size="17" font-weight="normal">
+      <text x="115" y="177">Your account</text>
+      <rect x="364" y="163" width="172" height="35" rx="6" fill="#43434c"/><text x="385" y="187" fill="#e0e3e7">Password</text>
+      <g transform="translate(549 240)" stroke="white" fill="none"><circle r="9" stroke-width="4"/><circle r="12" stroke-width="4" stroke-dasharray="5 4.425"/><circle r="3"/></g>
+      <rect x="638" y="112" width="212" height="116" rx="9" fill="#43434c"/>
+      <text x="676" y="145">Ubuntu</text>
+      <rect x="646" y="164" width="196" height="50" rx="6" fill="#216760" stroke="#85e2d6" stroke-width="2"/>
+      <text x="676" y="195" font-weight="bold">LaterStep</text>
+      <path d="M790 188l7 7 13-14" stroke="#fff" stroke-width="3" fill="none"/>
+    </g>
+  </g>
+</svg>

@@ -1,8 +1,10 @@
 # 変更履歴 / Changelog
 
-## 未公開 / Unreleased
+## 0.1.0-beta.1（未公開 / Unreleased）
 
-初回公開候補。対象は Ubuntu 26.04 amd64 と GDM。Cargo の開発版番号は 0.1.0。
+初回ベータ版。Ubuntu 26.04（amd64）と GDM を対象に、ソースからローカルパッケージを作成します。
+
+[リリースノート / Release notes](docs/beta-notes.md) · [署名の検証 / Verify the source](docs/signing.md)
 
 ### デスクトップ
 
@@ -20,3 +22,13 @@
 - 日本語・英語の操作画面と手引き、GDM からの起動と導入確認用のローカルパッケージを用意。
 
 [互換性](docs/compatibility.md) · [検証記録](docs/validation.md) · [配布前の確認事項](docs/release-plan.md)
+
+### 操作と導入の改善
+
+- Dock と Clip の両方に同じアプリがある場合は、移動先の登録を示し、両方の設定を保持する。
+- 標準テーマで「配置」と「視覚効果」のアイコンが欠ける場合に代替を表示する。
+- 日英の導入・操作ガイドに図を追加し、設定画面の画像9枚を更新した。
+
+### English
+
+The first source beta targets Ubuntu 26.04 (amd64) and GDM. It includes a Wayland compositor, XWayland support, a shared Dock, workspace Clips, app search, Japanese input, screen locking and screen sharing. Moving a pin preserves existing registrations on both sides when the destination already contains the app. Desktop Settings uses fallback icons for layout and effects. Illustrated guides cover installation, everyday use and removal.
