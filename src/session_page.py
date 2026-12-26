@@ -285,8 +285,7 @@ class SessionPage:
             else:
                 source = backup if action == "restore" else self.root / "before-restore.json"
                 data = source.read_text(encoding="utf-8")
-                unpack_snapshot(data)
-                atomic_text(pending, data)
+                queue_restore(self.root, data)
                 self.note.set_text(tr("次回ログイン時の復元を予約しました"))
         except (ValueError, OSError):
             self.note.set_text(tr("設定ファイルを確認してください。操作を完了できませんでした。"))

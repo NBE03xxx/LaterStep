@@ -55,6 +55,16 @@ def install_snapshot(root, files):
             atomic_text(root / name, files[name])
 
 
+def queue_restore(root, data):
+    unpack_snapshot(data)
+    pending = root / "restore.pending"
+    if pending.exists():
+        raise FileExistsError("restore already queued")
+    # A previous commit may have finished just before marker cleanup.
+    (root / "restore.in-progress").unlink(missing_ok=True)
+    atomic_text(pending, data)
+
+
 def apply_pending(root):
     pending = root / "restore.pending"
     files = unpack_snapshot(pending.read_text(encoding="utf-8"))
@@ -70,5 +80,7 @@ def apply_pending(root):
     except OSError:
         install_snapshot(root, original)
         raise
-    (root / "restore.in-progress").unlink()
+    # Commit before clearing the marker. A retry must never replace the undo
+    # snapshot with settings that were just restored.
     pending.unlink()
+    (root / "restore.in-progress").unlink()

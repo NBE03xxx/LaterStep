@@ -45,7 +45,11 @@ cp "$work/expected" "$cfg/resume.conf"
 run_session minimized
 diff "$work/expected" "$cfg/resume.conf"
 cat /proc/sys/kernel/random/boot_id >"$cfg/session.active"
+printf '1' >"$cfg/restore.in-progress"
+printf 'untouched' >"$cfg/before-restore.json"
 run_session recover
+[[ ! -e "$cfg/restore.in-progress" ]]
+grep -Fxq untouched "$cfg/before-restore.json"
 printf '[invalid\n' >"$cfg/appearance.ini"
 run_session recover
 grep -Fxq '[invalid' "$cfg"/recovery-*/appearance.ini

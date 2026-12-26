@@ -54,9 +54,19 @@ int main(int argc, char **argv) {
                 return;
             }
             const auto data = app.clipboard()->mimeData();
-            const bool ok = data && (plain ? data->text().toUtf8() == bytes
-                : data->hasFormat(format) && data->data(format) == bytes);
-            app.exit(ok ? 0 : 3);
+            if (!data || (!plain && !data->hasFormat(format))) { app.exit(3); return; }
+            const auto received = plain ? data->text().toUtf8() : data->data(format);
+            if (received != bytes) { app.exit(3); return; }
+            const auto path = qgetenv("PROBE_SAVE");
+            if (!path.isEmpty()) {
+                QFile output(QString::fromUtf8(path));
+                if (!output.open(QIODevice::WriteOnly | QIODevice::NewOnly)
+                    || output.write(received) != received.size() || !output.flush()) {
+                    app.exit(8);
+                    return;
+                }
+            }
+            app.exit(0);
             return;
         }
         const auto palette = app.palette();

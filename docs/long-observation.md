@@ -120,3 +120,23 @@ LaterStep の CPU は、サンプリングしたプロセスの CPU 時間に全
 | VirGL | 114839 / 70 / 7 | 119433 / 45 / 6 | 119326 / 43 / 6 | 116868 / 43 / 6 |
 
 両方ともロックを保って復帰し、解除後に入力できた。VKMS は復帰後の出力取り外し・再接続時にも保護を確認した。VirGL の解除後の PSS は共有終了直後より2,029 KiB 多い。共有の後処理と画面構成が異なり、各時点1標本なので、反復時の増加傾向や実機の挙動は判定しない。
+
+## 第33段階　プロセス再起動とワークスペース切り替え
+
+通常の負荷試験は1つの GTK プロセスで窓を開閉する。起動・終了を繰り返す場合は `LATERSTEP_RESTART_CLIENT=1 bash scripts/stability-run.sh load 170 100` を使う。10秒ごとに別のプロセスで窓を開き、全窓の描画を確認して5秒経過後に閉じる。最後の4回だけ10、30、60、100窓とする。`scripts/load-report.py` で各回の描画数と終了後の使用量を比較する。測定対象は合成プロセス単体。
+
+ワークスペースも切り替える場合は、専用の試験版を用意する。
+
+```bash
+cargo build --locked --release --features smoke-test --target-dir target/soak-build
+cp target/soak-build/release/laterstep target/laterstep-soak
+```
+
+上記のゲストにこの試験版を転送し、`bash scripts/beta-load.sh 60 12 mixed` で予備試験を行う。完了後、同じ作業ディレクトリで次を実行する。
+
+```bash
+systemd-run --user --working-directory="$PWD" --property=RuntimeMaxSec=30000 \
+  --setenv=GIO_USE_VFS=local /bin/bash scripts/beta-load.sh 28800 7200 mixed
+```
+
+各回にフォーカスを送り、隣のワークスペースへ移動して戻る。合格には全2,879回の往復時の窓数と終了時の窓数の一致、合計287,700窓の描画と終了、8時間の測定、2時間の並行再生を確認する。動画は別プロセスで音声と映像を復号し、仮想出力で時刻を比較する。画面への動画表示や GPU の負荷測定は含まない。

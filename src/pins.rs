@@ -350,9 +350,12 @@ fn nested_entry(app: gio::DesktopAppInfo) -> gio::DesktopAppInfo {
     }
     app
 }
+
+#[cfg(feature = "smoke-test")]
 pub fn launch(id: &str, socket: &std::ffi::OsStr, display: Option<&crate::x11::Endpoint>) {
     let _ = try_launch(id, socket, display);
 }
+
 pub fn try_launch(
     id: &str,
     socket: &std::ffi::OsStr,

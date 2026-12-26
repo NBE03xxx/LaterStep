@@ -64,6 +64,33 @@ fn check_settings_bar(app: &mut App, id: &str) {
 
 impl Check {
     pub fn step(&mut self, app: &mut App, time: u32) -> bool {
+        if std::env::var_os("LATERSTEP_SOAK").is_some() {
+            // Only in the test binary. Wait for a batch, then return before teardown.
+            match self.stage {
+                0 if !app.views.is_empty() => {
+                    self.next = time + 1800;
+                    self.stage = 1;
+                }
+                1 if time >= self.next => {
+                    assert!(app.views.len() >= 2);
+                    app.perform(workspace::Action::Cycle, time);
+                    app.perform(workspace::Action::Switch(1), time);
+                    assert_eq!(app.workspace, 1);
+                    self.next = time + 500;
+                    self.stage = 2;
+                }
+                2 if time >= self.next => {
+                    app.perform(workspace::Action::Switch(0), time);
+                    assert_eq!(app.workspace, 0);
+                    assert!(!app.views.is_empty());
+                    println!("soak-return windows={}", app.views.len());
+                    self.stage = 3;
+                }
+                3 if app.views.is_empty() => self.stage = 0,
+                _ => {}
+            }
+            return false;
+        }
         if std::env::var("LATERSTEP_LAUNCHER_TEST").as_deref() == Ok("client") {
             return self.launcher_client(app, time);
         }

@@ -2,7 +2,9 @@
 set -euo pipefail
 mkdir -p target/probes
 if pkg-config --exists Qt6Widgets; then
-    g++ -std=c++17 -fPIC tests/qt_probe.cpp $(pkg-config --cflags --libs Qt6Widgets) -o target/probes/check
+    flags=$(pkg-config --cflags --libs Qt6Widgets)
+    read -r -a qt_flags <<<"$flags"
+    g++ -std=c++17 -fPIC tests/qt_probe.cpp "${qt_flags[@]}" -o target/probes/check
 else
     q=target/probes/usr/include/x86_64-linux-gnu/qt6
     g++ -std=c++17 -fPIC -I"$q" -I"$q/QtWidgets" -I"$q/QtCore" -I"$q/QtGui" tests/qt_probe.cpp \
@@ -25,7 +27,7 @@ else
     "$bin" "${args[@]}" >"$work/log" &
 fi
 pid=$!
-for i in {1..100}; do
+for _ in {1..100}; do
     grep -q '^WAYLAND_DISPLAY=' "$work/log" && break
     sleep 0.05
 done
@@ -37,7 +39,7 @@ export WAYLAND_DISPLAY="$socket"
 # GTK 3 honors GTK_USE_PORTAL even when GTK 4 uses GDK_DEBUG=no-portals.
 unset GTK_USE_PORTAL
 export GDK_DEBUG=no-portals
-unset PROBE_TOKEN PROBE_TEXT PROBE_X11 PROBE_FILE PROBE_MIME
+unset PROBE_TOKEN PROBE_TEXT PROBE_X11 PROBE_FILE PROBE_MIME PROBE_SAVE
 expect_setting() {
     if ! grep -Fq "$1" "$work/settings"; then
         echo "FAIL $cmd $mode: expected $1" >&2
@@ -68,22 +70,27 @@ INI
     done
     PROBE=$mode timeout 5 "$bin" --run target/probes/check
 done
+# Accessed via nameref in transfer.
+# shellcheck disable=SC2034
 gtk=(/usr/bin/python3 tests/gtk_probe.py)
+# Accessed via nameref in transfer.
+# shellcheck disable=SC2034
 qt=(target/probes/check)
 transfer() {
     local -n src=$1 dst=$2
-    export PROBE_TOKEN=$(tr -d '-' </proc/sys/kernel/random/uuid)
+    export PROBE_TOKEN
+    PROBE_TOKEN=$(tr -d '-' </proc/sys/kernel/random/uuid)
     : >"$work/ready"
     PROBE=send timeout 10 "$bin" --run "${src[@]}" >"$work/ready" &
     sender=$!
-    for i in {1..100}; do
+    for _ in {1..100}; do
         grep -q "^ready$" "$work/ready" && break
         sleep .05
     done
     grep -q "^ready$" "$work/ready"
     if [[ ${keep:-} == yes ]]; then
         retained=$((retained+1))
-        for i in {1..100}; do
+        for _ in {1..100}; do
             [[ $(grep -c '^PASS clipboard retained' "$work/log") == "$retained" ]] && break
             sleep .05
         done
@@ -92,7 +99,15 @@ transfer() {
         wait "$sender" || true
         unset sender
     fi
-    PROBE=receive timeout 8 "$bin" --run "${dst[@]}"
+    local saved=
+    if [[ -n ${PROBE_FILE:-} ]]; then
+        saved="$work/受信 #$PROBE_TOKEN.${PROBE_FILE##*/}"
+    fi
+    PROBE_SAVE="$saved" PROBE=receive timeout 8 "$bin" --run "${dst[@]}"
+    if [[ -n $saved ]]; then
+        cmp "$PROBE_FILE" "$saved"
+        echo "PASS saved $2 ${PROBE_FILE##*/}"
+    fi
     if [[ -n ${sender:-} ]]; then
         kill "$sender"
         wait "$sender" || true
@@ -101,12 +116,14 @@ transfer() {
     echo "PASS $1 -> $2 ${PROBE_MIME:-default}"
 }
 if [[ ${1:-} == x11 ]]; then
-    for i in {1..100}; do
+    for _ in {1..100}; do
         grep -q '^DISPLAY=' "$work/log" && break
         sleep .05
     done
     display=$(sed -n 's/^DISPLAY=//p' "$work/log")
     [[ $display =~ ^:[0-9]+$ ]]
+    # Accessed via nameref in transfer.
+    # shellcheck disable=SC2034
     xcb=(env DISPLAY="$display" PROBE_X11="$display" QT_QPA_PLATFORM=xcb target/probes/check)
     export PROBE_TEXT=1
     if [[ ${3:-} == keep ]]; then keep=yes; fi

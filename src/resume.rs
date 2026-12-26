@@ -248,6 +248,9 @@ pub fn prepare() -> bool {
             "backup=failed"
         });
         recovery |= !ok;
+    } else {
+        // The restore committed or was cancelled before marker cleanup.
+        let _ = fs::remove_file(equipment::path("restore.in-progress"));
     }
     recovery
 }

@@ -35,6 +35,7 @@ case "$mode" in
         [[ $WAYLAND_DISPLAY = /* ]]
         socket=laterstep-0
         binary=target/release/laterstep
+        if [[ $mode == load && ${LATERSTEP_SOAK:-0} == 1 ]]; then binary=target/laterstep-soak; fi
         if [[ $mode == package ]]; then
             (cd target && sha256sum --quiet -c laterstep-session.deb.sha256)
             dpkg-deb -x target/laterstep-session.deb "$work/package"
@@ -68,7 +69,9 @@ if actual != (1280, 800, 1):
 PYTHON
 sleep 10
 if $workload; then
-    timeout -k 5 "$seconds" python3 tests/window-load.py "$out" "$seconds" "$size" &
+    options=()
+    if [[ ${LATERSTEP_RESTART_CLIENT:-0} == 1 ]]; then options+=(--restart); fi
+    timeout -k 5 "$seconds" python3 tests/window-load.py "$out" "$seconds" "$size" "${options[@]}" &
     client=$!
 fi
 result_file="$out/$mode.csv"

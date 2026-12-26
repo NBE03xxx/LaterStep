@@ -1,8 +1,10 @@
 """Exercise snapshots in a disposable configuration directory."""
 from pathlib import Path
 import runpy
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 backup = runpy.run_path(str(Path(__file__).resolve().parents[1] / "src/backup.py"))
 
@@ -44,6 +46,39 @@ class SettingsTest(unittest.TestCase):
         manual.write_text("+ editor\n")
         backup["apply_pending"](self.root)
         self.assertEqual(manual.read_text(), "+ editor\n")
+
+    def test_interrupted_commit_keeps_undo(self):
+        marker = self.root / "restore.in-progress"
+        unlink = Path.unlink
+
+        def interrupt(path, **kwargs):
+            if path == marker:
+                raise InterruptedError()
+            unlink(path, **kwargs)
+
+        with patch.object(Path, "unlink", interrupt), self.assertRaises(InterruptedError):
+            backup["apply_pending"](self.root)
+        self.assertFalse(self.pending.exists())
+        self.assertTrue(marker.exists())
+        self.assertEqual(self.pin.read_text(), "4 example\n")
+        undo = self.root / "before-restore.json"
+        backup["queue_restore"](self.root, undo.read_text())
+        self.assertFalse(marker.exists())
+        backup["apply_pending"](self.root)
+        self.assertEqual(self.pin.read_text(), "4 changed\n")
+        self.assertEqual(backup["unpack_snapshot"](undo.read_text())["pins"], "4 example\n")
+
+    def test_interrupted_install_retries_original_snapshot(self):
+        with patch.dict(backup["apply_pending"].__globals__,
+                        install_snapshot=lambda *_: sys.exit(1)), self.assertRaises(SystemExit):
+            backup["apply_pending"](self.root)
+        self.pin.write_text("partial")
+        with self.assertRaises(FileExistsError):
+            backup["queue_restore"](self.root, self.pending.read_text())
+        backup["apply_pending"](self.root)
+        undo = self.root / "before-restore.json"
+        self.assertEqual(backup["unpack_snapshot"](undo.read_text())["pins"], "4 changed\n")
+        self.assertEqual(self.pin.read_text(), "4 example\n")
 
     def test_damaged(self):
         self.pending.write_text(self.pending.read_text() + "x")

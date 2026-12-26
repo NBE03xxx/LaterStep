@@ -94,3 +94,16 @@ LATERSTEP_VM_SESSION=1 LATERSTEP_VM_SLEEP_CYCLES=3 bash scripts/kms-vm.sh vkms
 1. `cargo tree --locked -i cgmath` を標準、`--features kms`、`--all-features` で比較した。いずれも LaterStep → Smithay 0.7.0 → cgmath 0.18.0 の1経路。
 2. 固定版のソースを `rg -n -w swap_columns` で確認した。LaterStep と Smithay の src には該当なし。cgmath の src では structure.rs のトレイト宣言1件と matrix.rs の実装3件のみで、内部からの呼び出しもなかった。Smithay は backend/renderer/mod.rs と gles/mod.rs で Matrix3 を使い、出力の向きや描画位置の変換を行う。
 3. Ubuntu 26.04 amd64 で `cargo build --locked` と `cargo build --locked --features kms` の各直後に `nm -C target/debug/laterstep` で照合した。両方で cgmath を含む行は29件、うち Matrix3 は18件、swap_columns は0件。インライン展開などで名前が残らない場合があるため、シンボルはソース調査を補う材料とした。将来の版や別構成にはこの判定を適用しない。
+
+## 第33段階　仮想チップセット別の再試験
+
+2026年12月26日、Linux 7.0.0-56、QEMU TCG、VKMS 2出力で、仮想マシンの種類だけを変えて比較した。
+
+```bash
+LATERSTEP_VM_SESSION=1 LATERSTEP_VM_SLEEP_CYCLES=3 bash scripts/kms-vm.sh vkms
+LATERSTEP_VM_MACHINE=pc LATERSTEP_VM_SESSION=1 LATERSTEP_VM_SLEEP_CYCLES=3 bash scripts/kms-vm.sh vkms
+```
+
+- 既定の q35 ではゲストが3回の復帰・解除を報告したが、QMP は1組のみ（2,002 ms）。従来どおり不合格とした。
+- pc（i440FX）では2試行とも各3組を確認した。再試験では2,001、2,002、2,001 ms。両出力で保護画面を確認し、解除後の入力も復帰した。初回の休止前と解除後で PSS は52,279 → 49,457 KiB、ファイル記述子は43 → 43。
+- この比較で仮想マシン構成による差を再現できた。q35 の原因の特定、仮想 GPU の復帰、実機での全構成の確認は別途必要。既定の構成と QMP による合格条件を維持する。

@@ -49,3 +49,25 @@ python3 packaging/notices.py --require-reviewed >target/kms-notices.txt
 ## ローカル試験版の管理者認証
 
 Ubuntu 26.04 の [mate-polkit](https://packages.ubuntu.com/resolute/mate-polkit)（調査版 1.26.1-6、[上流](https://github.com/mate-desktop/mate-polkit)）を利用する。Ubuntu の copyright に実行ファイルの主要ソースは LGPL-2+ と記載されている。ローカル用 deb には原パッケージの表示、入手版と参照元を残す。Git のソース候補にバイナリは含めない。deb の一般配布は、従来の検討事項に加えて当該版の対応ソースの提供方法も点検するまで保留する。
+
+## 第35段階　正式版の配布判定
+
+2026年12月26日の開発版では、**0.1.0 の配布候補を署名付きソースに限定する**。ローカルで deb を作る手順は維持する。ビルド済みの deb、単体の実行ファイル、依存ソース一式は一般配布に含めない。これは現在の配布範囲の判断で、正式版の公開承認は第36段階で別に行う。
+
+### 固定依存と生成コード
+
+- `packaging/notices.py --audit` の出力は全275件で保存済み一覧と一致し、要確認は32件。KMS の厳格検査は172件中、上表の5件について表示資料が不足し、終了値1。各版のチェックサムは公開インデックスと一致し、取り下げなし。いずれも後続版は見つからなかった。3リポジトリの先頭は上表の再確認時と同じ。drm-fourcc の後続 LICENSE を含め、適用する表示を推定しない。[MIT の原文](https://opensource.org/license/mit)に照らして、固定版に対応する著作権表示と許諾文を確認してから再判定する。
+- KMS 構成で Smithay 0.7.0 → winit 0.30.13 → wayland-protocols-plasma 0.3.12 の経路を確認した。winit が使う blur の [XML](https://docs.rs/crate/wayland-protocols-plasma/0.3.12/source/plasma-wayland-protocols/src/protocols/blur.xml) は LGPL-2.1-or-later。クレート全体の MIT 表記だけでは扱わない。表示資料に XML の著作権・許諾表示を確認した。Wayland の各生成物の範囲と対応ソースの提供方法は、バイナリ配布時に判断する。
+- KMS 構成の gl_generator 0.14.0 は Smithay のビルド依存。khronos_api 3.1.0 の ANGLE 用 XML 2件には別の LICENSE への参照がある。[生成器](https://docs.rs/crate/gl_generator/0.14.0/source/registry/mod.rs)は GL_ANGLE_ または EGL_ANGLE_ で始まる拡張を要求した場合に該当 XML を読み込む。[Smithay のビルド定義](https://docs.rs/crate/smithay/0.7.0/source/build.rs)には両指定がなかった。この結果は他のレジストリや生成物の配布条件を確定するものではない。
+
+### 認証エージェント
+
+[Ubuntu 26.04 の mate-polkit](https://packages.ubuntu.com/resolute/mate-polkit) 1.26.1-6 amd64 の deb は APT の SHA-256 と一致した。ローカル試験用 deb に入れた専用エージェントと表示文書は、Ubuntu パッケージのものとバイト単位で一致した。主要ソースの表示は LGPL-2+。
+
+[Ubuntu の配布元](https://archive.ubuntu.com/ubuntu/pool/universe/m/mate-polkit/)で次の3点を取得した。後者2点の長さと SHA-256 は dsc と一致し、debian/copyright はバイナリ側の表示と一致した。今回は dsc の署名確認やソースからの再ビルドは行っていない。
+
+- [mate-polkit_1.26.1-6.dsc](https://archive.ubuntu.com/ubuntu/pool/universe/m/mate-polkit/mate-polkit_1.26.1-6.dsc)
+- [mate-polkit_1.26.1.orig.tar.xz](https://archive.ubuntu.com/ubuntu/pool/universe/m/mate-polkit/mate-polkit_1.26.1.orig.tar.xz)
+- [mate-polkit_1.26.1-6.debian.tar.xz](https://archive.ubuntu.com/ubuntu/pool/universe/m/mate-polkit/mate-polkit_1.26.1-6.debian.tar.xz)
+
+将来 deb を公開する場合は、そのビルドで取得した版を基準に、認証済みのソース索引または署名で出所を確認し、対応ソースと表示を同じ配布先で維持する方法を整える。版の変更時は再確認する。今回はソースの所在と内容の一部を照合した段階で、配布先への掲載は行っていない。

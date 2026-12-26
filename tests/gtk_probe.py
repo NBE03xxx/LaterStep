@@ -4,7 +4,7 @@ import sys
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Gdk, GLib
+from gi.repository import Gtk, Gdk, Gio, GLib
 
 token = os.environ["PROBE_TOKEN"]
 mime = "text/plain;charset=utf-8" if os.getenv("PROBE_TEXT") else "application/x-laterstep-" + token
@@ -27,7 +27,12 @@ def received(clipboard, result):
         if not chunk:
             break
         buf.extend(chunk)
-    success = fmt == mime and buf == payload
+    if fmt == mime and buf == payload:
+        if path := os.getenv("PROBE_SAVE"):
+            output = Gio.File.new_for_path(path).create(Gio.FileCreateFlags.PRIVATE, None)
+            output.write_all(bytes(buf), None)
+            output.close(None)
+        success = True
     loop.quit()
 
 def probe():

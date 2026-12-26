@@ -3,6 +3,8 @@
 set -euo pipefail
 backend=${1:-vkms}
 [[ $backend == vkms || $backend == virgl ]] || { echo "usage: $0 [vkms|virgl]" >&2; exit 1; }
+machine=${LATERSTEP_VM_MACHINE:-q35}
+[[ $machine == q35 || $machine == pc ]] || exit 2
 cycles=${LATERSTEP_VM_SLEEP_CYCLES:-1}
 [[ $cycles =~ ^[1-3]$ ]] || exit 2
 if [[ $cycles != 1 && ( $backend != vkms || ${LATERSTEP_VM_SESSION:-0} != 1 ) ]]; then
@@ -315,7 +317,7 @@ if [[ ${LATERSTEP_VM_SESSION:-0} == 1 ]]; then
     python3 tests/vm_wake.py "$work/wake" "$log" >"$work/events" &
     wake=$!
 fi
-timeout 150 qemu-system-x86_64 "${qmp[@]}" -no-reboot -machine q35 -accel tcg -cpu max -smp 2 -m "$memory" \
+timeout 150 qemu-system-x86_64 "${qmp[@]}" -no-reboot -machine "$machine" -accel tcg -cpu max -smp 2 -m "$memory" \
     -nodefaults -nic none "${video[@]}" -serial stdio -kernel "$kernel" -initrd "$work/initrd" \
     -append "rootfstype=ramfs console=ttyS0 quiet panic=-1 random.trust_cpu=on $extra" | tr -d '\r' | tee "$log"
 if [[ ${LATERSTEP_VM_IDLE:-0} == 1 ]]; then

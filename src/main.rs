@@ -1252,6 +1252,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut check = smoke::Check::default();
     #[cfg(feature = "smoke-test")]
     if std::env::var_os("LATERSTEP_RESUME_TEST").is_some()
+        || std::env::var_os("LATERSTEP_SOAK").is_some()
         || std::env::var_os("LATERSTEP_SETTINGS_BAR_TEST").is_some()
         || std::env::var_os("LATERSTEP_FRAME_TEST").is_some()
         || std::env::var_os("LATERSTEP_CSD_TEST").is_some()
