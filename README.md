@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [使い方](docs/quickstart.ja.md) · [インストール](docs/gdm.md#導入)
 
-LaterStep は、Window Maker の操作感を受け継いだ軽量な Wayland デスクトップ環境です。Rust と Smithay で開発しています。
+LaterStep は、Window Maker の操作感を取り入れた軽量な Wayland デスクトップ環境です。Rust と Smithay で開発しています。
 
 ![左上に Clip、右端に Dock、中央にアプリケーションランチャーを開いた LaterStep](docs/images/desktop.png)
 
