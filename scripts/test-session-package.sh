@@ -139,6 +139,10 @@ cmp "$doc/quickstart.ja.svg" docs/quickstart.ja.svg
 cmp "$doc/quickstart.en.svg" docs/quickstart.en.svg
 "$check" --root "$root" >"$work/en"
 grep -F "[OK] LaterStep $version" "$work/en"
+"$check" --root "$root" --report >"$work/report"
+report_version=${version%~local*}
+grep -Fx "laterstep-session: ${report_version/~preview./-}" "$work/report"
+if grep -Fq "$root" "$work/report"; then exit 1; fi
 LC_ALL=ja_JP.UTF-8 "$check" --root "$root" >"$work/ja"
 grep -F "[正常] LaterStep $version" "$work/ja"
 if DISPLAY=:99 "$root/usr/libexec/laterstep/session" 2>"$work/err"; then exit 1; fi

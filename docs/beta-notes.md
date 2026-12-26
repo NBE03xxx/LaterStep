@@ -1,6 +1,6 @@
 # LaterStep 0.1.0-beta.1 リリースノート / Release notes
 
-未公開 / Unreleased · [ソースの署名と検証 / Verify the source](signing.md)
+[2026-12-26 公開 / Released](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0-beta.1) · [既知の問題 / Known issues](known-issues.md) · [ソースの署名と検証 / Verify the source](signing.md)
 
 ## 日本語
 

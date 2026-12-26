@@ -1,6 +1,11 @@
 # 変更履歴 / Changelog
 
-## 0.1.0-beta.1（未公開 / Unreleased）
+## 開発中 / Unreleased
+
+- 不具合報告向けに `laterstep-check --report` を追加。環境の概要を端末に表示します。
+- Added `laterstep-check --report` to print a local summary for bug reports.
+
+## [0.1.0-beta.1](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0-beta.1)（2026-12-26）
 
 初回ベータ版。Ubuntu 26.04（amd64）と GDM を対象に、ソースからローカルパッケージを作成します。
 

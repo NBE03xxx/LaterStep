@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -11,11 +12,63 @@ package = "laterstep-session"
 parser = argparse.ArgumentParser()
 parser.add_argument("--root", type=Path, default=Path("/"),
                     help="検査するルート" if ja else "installation root to inspect")
-root = parser.parse_args().root.resolve()
+parser.add_argument("--report", action="store_true",
+                    help="報告用の概要を端末に表示（送信なし）" if ja else
+                    "print a local summary for review, without sending it")
+args = parser.parse_args()
+root = args.root.resolve()
 dpkg = ["/usr/bin/dpkg-query", f"--admindir={root / 'var/lib/dpkg'}"]
 base = root / "usr/libexec/laterstep"
 desktop = root / "usr/share/wayland-sessions/laterstep.desktop"
 failed = False
+
+
+def show_summary():
+    # Never copy arbitrary package metadata, diagnostic text or paths into reports.
+    names = (package, "xwayland", "swaylock", "ibus", "ibus-mozc", "wireplumber",
+             "libgtk-4-1", "libgtk-3-0t64", "libqt6core6t64", "libgl1-mesa-dri")
+    try:
+        result = subprocess.run(
+            [*dpkg, "-W", "-f=${Package} ${db:Status-Status} ${Version} ${Architecture}\\n", *names],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env={"LC_ALL": "C"}, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        print("パッケージを確認できません。" if ja else "Package query unavailable.", file=sys.stderr)
+        return 1
+    # Exit 1 also covers missing optional packages.
+    if result.returncode not in (0, 1):
+        print("パッケージを確認できません。" if ja else "Package query unavailable.", file=sys.stderr)
+        return 1
+    versions = {}
+    arch = "unknown"
+    for line in result.stdout.decode("ascii", errors="replace").splitlines():
+        fields = line.split()
+        if len(fields) != 4 or fields[0] not in names or fields[1] != "installed":
+            continue
+        name, _, version, machine = fields
+        if name == package:
+            if machine in ("amd64", "arm64", "i386", "armhf", "riscv64"):
+                arch = machine
+            match = re.fullmatch(r"(\d+\.\d+\.\d+(?:~preview\.(?:beta|rc)\.\d+)?)(?:~local\d{14})?", version)
+        else:
+            match = re.match(r"(?:\d+:)?(\d+\.\d+(?:\.\d+)?)(?:[-+~.]|$)", version)
+        versions[name] = match[1].replace("~preview.", "-") if match else "unknown"
+    try:
+        release = (root / "usr/lib/os-release").read_text(errors="replace")
+    except OSError:
+        release = ""
+    ubuntu = re.search(r'^VERSION_ID="?(\d{2}\.\d{2})"?$', release, re.M)
+    os_name = "Ubuntu " + ubuntu[1] if ubuntu and re.search(r'^ID="?ubuntu"?$', release, re.M) else "unknown"
+    session = os.getenv("XDG_SESSION_TYPE")
+    print("OS:", os_name)
+    print("Architecture:", arch)
+    print("Session:", session if session in ("wayland", "x11", "tty") else "unknown")
+    for name in names:
+        print(name + ":", versions.get(name, "unavailable"))
+    return int(package not in versions)
+
+
+if args.report:
+    sys.exit(show_summary())
 
 
 def report(ok, label, required=True):

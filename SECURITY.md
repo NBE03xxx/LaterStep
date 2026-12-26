@@ -1,12 +1,12 @@
 # セキュリティ報告 / Security policy
 
-## 公開前の試験版
+## 個別に受け取った未公開版
 
 試験版を受け取った際の非公開の連絡経路で、配布者に個別に連絡してください。公開 Issue、Pull Request、SNS には詳細を投稿しないでください。
 
-## 一般公開後
+## 公開版と開発中の main
 
-公式 GitHub リポジトリの **Security → Report a vulnerability** から非公開で報告してください。ボタンが表示されない場合は配布者に個別に連絡し、非公開の連絡手段を確認するまで詳細を保留してください。
+公式 GitHub リポジトリの [Security → Report a vulnerability](https://github.com/NBE03xxx/LaterStep/security/advisories/new) から非公開で報告してください。ボタンが表示されない場合は配布者に個別に連絡し、非公開の連絡手段を確認するまで詳細を保留してください。
 
 ## 報告に含める内容
 
@@ -18,6 +18,6 @@
 
 ## English
 
-Before public release, contact the person who supplied your test build through your existing private channel. After release, use **Security → Report a vulnerability** in the official GitHub repository. If the button is unavailable, ask the distributor privately for a secure contact before sharing details. Keep security reports out of public issues, pull requests and social media.
+For public releases and main, use [Security → Report a vulnerability](https://github.com/NBE03xxx/LaterStep/security/advisories/new). For a privately supplied build, contact the distributor through your existing private channel. If the button is unavailable, ask the distributor privately for a secure contact before sharing details. Keep security reports out of public issues, pull requests and social media.
 
 Include the version or commit, OS, session type, impact and minimal steps to reproduce. Redact logs and omit secrets, typed text and clipboard contents. We assess reports against the current main branch and active test builds.

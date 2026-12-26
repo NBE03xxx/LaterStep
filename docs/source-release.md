@@ -1,6 +1,6 @@
 # 公開候補の準備
 
-初回候補は Ubuntu 26.04 amd64 用の LaterStep 0.1.0-beta.1。[初回ベータの判定](beta-review.md)を参照。タグ、公開日は所有者が決める。[変更履歴](../CHANGELOG.md)の Unreleased は公開日の決定まで維持する。
+2026年12月26日に [0.1.0-beta.1](beta-notes.md) を Ubuntu 26.04 amd64 向けに公開した。[初回の事前判定](beta-review.md)と[公開後の運用](beta-operations.md)を区別する。新しい変更は[変更履歴](../CHANGELOG.md)の Unreleased に記載し、公開済みのタグと署名済みアーカイブは維持する。
 
 ## 手元でソース候補を作る
 

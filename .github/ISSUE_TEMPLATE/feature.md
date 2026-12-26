@@ -3,8 +3,10 @@ name: 機能の提案 / Feature request
 about: 操作や機能の改善を提案する / Suggest an improvement
 ---
 
-脆弱性は SECURITY.md の手順で非公開で報告してください。画像から個人情報を除いてください。
-For security reports, follow SECURITY.md privately. Remove personal details from screenshots.
+脆弱性は [SECURITY.md](https://github.com/NBE03xxx/LaterStep/security/policy) の手順で非公開で報告してください。画像から個人情報を除いてください。
+For security reports, follow [SECURITY.md](https://github.com/NBE03xxx/LaterStep/security/policy) privately. Remove personal details from screenshots.
+
+### 既存の提案（任意） / Related issues (optional)
 
 ### 実現したいこと / What would you like to do?
 

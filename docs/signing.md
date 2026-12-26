@@ -52,3 +52,15 @@ sha256sum --strict -c SHA256SUMS &&
 ```
 
 4. 別のディレクトリへアーカイブ、一覧、署名、公開鍵の4点だけをコピーして上の検証を繰り返す。再生成したアーカイブは再検査・再署名する。テスト鍵やテスト署名は配布しない。
+
+## 公開鍵の指紋の継続案内
+
+第30-9段階は、ベータ公開後も続ける運用です。試用を案内するときや利用者から照会を受けたときに、配布者本人と確認できる既存の連絡手段で、対象の版、鍵の種類、SHA256 指紋の全文と検証手順を伝えます。全利用者への一斉連絡や、専用サイトの新設は不要です。
+
+- 知人には以前から使っているメールやメッセージで案内します。広く案内する場合は、利用者が配布者のものと確認でき、GitHub と独立して管理する媒体を選びます。
+- 配布者はリリースごとに公開鍵の指紋を確認します。鍵を変更するときは、旧鍵を使った版と新鍵を使う最初の版、変更理由、旧鍵の扱いを別経路でも案内します。秘密鍵やパスフレーズは共有しません。
+- 利用者は上記の検証手順で指紋の全文を照合します。同じダウンロード先の情報だけでは配布者の本人確認はできません。独立した確認手段がない場合や不一致の場合は展開・導入を保留してください。
+
+### Ongoing fingerprint verification
+
+When inviting testers, answering a request or changing keys, the maintainer shares the full SHA256 fingerprint and applicable versions through a trusted channel independent of GitHub. For a key change, identify the last releases covered by the old key, the first release using the new key and whether the old key remains trusted. If you cannot independently confirm the fingerprint or it differs, stop before unpacking or installing.
