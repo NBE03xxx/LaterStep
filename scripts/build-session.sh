@@ -16,10 +16,7 @@ export CARGO_ENCODED_RUSTFLAGS=$flags
 cargo build --locked --release --features kms
 umask 022
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(date +%s)}
-version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
-# Keep the beta newer than legacy ~local snapshots and older than 0.1.0.
-version=${version/-beta./~preview.beta.}
-version="$version~local$(date -u -d "@$SOURCE_DATE_EPOCH" +%Y%m%d%H%M%S)"
+version=$(python3 -I scripts/session-version.py)
 dpkg --validate-version "$version"
 work=$(mktemp -d "$PWD/target/session.XXXXXXXX")
 root="$work/debian/laterstep-session"

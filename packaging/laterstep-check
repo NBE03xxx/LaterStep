@@ -48,7 +48,7 @@ def show_summary():
         if name == package:
             if machine in ("amd64", "arm64", "i386", "armhf", "riscv64"):
                 arch = machine
-            match = re.fullmatch(r"(\d+\.\d+\.\d+(?:~preview\.(?:beta|rc)\.\d+)?)(?:~local\d{14})?", version)
+            match = re.fullmatch(r"(\d+\.\d+\.\d+(?:~preview\.(?:beta|rc)\.\d+)?)(?:~stable)?(?:~local\d{14})?", version)
         else:
             match = re.match(r"(?:\d+:)?(\d+\.\d+(?:\.\d+)?)(?:[-+~.]|$)", version)
         versions[name] = match[1].replace("~preview.", "-") if match else "unknown"

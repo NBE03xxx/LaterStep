@@ -55,7 +55,7 @@ class ReportTest(unittest.TestCase):
         self.assertNotIn("PRIVATE", result.stdout + result.stderr)
 
     def test_missing_package(self):
-        result = self.report("0.1.0")
+        result = self.report("0.1.0~stable~local20261226010101")
         self.assertIn("laterstep-session: 0.1.0\n", result.stdout)
         self.db.write_text("")
         result = subprocess.run([sys.executable, "-I", CHECK, "--report", "--root", self.root],

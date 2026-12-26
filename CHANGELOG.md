@@ -2,6 +2,9 @@
 
 ## 開発中 / Unreleased
 
+- [更新前の退避と復旧](docs/update.md)を追加し、ベータ、RC、正式版のローカルパッケージの更新順を修正。
+- Added [backup and rollback](docs/update.md#english) and corrected local package ordering across beta, RC and stable versions.
+
 - 不具合報告向けに `laterstep-check --report` を追加。環境の概要を端末に表示します。
 - Added `laterstep-check --report` to print a local summary for bug reports.
 

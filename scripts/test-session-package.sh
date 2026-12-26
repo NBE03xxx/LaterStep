@@ -141,6 +141,7 @@ cmp "$doc/quickstart.en.svg" docs/quickstart.en.svg
 grep -F "[OK] LaterStep $version" "$work/en"
 "$check" --root "$root" --report >"$work/report"
 report_version=${version%~local*}
+report_version=${report_version%~stable}
 grep -Fx "laterstep-session: ${report_version/~preview./-}" "$work/report"
 if grep -Fq "$root" "$work/report"; then exit 1; fi
 LC_ALL=ja_JP.UTF-8 "$check" --root "$root" >"$work/ja"

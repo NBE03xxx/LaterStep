@@ -35,6 +35,8 @@ laterstep-check
 
 [新規 Ubuntu での導入試験](clean-install.md)では、導入前から表示中の GDM に歯車が現れない場合があった。利用者を選んでも LaterStep を選べず、`laterstep-check` の必須項目に問題がない場合は、作業を保存して再起動し、改めて確認する。
 
+[更新前の退避と旧版への復旧](update.md)には、旧版との一致確認、更新、必要時の復元予約の手順をまとめた。
+
 ### 更新後の実機確認
 
 1. 更新前に手元の旧版 deb を保管する。更新直後に `laterstep-check` と `dpkg-query -W laterstep-session` を実行する。起動中のプロセスはそのままなので、次のログインから新しい本体が動く。
@@ -59,7 +61,7 @@ bash scripts/stability-run.sh package 5
 
 ### 版番号と内容の確認
 
-- `Cargo.toml` の `0.1.0-beta.1` は Debian 用に `0.1.0~preview.beta.1` とし、旧 `0.1.0~local…` より新しく正式版より前になるようにする。末尾に `~localYYYYMMDDhhmmss`（UTC）を付ける。例として `0.1.0~local20261220011928` は同じ系列の古い試験版より新しく、`0.1.0` より前になる。異なる内容に同じ版を再使用しない。
+- `Cargo.toml` の `0.1.0-beta.1` は Debian 用に `0.1.0~preview.beta.1` とし、旧 `0.1.0~local…` より新しく正式版より前になるようにする。RC は `0.1.0~preview.rc.1`、正式版の手元ビルドは `0.1.0~stable` とし、RC より新しく、配布用の `0.1.0` より前に並べる。手元ビルドの末尾に `~localYYYYMMDDhhmmss`（UTC）を付ける。例として `0.1.0~local20261220011928` は同じ系列の古い試験版より新しく、`0.1.0` より前になる。異なる内容に同じ版を再使用しない。
 - 同じ入力・ツールチェーンで同一版を再作成する場合に限り、環境変数 `SOURCE_DATE_EPOCH` に同じ UNIX 秒を指定する。ビルド時にホームとソースの絶対パスを置き換える。
 - SHA-256 は手元のファイルの照合用で、配布元の認証は行わない。パッケージのファイル一覧、権限、管理スクリプトの不在、導入後の変更検出を試験する。自動的なサービスの再起動は行わない。
 - `/usr/share/doc/laterstep-session/` に LaterStep の copyright、Smithay-MIT.txt、Rust のビルド用依存を含む dependencies.txt.gz を同梱する。追加取得した文書と参照先は [sources.txt](../third_party/cargo/sources.txt) に記録した。更新時は `zgrep ' REVIEW$' /usr/share/doc/laterstep-session/dependencies.txt.gz` を確認する。

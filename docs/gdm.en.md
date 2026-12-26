@@ -70,6 +70,8 @@ Save your work and choose **Power → Sign Out** in Control Center. Confirm **Si
 
 ## Update
 
+Keep the previous deb and checksum elsewhere before rebuilding. See [backup and rollback](update.md#english) to save your settings as well.
+
 To update LaterStep, repeat steps 1 and 2 with the new source, then sign out and back in. If you already have the recommended packages, you can use the following command for the installation in step 2.
 
 ```bash
