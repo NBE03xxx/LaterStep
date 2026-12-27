@@ -1,6 +1,8 @@
 # 変更履歴 / Changelog
 
-## [0.1.0](docs/preview-notes.md)（未リリース / Unreleased）
+## [0.1.0](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0)（2026-12-27）
+
+[リリースノート / Release notes](docs/preview-notes.md) · [署名の検証 / Verify the source](docs/signing.md)
 
 ### 初回ベータ版からの変更
 

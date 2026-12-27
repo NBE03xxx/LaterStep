@@ -2,11 +2,11 @@
 
 [English](#english) · [変更履歴 / Changelog](../CHANGELOG.md)
 
-0.1.0 はリリース前です。以下は[初回ベータ版](beta-notes.md)からの変更点です。
+2026年12月27日に [LaterStep 0.1.0](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0) を初の正式版として公開しました。
 
 ## 日本語
 
-Ubuntu 26.04 LTS（amd64）と GDM を対象に、署名付きソースから手元でパッケージを作る方式を予定しています。
+Ubuntu 26.04 LTS（amd64）と GDM を対象に、署名付きソースを配布しています。[導入手順](gdm.md)に沿って手元でパッケージを作成してください。
 
 ### 初回ベータ版からの変更
 
@@ -26,7 +26,7 @@ Ubuntu 26.04 LTS（amd64）と GDM を対象に、署名付きソースから手
 
 ## English
 
-Version 0.1.0 has not been released. These notes describe changes since [the first beta](beta-notes.md). We plan to provide signed source for local builds on Ubuntu 26.04 LTS (amd64) with GDM.
+[LaterStep 0.1.0](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0) was released on December 27, 2026. This is the first stable release. Follow the [installation guide](gdm.en.md) to build a local package from the signed source archive for Ubuntu 26.04 LTS (amd64) with GDM.
 
 ### Changes since the first beta
 
