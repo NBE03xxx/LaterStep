@@ -134,3 +134,34 @@ PVE の長時間試験とは別の KVM に Ubuntu 26.04 LTS amd64 を最小構�
 | 削除 | GDM で Ubuntu を選び直し、LaterStep だけを削除。removed に合格。既存の共通ファイル、3設定、退避データは維持。dpkg --audit の出力は0行 |
 
 [正式版候補の確認手順](release-plan.md#第36段階正式版候補の確認手順)に従い、候補の版と配布範囲を確定し、同一候補での再検証を終えるまで公開判定を保留する。
+
+### 第36段階　0.1.0-rc.1 の検証
+
+2026年12月27日。Ubuntu 26.04 LTS amd64 と GDM を対象としたソース配布の候補。公開済みの beta.1 と別に扱う。
+
+- メモリ管理と XWayland の修正を含む [9006f99](https://github.com/NBE03xxx/LaterStep/commit/9006f991d5ecf3a82318a1b1d086fd4dbe0bec2e) の [CI](https://github.com/NBE03xxx/LaterStep/actions/runs/52080339109) に合格。その後の変更は版番号と日英の文書の8ファイル。固定依存の版は変更していない。
+- RC の [61d028c](https://github.com/NBE03xxx/LaterStep/commit/61d028c17ee646d68febe75e245e3d003d1e637f) のツリーは `142e478fefc7ab1ac02396eda274d9ec8762b5a9`。公開用に抽出した301ファイルと一致した。試験用 LaterStep.tar.gz の SHA-256 は `4adbdb1f998658ea6dab70995268aa8bc136067e01218f057ecce289037f8b4d`。再梱包時や正式版には流用しない。
+- 手元の抽出ソースで整形検査、固定依存ビルド、Rust 118件（別途3件は実行対象外）、Python 17件と退避・復元6件に合格。日英のヘルプは各31項目。隔離したパッケージ管理領域で更新、破損の検出と修復、削除、再導入、完全削除、設定の保持を確認した。
+- [窓操作の4条件](compatibility.md#brave-起動後の-codex-の窓操作)で最大化、復元、最小化と再表示に合格。Brave と組み合わせたのは Electron 試験窓。実機の Codex App での前回の合格は版番号変更前の結果。
+- 8時間の負荷は[出力整理を組み込んだ版での測定](long-observation.md#整理処理を組み込んだ8時間試験)を参照。RC の版番号で再測定した値ではない。
+- OSV の撤回済みを除く3,236件と固定依存275件の版を照合し、既知の paste と cgmath の3件以外に該当なし。Git 範囲は照合対象外。[既存の評価](safety-recovery.md#cgmath-の影響確認)を維持する。KMS 用172件のうち表示資料5件、生成物、MATE 認証エージェントの対応ソース提供が残るため、[バイナリの配布は保留](license-review.md#第35段階正式版の配布判定)。
+- 一時鍵で SHA256SUMS の署名・検証とアーカイブの照合を実施。一覧の変更を署名検証で、アーカイブの変更をハッシュ照合で検出した。一時鍵は破棄。本番署名と別環境での署名済み4点の検証は含まない。
+- RC の [GitHub Actions](https://github.com/NBE03xxx/LaterStep/actions/runs/52081407001) はソース検査、KMS ビルド、固定依存一覧比較に合格。完了後に GitHub main のコミットとツリーを再照合した。確認時点で未解決の Issue、PR、権限内で参照できたリポジトリのセキュリティ勧告は各0件。
+- ディスクなしの q35 ゲストで `LATERSTEP_VM_SESSION=1 bash scripts/kms-vm.sh vkms` と同じ指定の virgl を実行。Pixman と仮想 GPU で PipeWire 受信、DRM 権限喪失時の共有停止、ロック、S3 と復帰各1回、解除を確認した。VKMS は2画面でロック中の切断・再接続も合格。virgl では終了時に seatd が evdev の権限取り消しでデバイスなしと記録した。試験スクリプトは正常終了。q35 の反復 S3 の解決を示す結果ではない。
+
+#### 新規 Ubuntu での導入・復旧
+
+専用の KVM（4 vCPU、メモリ6 GiB、Ubuntu 26.04 LTS amd64、カーネル 7.0.0-14-generic）で、読み取り専用媒体から上記のアーカイブを取得。ゲスト内でもハッシュを確認した。
+
+| 工程 | 確認結果 |
+| --- | --- |
+| ビルド | clean 合格。Ubuntu の rustc と cargo 1.93.1 で一般ユーザーがビルド。dpkg-shlibdeps が libc6 の配置と未使用の libcairo-gobject リンクを警告。生成した deb のチェックサムが一致 |
+| 導入 | 本体導入時の追加31件、更新・削除0件。installed 合格。診断の表示は 0.1.0-rc.1。ログイン前のゲストで GDM を再起動し、Ubuntu と LaterStep を確認 |
+| 新規ログイン | LaterStep を選択。running 合格。認証エージェント1件、導入前のセッション定義と共通自動起動ファイルのハッシュ一致。試験間は専用ゲストの LaterStep プロセスに TERM を送り GDM に戻した |
+| 更新 | beta.1 の再ビルド版 `0.1.0~preview.beta.1~local20261225153820` から `0.1.0~preview.rc.1~local20261227083040` に更新。直後と再ログイン後に appearance.ini、pins、session.conf が退避時と一致 |
+| 復旧 | 文字倍率を125%から105%に変え、旧版に戻して復元予約。ログイン前は105%。ログイン後に3ファイルが元の内容に戻り、予約と処理中の印が消えた。before-restore.json に105%の設定を確認 |
+| 削除 | Ubuntu にログイン。最初は試験側の削除禁止オプションで APT が停止した。削除予定が laterstep-session だけと確認して実行し、removed 合格。共通ファイルと上記3設定のハッシュが一致し、dpkg --audit は出力なし |
+
+#### RC の実機確認
+
+2026年12月27日、利用者が RC の実機試験4項目に合格したと報告した。Brave に続いて Codex App を起動し、最大化・最小化・復元、最大化状態で終了してからの再起動、Dock・Clip・外観などの設定保持を確認した。正式版の版番号に変更する前の結果として扱う。

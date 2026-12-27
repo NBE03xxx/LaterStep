@@ -2,7 +2,7 @@
 
 [English](#english) · [導入と削除](gdm.md) · [設定の復元対象](session.md#設定の退避と復元)
 
-この手順は 0.1.0-rc.1 の `scripts/session-update.py` を使用します。公開済みの beta.1 にこのスクリプトはありません。新旧両方のソースを別々の場所に展開してください。**同じ場所で再ビルドすると旧版の deb が上書きされます。**
+この手順は 0.1.0 の `scripts/session-update.py` を使用します。公開済みの beta.1 にこのスクリプトはありません。新旧両方のソースを別々の場所に展開してください。**同じ場所で再ビルドすると旧版の deb が上書きされます。**
 
 ## 更新前
 
@@ -54,7 +54,7 @@ python3 -I scripts/session-update.py restore "$HOME/LaterStep-rollback" --confir
 
 ## English
 
-Use the commands above in order from the newer source tree. The helper is included in 0.1.0-rc.1. Keep the original locally built deb and its checksum in a separate directory (here, `~/LaterStep-old/target`) before building a new package. Verify the [source](signing.md) and [build](gdm.en.md) separately.
+Use the commands above in order from the newer source tree. The helper is included in 0.1.0. Keep the original locally built deb and its checksum in a separate directory (here, `~/LaterStep-old/target`) before building a new package. Verify the [source](signing.md) and [build](gdm.en.md) separately.
 
 Save your work, finish or cancel pending restores, sign out of LaterStep and sign into Ubuntu as the same user. Run **prepare** without sudo. Choose a fresh private destination. It saves the previous package and eight settings files, including pin layout, appearance, workspaces and input. Per-pin commands, display modes, image files and documents are excluded. Back up each user's settings separately. Only proceed if preparation succeeds.
 

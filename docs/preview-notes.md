@@ -1,8 +1,8 @@
-# LaterStep 0.1.0-rc.1（正式版候補） / Release candidate
+# LaterStep 0.1.0 リリースノート / Release notes
 
 [English](#english) · [変更履歴 / Changelog](../CHANGELOG.md)
 
-この候補のリリース日は未定です。[現在公開中のベータ版](beta-notes.md)とは内容が異なります。
+0.1.0 はリリース前です。以下は[初回ベータ版](beta-notes.md)からの変更点です。
 
 ## 日本語
 
@@ -26,7 +26,7 @@ Ubuntu 26.04 LTS（amd64）と GDM を対象に、署名付きソースから手
 
 ## English
 
-This candidate has not been released. No release date has been set. These notes describe changes since [the first beta](beta-notes.md). We plan to provide signed source for local builds on Ubuntu 26.04 LTS (amd64) with GDM.
+Version 0.1.0 has not been released. These notes describe changes since [the first beta](beta-notes.md). We plan to provide signed source for local builds on Ubuntu 26.04 LTS (amd64) with GDM.
 
 ### Changes since the first beta
 

@@ -1,6 +1,6 @@
-# LaterStep 0.1.0-beta.1 と 0.1.0-rc.1 の既知の問題
+# LaterStep 0.1.0-beta.1 と 0.1.0 の既知の問題
 
-[English](#english) · [初回ベータ版](beta-notes.md) · [正式版候補](preview-notes.md) · [導入と削除](gdm.md)
+[English](#english) · [初回ベータ版](beta-notes.md) · [0.1.0](preview-notes.md) · [導入と削除](gdm.md)
 
 対象は Ubuntu 26.04（amd64）と GDM です。
 
@@ -20,7 +20,7 @@
 
 ## English
 
-The first beta and [release candidate](preview-notes.md#english) target Ubuntu 26.04 (amd64) with GDM. See [installation and removal](gdm.en.md).
+The first beta and [0.1.0](preview-notes.md#english) target Ubuntu 26.04 (amd64) with GDM. See [installation and removal](gdm.en.md).
 
 | Symptom | What to do |
 |---|---|

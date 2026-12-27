@@ -1,23 +1,24 @@
 # 変更履歴 / Changelog
 
-## [0.1.0-rc.1](docs/preview-notes.md)（正式版候補・未公開 / Unreleased candidate）
+## [0.1.0](docs/preview-notes.md)（未リリース / Unreleased）
 
-- 窓を閉じた後に残る描画面の記録を整理し、繰り返し起動したときのメモリ増加を抑えました。
-- Prune expired output surface records to reduce memory growth when applications restart.
-- XWayland の大きな窓で右上のボタンが画面外に出る問題と、通常サイズに戻しても最大化の表示が残る問題を修正しました。
-- Keep controls accessible when placing large XWayland windows and clear stale maximization flags on restore.
+### 初回ベータ版からの変更
 
-- 設定の復元が完了直前に中断した場合にも、復元前の退避データを保持するよう修正。
-- Preserve the original settings backup if recovery is interrupted just before completion.
+- アプリを繰り返し開閉したときのメモリ増加を抑えました。
+- XWayland の大きな窓を開いたときに操作ボタンが画面外に出る問題と、元のサイズに戻した後も最大化の表示が残る問題を修正しました。
+- [更新前の退避と旧版への復旧](docs/update.md)に対応しました。設定の復元が中断しても、復元前の退避データを保持します。
+- ローカルパッケージをベータ版、RC、正式版の順に更新できるよう、版番号の付け方を修正しました。
+- `laterstep-check --report` で不具合報告用の概要を端末に表示できます。自動送信はありません。
+- 日本語文書と画像の保存、アプリの反復起動、仮想環境でのスリープ復帰の試験を拡充しました。
 
-- 日本語文書と画像の保存、アプリの反復起動、仮想環境でのスリープ復帰の試験を拡充。
+### Changes since the first beta
+
+- Reduced memory growth when repeatedly opening and closing applications.
+- Improved initial placement of large XWayland windows to keep controls on screen and fixed stale maximization indicators after restoring a window.
+- Added [backup and rollback](docs/update.md#english). An interrupted settings restore now preserves the original backup.
+- Corrected local package version ordering so upgrades proceed from beta to RC to stable.
+- Added `laterstep-check --report` to print a local summary for bug reports. Nothing is sent automatically.
 - Expanded tests for saving Japanese documents and images, repeatedly launching applications and resuming virtual machines.
-
-- [更新前の退避と復旧](docs/update.md)を追加し、ベータ、RC、正式版のローカルパッケージの更新順を修正。
-- Added [backup and rollback](docs/update.md#english) and corrected local package ordering across beta, RC and stable versions.
-
-- 不具合報告向けに `laterstep-check --report` を追加。環境の概要を端末に表示します。
-- Added `laterstep-check --report` to print a local summary for bug reports.
 
 ## [0.1.0-beta.1](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0-beta.1)（2026-12-26）
 
