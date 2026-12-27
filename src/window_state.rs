@@ -145,6 +145,11 @@ impl View {
         } else if let Some(saved) = self.saved.take() {
             saved
         } else {
+            // The window is already at normal size. A stale maximized flag
+            // makes X11 clients request restore repeatedly instead of maximize.
+            if let Some(x) = self.window.x11_surface().filter(|x| x.is_maximized()) {
+                let _ = x.set_maximized(false);
+            }
             if let Some(top) = self.window.toplevel() {
                 top.send_configure();
             }

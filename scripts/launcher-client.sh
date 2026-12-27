@@ -23,14 +23,14 @@ const marker=name=>require('path').join(process.env.HOME,name);
 let win;
 app.whenReady().then(async()=>{
     win=new BrowserWindow({width:720,height:480,minWidth:400,minHeight:320,frame:false});
-    await win.loadURL('data:text/html,'+encodeURIComponent(`<body style="margin:0"><div style="height:44px;-webkit-app-region:drag"></div><button style="-webkit-app-region:no-drag;position:absolute;right:8px;top:8px;width:60px;height:28px" onclick="document.title='maximize'">+</button><textarea autofocus></textarea>
+    await win.loadURL('data:text/html,'+encodeURIComponent(`<body style="margin:0"><div style="height:44px;-webkit-app-region:drag"></div><button style="-webkit-app-region:no-drag;position:absolute;right:8px;top:8px;width:60px;height:28px" onclick="document.title='maximize'">+</button><button style="-webkit-app-region:no-drag;position:absolute;right:76px;top:8px;width:60px;height:28px" onclick="document.title='minimize'">-</button><textarea autofocus></textarea>
     <script>
     let count=0;
     document.querySelector("textarea").onkeydown=e=>{
         if(e.key==="Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing) document.title="ok"+(++count);
     };
     </script>`));
-    win.on('page-title-updated',(_,s)=>{if(s==="maximize")win.maximize();if(/^ok[0-9]+$/.test(s)) fs.writeFileSync(marker(s),'');});
+    win.on('page-title-updated',(_,s)=>{if(s==="minimize")win.minimize();if(s==="maximize")win.maximize();if(/^ok[0-9]+$/.test(s)) fs.writeFileSync(marker(s),'');});
     fs.writeFileSync(marker('ready'),'');
     setInterval(()=>{
         for(const action of ['unmaximize']){
@@ -41,5 +41,15 @@ app.whenReady().then(async()=>{
 JS
 printf '[Desktop Entry]\nType=Application\nName=Launcher Client\nExec="%s/bin/electron" --ozone-platform=%s --disable-gpu\n' "$work" "${1:-x11}" >"$work/data/applications/ls-client.desktop"
 printf '[Input]\nMethod=mozc\n' >"$work/config/laterstep/appearance.ini"
+if [[ -n ${LATERSTEP_BRAVE_FIRST:-} ]]; then
+    case $LATERSTEP_BRAVE_FIRST in x11|wayland) ;; *) exit 2 ;; esac
+    command -v brave-browser >/dev/null
+    cat >"$work/data/applications/ls-browser.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Test Brave
+Exec=brave-browser --user-data-dir="$work/brave" --password-store=basic --no-first-run --disable-sync --disable-background-networking --disable-component-update --disable-gpu --ozone-platform=$LATERSTEP_BRAVE_FIRST about:blank
+EOF
+fi
 export LATERSTEP_CLIENT_BACKEND=${1:-x11} XKB_DEFAULT_LAYOUT=jp XDG_CURRENT_DESKTOP=LaterStep LATERSTEP_SMOKE=1 LATERSTEP_LAUNCHER_TEST=client GSK_RENDERER=cairo
-xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- timeout -k 2 30 target/laterstep-smoke
+xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- timeout -k 2 30 "${LATERSTEP_TEST_BINARY:-target/laterstep-smoke}"

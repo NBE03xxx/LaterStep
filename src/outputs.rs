@@ -434,6 +434,9 @@ pub fn dominant(areas: &[Area], bounds: Area) -> usize {
 }
 impl App {
     pub fn sync_output(&self, output: &Output, index: usize) {
+        // Disconnected clients disappear from the view lists before leave().
+        // We manage outputs directly, so Space::refresh never prunes them.
+        output.cleanup();
         let area = self.areas[index];
         for (v, active) in self.views.iter().map(|v| (v, true)).chain(
             self.parked

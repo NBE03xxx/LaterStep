@@ -280,6 +280,7 @@ impl XWaylandShellHandler for App {
         }
         let origin = x.geometry().loc;
         let fullscreen = x.is_fullscreen();
+        let maximized = x.is_maximized();
         let window = Window::new_x11_window(x);
         window.on_commit();
         self.views.push(View {
@@ -310,6 +311,11 @@ impl XWaylandShellHandler for App {
             self.dirty = true;
             return;
         }
+        // A remapped X11 window can keep its state across Wayland surfaces.
+        // Establish normal geometry before entering either presentation mode.
+        if maximized {
+            self.maximize_window(&surface, true);
+        }
         if fullscreen {
             self.fullscreen_window(&surface, true, None);
         }
@@ -335,6 +341,31 @@ impl App {
         self.dirty = true;
     }
 }
+// Cascade newly mapped windows only as far as their output allows.
+// Keep the right edge accessible even for a client wider than its screen.
+fn cascade(rect: outputs::Area, area: outputs::Area, count: usize) -> Pos {
+    let n = 96 + (count % 6) as i32 * 52;
+    area.loc
+        + Pos::from((
+            (area.size.w - rect.size.w).min(n),
+            (area.size.h - rect.size.h).clamp(0, n),
+        ))
+}
+
+#[test]
+fn cascade_preserves_right_controls() {
+    let screen = outputs::Area::from_size((1920, 1200).into());
+    for count in 0..6 {
+        for width in [1916, 1920, 2000] {
+            let rect = outputs::Area::from_size((width, 1196).into());
+            assert_eq!(cascade(rect, screen, count), (1920 - width, 4).into());
+        }
+    }
+    let second = outputs::Area::new((1920, 0).into(), screen.size);
+    let small = outputs::Area::from_size((720, 480).into());
+    assert_eq!(cascade(small, second, 1), (2068, 148).into());
+}
+
 impl XwmHandler for App {
     fn xwm_state(&mut self, _: XwmId) -> &mut X11Wm {
         self.x11.wm.as_mut().unwrap()
@@ -344,9 +375,9 @@ impl XwmHandler for App {
     fn mapped_override_redirect_window(&mut self, _: XwmId, _: X11Surface) {}
     fn map_window_request(&mut self, _: XwmId, x: X11Surface) {
         let mut rect = x.geometry();
-        if rect.loc.x < 82 || rect.loc.y < 34 {
-            let n = 96 + (self.views.len() % 6) as i32 * 52;
-            rect.loc = (n, n).into();
+        if (rect.loc.x < 82 || rect.loc.y < 34) && !self.areas.is_empty() && !x.is_fullscreen() {
+            let area = self.areas[outputs::dominant(&self.areas, rect)];
+            rect.loc = cascade(rect, area, self.views.len());
         }
         if let Err(e) = x.configure(rect).and_then(|_| x.set_mapped(true)) {
             eprintln!("X11 map: {e}")

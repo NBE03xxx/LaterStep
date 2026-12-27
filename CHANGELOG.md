@@ -2,6 +2,12 @@
 
 ## 開発中 / Unreleased
 
+- 設定の復元が完了直前に中断した場合にも、復元前の退避データを保持するよう修正。
+- Preserve the original settings backup if recovery is interrupted just before completion.
+
+- 日本語文書と画像の保存、アプリの反復起動、仮想環境でのスリープ復帰の試験を拡充。
+- Expanded tests for saving Japanese documents and images, repeatedly launching applications and resuming virtual machines.
+
 - [更新前の退避と復旧](docs/update.md)を追加し、ベータ、RC、正式版のローカルパッケージの更新順を修正。
 - Added [backup and rollback](docs/update.md#english) and corrected local package ordering across beta, RC and stable versions.
 

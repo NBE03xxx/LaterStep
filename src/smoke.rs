@@ -3659,6 +3659,24 @@ impl Check {
                 if app.shell.ime.starting() {
                     return false;
                 }
+                if let Ok(backend) = std::env::var("LATERSTEP_BRAVE_FIRST") {
+                    if !home.join("browser-started").exists() {
+                        std::fs::write(home.join("browser-started"), "").unwrap();
+                        assert!(pins::try_launch(
+                            "ls-browser",
+                            &app.shell.socket,
+                            app.x11.display.as_ref()
+                        ));
+                        return false;
+                    }
+                    if !app.views.iter().any(|v| {
+                        v.managed()
+                            && v.app_id().to_lowercase().contains("brave")
+                            && v.window.x11_surface().is_some() == (backend == "x11")
+                    }) {
+                        return false;
+                    }
+                }
                 pins::launch("ls-client", &app.shell.socket, app.x11.display.as_ref());
             }
             1 => {
@@ -3669,6 +3687,16 @@ impl Check {
                     app.views.last().unwrap().window.x11_surface().is_some(),
                     std::env::var("LATERSTEP_CLIENT_BACKEND").unwrap() == "x11"
                 );
+                let v = app.views.last().unwrap();
+                if let Some(x) = v.window.x11_surface().cloned() {
+                    use smithay::xwayland::xwm::XwmHandler;
+                    let normal = x.geometry();
+                    assert!(v.saved.is_none());
+                    x.set_maximized(true).unwrap();
+                    XwmHandler::unmaximize_request(app, x.xwm_id().unwrap(), x.clone());
+                    assert!(!x.is_maximized(), "stale X11 maximization");
+                    assert_eq!(x.geometry(), normal);
+                }
                 tap(app, 36);
             }
             2 => {
@@ -3775,10 +3803,37 @@ impl Check {
                 tap(app, 76);
                 app.key(64u32.into(), KeyState::Released, time);
             }
-            _ => {
+            25..=26 => {
                 let v = app.views.last().unwrap();
                 assert!(v.saved.is_some());
+                let r = v.rect();
+                let p = (r.loc + Pos::from((r.size.w - 100, 20))).to_f64();
+                app.motion(p, time);
+                app.button(
+                    p,
+                    LEFT,
+                    if self.stage == 25 {
+                        ButtonState::Pressed
+                    } else {
+                        ButtonState::Released
+                    },
+                    time,
+                );
+            }
+            _ => {
+                let hidden = &app.minimized[app.workspace];
+                assert_eq!(hidden.len(), 1, "minimize button");
+                assert!(hidden[0].saved.is_some());
+                assert_eq!(hidden[0].title(), "minimize");
+                if std::env::var_os("LATERSTEP_BRAVE_FIRST").is_some() {
+                    assert!(app.views.iter().any(|v| v.managed()
+                        && v.app_id().to_lowercase().contains("brave")
+                        && v.saved.is_none()));
+                }
+                app.unminimize(app.workspace, 0);
+                assert_eq!(app.views.last().unwrap().title(), "minimize");
                 println!("PASS launcher Enter, maximize button, double click, restore and Alt F10");
+                println!("PASS minimize button and restore");
                 return true;
             }
         }
