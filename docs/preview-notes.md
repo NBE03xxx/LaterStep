@@ -1,8 +1,8 @@
-# 次期版の案内（草案） / Draft notes for the next version
+# LaterStep 0.1.0-rc.1（正式版候補） / Release candidate
 
 [English](#english) · [変更履歴 / Changelog](../CHANGELOG.md)
 
-版番号と公開日は未定です。[現在公開中のベータ版](beta-notes.md)とは内容が異なります。
+この候補のリリース日は未定です。[現在公開中のベータ版](beta-notes.md)とは内容が異なります。
 
 ## 日本語
 
@@ -10,6 +10,8 @@ Ubuntu 26.04 LTS（amd64）と GDM を対象に、署名付きソースから手
 
 ### 初回ベータ版からの変更
 
+- アプリを繰り返し開閉したときのメモリ増加を抑えました。
+- XWayland の大きな窓を開いたときに右上のボタンを操作しやすくし、通常サイズに戻した後も最大化の表示が残る問題を修正しました。
 - **更新前の退避**。現在のパッケージと設定を一緒に保存し、必要なときに旧版に戻せます。本体だけ戻すか、設定も戻すかを選べます。
 - **設定の復元**。復元の最後で処理が中断しても、再試行で元の設定の退避データを上書きしないようにしました。
 - **環境の診断**。`laterstep-check --report` で不具合報告用の概要を確認できます。自動送信はありません。共有する前に内容をご確認ください。
@@ -24,10 +26,12 @@ Ubuntu 26.04 LTS（amd64）と GDM を対象に、署名付きソースから手
 
 ## English
 
-The version and release date are undecided. These notes describe changes since [the first beta](beta-notes.md). We plan to provide signed source for local builds on Ubuntu 26.04 LTS (amd64) with GDM.
+This candidate has not been released. No release date has been set. These notes describe changes since [the first beta](beta-notes.md). We plan to provide signed source for local builds on Ubuntu 26.04 LTS (amd64) with GDM.
 
 ### Changes since the first beta
 
+- Reduced memory growth when repeatedly opening and closing applications.
+- Improved initial placement of large XWayland windows and fixed the maximized indicator remaining on after restoring a window.
 - **Rollback**. Save the installed package and settings before updating. You can reinstall the previous package and decide separately whether to restore settings.
 - **Recovery**. Retrying an interrupted restore now preserves the original settings backup, even if the interruption happened just before completion.
 - **Diagnostics**. Run `laterstep-check --report` to review a local summary for bug reports. Nothing is sent automatically. Review the output before sharing.

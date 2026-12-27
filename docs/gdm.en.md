@@ -6,7 +6,7 @@ On Ubuntu 26.04 (amd64), you can choose **LaterStep** or your usual Ubuntu deskt
 
 ### 1. Build the package
 
-Build the first beta from source. If you have already built the package and generated its checksum locally, skip to step 2.
+Build LaterStep from source. If you have already built the package and generated its checksum locally, skip to step 2.
 
 Open an Ubuntu terminal and run `sudo apt update` to refresh the package list. If you need Rust and Cargo, run `sudo apt install rustc cargo`. Then install the build dependencies.
 

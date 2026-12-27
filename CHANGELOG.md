@@ -1,6 +1,11 @@
 # 変更履歴 / Changelog
 
-## 開発中 / Unreleased
+## [0.1.0-rc.1](docs/preview-notes.md)（正式版候補・未公開 / Unreleased candidate）
+
+- 窓を閉じた後に残る描画面の記録を整理し、繰り返し起動したときのメモリ増加を抑えました。
+- Prune expired output surface records to reduce memory growth when applications restart.
+- XWayland の大きな窓で右上のボタンが画面外に出る問題と、通常サイズに戻しても最大化の表示が残る問題を修正しました。
+- Keep controls accessible when placing large XWayland windows and clear stale maximization flags on restore.
 
 - 設定の復元が完了直前に中断した場合にも、復元前の退避データを保持するよう修正。
 - Preserve the original settings backup if recovery is interrupted just before completion.
