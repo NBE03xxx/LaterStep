@@ -1,0 +1,41 @@
+Source: https://archive.ubuntu.com/ubuntu/pool/universe/r/rust-pixman/rust-pixman_0.2.1-1.debian.tar.xz
+SHA256: 1e6fb4f4055257daed9806814dbe97e5c0bc8a6f74a95ba543e97b1a3cd59936
+Original crate SHA256: cea217d496c19ac0a8e502b37078e1f683d16344adee9eb247a5d57c165e1edf
+File: debian/copyright
+
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: pixman
+Upstream-Contact: Christian Meissl <meissl.christian@gmail.com>
+Source: https://github.com/cmeissl/pixman-rs
+
+Files: *
+Copyright:
+ 2023-2024 Christian Meissl <meissl.christian@gmail.com>
+ 2024-2024 Ian Douglas Scott <ian@iandouglasscott.com>
+ 2024-2024 Max Verevkin <maxxverrr@gmail.com>
+License: MIT
+
+Files: debian/*
+Copyright:
+ 2025 Debian Rust Maintainers <pkg-rust-maintainers@alioth-lists.debian.net>
+ 2025 Federico Ceratto <federico@debian.org>
+License: MIT
+
+License: MIT
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.

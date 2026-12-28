@@ -11,6 +11,7 @@ pub(super) struct Navigation {
     pub selected: Option<Control>,
     pub offset: i32,
     pub parents: Vec<Control>,
+    pub category_page: usize,
 }
 
 impl Shell {
@@ -89,6 +90,10 @@ impl App {
         if self.lock.active {
             return;
         }
+        if key == 71 && self.shell.app_page.is_some() {
+            self.shell.request_reload();
+            return;
+        }
         let rows = self.menu_rows();
         if key == 9
             && matches!(
@@ -158,7 +163,7 @@ impl App {
                     }
                     if key != 114 || t.action.opens_page() {
                         let at = self
-                            .visible_rows(self.menu_rows())
+                            .displayed_menu()
                             .iter()
                             .find(|v| v.action == t.action)
                             .map(|v| v.rect.loc);
@@ -196,7 +201,8 @@ impl App {
         }
         let rows = self.menu_rows();
         let bounds = rows.iter().map(|t| t.rect).reduce(|a, b| a.merge(b));
-        let rows = self.visible_rows(rows);
+        let mut rows = self.visible_rows(rows);
+        self.cascade(&mut rows);
         if !rows.iter().any(|t| t.rect.contains(p)) {
             return;
         }
@@ -267,11 +273,148 @@ impl App {
 }
 
 impl App {
+    fn classic_root(&self, rows: &mut Vec<Tile>, p: Pos, area: outputs::Area) {
+        let w = scaled_menu_width(244, area.size.w);
+        let x = p.x.clamp(area.loc.x, area.loc.x + area.size.w - w);
+        let apps = if self.shell.app_page.is_some() {
+            Categories
+        } else {
+            Applications(0)
+        };
+        panels::title(rows, (x, p.y).into(), w, "LaterStep", Dismiss);
+        for (i, (text, action)) in [
+            ("アプリを検索    Super", SearchApps),
+            ("アプリケーション  ›", apps),
+            ("ワークスペース  ›", Spaces),
+            ("ターミナルを開く", Terminal),
+            ("その他  ›", More),
+            ("コントロールセンター  ›", Center),
+            ("ヘルプ", Help),
+            ("画面をロック", LockScreen),
+            ("電源とログアウト  ›", PowerMenu),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            rows.push(Tile::new(
+                x,
+                p.y + (i as i32 + 1) * row_height(),
+                w,
+                tr(text).into(),
+                false,
+                action,
+            ));
+        }
+    }
+
+    pub(super) fn displayed_menu(&self) -> Vec<Tile> {
+        let mut rows = self.visible_rows(self.menu_rows());
+        let mut parents = self.cascade(&mut rows);
+        rows.append(&mut parents);
+        rows
+    }
+
+    // Only navigation lists can be ancestors. Never put an old confirmation,
+    // launch index or device action back on screen.
+    fn cascade(&self, rows: &mut [Tile]) -> Vec<Tile> {
+        if !self.preferences.current.classic_menu
+            || self.shell.nav.parents.first() != Some(&Menu)
+            || rows.is_empty()
+        {
+            return vec![];
+        }
+        let Some(p) = self.shell.menu else {
+            return vec![];
+        };
+        let area = self.menu_area(p);
+        let branch = if self.shell.app_page.is_some() {
+            Categories
+        } else if matches!(self.shell.center, Some(CenterPage::Power))
+            && self.shell.nav.parents.len() == 1
+        {
+            PowerMenu
+        } else if let Some(c @ (Spaces | More)) = self.shell.nav.page {
+            c
+        } else {
+            return vec![];
+        };
+        let mut root = vec![];
+        self.classic_root(&mut root, p, area);
+        let mut columns = vec![(root, branch)];
+        if let (Categories, Some(g)) = (branch, self.shell.group) {
+            let mut categories = vec![];
+            self.application_rows(&mut categories, p, area, self.shell.nav.category_page, None);
+            // Show the current category page without a second pair of paging arrows.
+            categories.retain(|t| !matches!(t.action, Applications(_)));
+            columns.push((categories, Group(g)));
+        }
+        let bounds = |list: &[Tile]| {
+            list.iter()
+                .map(|t| t.rect)
+                .reduce(|a, b| a.merge(b))
+                .unwrap()
+        };
+        let child = bounds(rows);
+        let mut width = child.size.w;
+        let mut keep = columns.len();
+        for (list, _) in columns.iter().rev() {
+            let size = bounds(list).size;
+            if size.h > area.size.h || width + size.w > area.size.w {
+                break;
+            }
+            width += size.w;
+            keep -= 1;
+        }
+        if keep == columns.len() {
+            return vec![];
+        }
+        let end = area.loc.x + area.size.w;
+        let root_width = bounds(&columns[keep].0).size.w;
+        let left = p.x + width > end && p.x - area.loc.x > (end - p.x - root_width);
+        let start = if left { p.x + root_width - width } else { p.x };
+        let mut x = start.clamp(area.loc.x, end - width) + if left { width } else { 0 };
+        let mut y = p.y;
+        let mut parents = Vec::new();
+        for (mut list, selected) in columns.into_iter().skip(keep) {
+            let rect = bounds(&list);
+            let w = rect.size.w;
+            if left {
+                x -= w;
+            }
+            y = y.clamp(area.loc.y, area.loc.y + area.size.h - rect.size.h);
+            let delta = Pos::from((x, y)) - rect.loc;
+            for t in &mut list {
+                t.rect.loc += delta;
+            }
+            if let Some(t) = list.iter_mut().find(|t| t.action == selected) {
+                t.label.active = true;
+                y = t.rect.loc.y;
+            }
+            if !left {
+                x += w;
+            }
+            parents.extend(list);
+        }
+        if left {
+            x -= child.size.w;
+        }
+        y = y.clamp(area.loc.y, area.loc.y + area.size.h - child.size.h);
+        let delta = Pos::from((x, y)) - child.loc;
+        for t in rows {
+            t.rect.loc += delta;
+        }
+        parents
+    }
+
     pub(super) fn list_menu(&self, rows: &mut Vec<Tile>, p: Pos, area: outputs::Area) {
         let mut items: Vec<(String, Control)> = Vec::new();
 
         if self.shell.nav.page.is_none() {
-            self.system_launcher(rows, p, area);
+            if self.preferences.current.classic_menu {
+                self.classic_root(rows, p, area);
+            } else {
+                self.system_launcher(rows, p, area);
+            }
             return;
         }
         if self.shell.nav.page == Some(More) {
@@ -412,7 +555,7 @@ fn sunday_first_month_grid_handles_leap_and_year_boundary() {
 #[cfg(feature = "smoke-test")]
 impl App {
     pub(crate) fn menu_target(&self, action: Control) -> Pos {
-        let rows = self.visible_rows(self.menu_rows());
+        let rows = self.displayed_menu();
         let t = rows
             .iter()
             .find(|t| t.action == action)
@@ -463,6 +606,9 @@ impl App {
         tap(self, 116);
         tap(self, 114);
         assert_eq!(self.shell.app_page, Some(0));
+        assert!(self.menu_rows().iter().any(|t| t.action == RefreshApps));
+        tap(self, 71);
+        assert!(self.shell.manual_reload);
         tap(self, 110);
         tap(self, 116);
         tap(self, 36);
@@ -494,6 +640,53 @@ impl App {
         self.menu_scroll(calendar[0].rect.loc, 1, time);
         assert_eq!(self.shell.nav.page, Some(Month(1)));
         tap(self, 9);
+        self.preferences.current.classic_menu = true;
+        for right in [false, true] {
+            let at = if right { p } else { edge };
+            self.activate(Menu, at, time);
+            tap(self, 110);
+            tap(self, 116);
+            tap(self, 114);
+            assert_eq!(self.shell.app_page, Some(0));
+            let pos = self.menu_target(Group(0));
+            assert_eq!(self.control(pos), Some(Group(0)));
+            self.activate(Group(0), pos, time);
+            let rows = self.displayed_menu();
+            for (i, t) in rows.iter().enumerate() {
+                assert!(area.contains_rect(t.rect));
+                assert!(!rows[..i].iter().any(|other| other.rect.overlaps(t.rect)));
+            }
+            if area.size.w >= 840 * row_height() / H && area.size.h >= 16 * row_height() {
+                let root = self.menu_target(Spaces);
+                let group = self.menu_target(Group(0));
+                let app = rows
+                    .iter()
+                    .find(|t| matches!(t.action, Launch(_)))
+                    .unwrap()
+                    .rect
+                    .loc
+                    .x;
+                assert_eq!(root.x > group.x, right);
+                assert_eq!(group.x > app, right);
+                assert_eq!(self.control(root), Some(Spaces));
+                self.activate(Spaces, root, time);
+                assert_eq!(self.shell.nav.parents, vec![Menu]);
+            } else {
+                tap(self, 113);
+            }
+            tap(self, 9);
+            assert!(self.shell.menu.is_some() && self.shell.app_page.is_none());
+            tap(self, 115);
+            tap(self, 114);
+            assert!(matches!(self.shell.center, Some(CenterPage::Power)));
+            tap(self, 9);
+            tap(self, 110);
+            tap(self, 36);
+            assert!(self.shell.launcher.is_some());
+            tap(self, 9);
+        }
+        self.preferences.current.classic_menu = false;
+        println!("PASS classic menu cascade, edge placement, navigation and search");
         println!("PASS menu keys, categories, back, Dock management, calendar and output bounds");
     }
 }

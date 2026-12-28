@@ -323,6 +323,12 @@ impl Appearance {
         if config.has_group("Display") && config.has_key("Display", "DesktopCorner")? {
             dock.corner = config.boolean("Display", "DesktopCorner")?;
         }
+        if config.has_group("Display") && config.has_key("Display", "GroupMinimized")? {
+            dock.group_minimized = config.boolean("Display", "GroupMinimized")?;
+        }
+        dock.classic_menu = config
+            .string("Appearance", "MenuStyle")
+            .is_ok_and(|v| v == "classic");
         if let Ok(value) = config.string("Display", "Placement") {
             dock.layout = crate::placement::Layout::parse(&value).unwrap_or_default();
         }
@@ -566,4 +572,20 @@ fn button_theme_is_private_to_supported_launches() {
     let mut paths = std::env::split_paths(vars["XDG_DATA_DIRS"]);
     assert_eq!(paths.next().unwrap(), theme.path());
     assert!(paths.eq(gio::glib::system_data_dirs()));
+}
+
+#[test]
+fn grouping_and_classic_menu_are_opt_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut dock = Appearance::load(dir.path()).unwrap().dock;
+    assert!(!dock.group_minimized && !dock.classic_menu);
+    for enabled in [true, false] {
+        dock.group_minimized = enabled;
+        dock.classic_menu = !enabled;
+        dock.save(&dir.path().join("appearance.ini"), None, None)
+            .unwrap();
+        let loaded = Appearance::load(dir.path()).unwrap().dock;
+        assert_eq!(loaded.group_minimized, enabled);
+        assert_eq!(loaded.classic_menu, !enabled);
+    }
 }

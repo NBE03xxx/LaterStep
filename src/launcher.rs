@@ -79,12 +79,28 @@ impl Launcher {
             .unwrap_or_else(|| outputs::Area::from_size(app.shell.size));
         Layout::new(a, row_height())
     }
+    pub(super) fn can_reload(&self) -> bool {
+        self.context.is_none() && self.pending.is_empty() && self.preedit.is_empty()
+    }
+    pub(super) fn repopulate(&mut self, old: &[apps::Entry], apps: &[apps::Entry]) {
+        let selected = self.results.get(self.selected).map(|&i| &old[i].id);
+        self.populate(apps);
+        if let Some(id) = selected {
+            self.selected = self
+                .results
+                .iter()
+                .position(|&i| &apps[i].id == id)
+                .unwrap_or(0);
+        }
+    }
     pub(super) fn populate(&mut self, apps: &[apps::Entry]) {
+        let group = self.groups.get(self.group).copied().unwrap_or(0);
         self.groups.clear();
         self.groups.extend([0, FAV]);
         self.groups.extend(
             (1..apps::GROUPS.len()).filter(|g| apps.iter().any(|a| a.groups & (1 << g) != 0)),
         );
+        self.group = self.groups.iter().position(|g| *g == group).unwrap_or(0);
         self.filter(apps);
     }
     fn filter(&mut self, apps: &[apps::Entry]) {
@@ -268,11 +284,20 @@ impl Launcher {
         push(
             x + left,
             bottom,
-            (w - left - 2 * h).max(1),
+            (w - left - 5 * h).max(1),
             h,
             footer,
             false,
             Control::Readout,
+        );
+        push(
+            x + w - 5 * h,
+            bottom,
+            3 * h,
+            h,
+            tr("更新").into(),
+            false,
+            Control::RefreshApps,
         );
         push(
             x + w - 2 * h,
@@ -373,6 +398,7 @@ impl App {
         let Some(l) = self.shell.launcher.take() else {
             return;
         };
+        self.shell.manual_reload = false;
         if l.ime {
             self.shell.ime.command("end".into());
             self.shell.ime.reset_focus();
@@ -411,6 +437,10 @@ impl App {
         let l = self.shell.launcher.as_mut().unwrap();
         self.dirty = true;
         self.shell.pressed = Some(button);
+        if action == Control::RefreshApps && button == LEFT && l.can_reload() {
+            self.shell.request_reload();
+            return;
+        }
         if !matches!(action, Item(Search)) && l.preedit.is_empty() && l.pending.is_empty() {
             l.searching = false;
         }
@@ -476,6 +506,10 @@ impl App {
         self.shell.hover = None;
         if l.context.take().is_some() {
             self.dirty = true;
+            return;
+        }
+        if sym == Keysym::F5 && l.can_reload() {
+            self.shell.request_reload();
             return;
         }
         if sym == Keysym::Escape
@@ -673,6 +707,78 @@ impl App {
         let entry =
             |app: &App, id: &str| Launch(app.shell.apps.iter().position(|a| a.id == id).unwrap());
         *next = time + 160;
+        if let Some(file) = std::env::var_os("LATERSTEP_TEST_ENTRY") {
+            if !self.shell.catalog_ready || self.shell.ime.starting() {
+                return false;
+            }
+            let file = std::path::PathBuf::from(file);
+            assert_eq!(file.file_name().unwrap(), "ls-test-catalog.desktop");
+            let update = |name: &str| {
+                use std::io::Write;
+                let mut tmp = tempfile::NamedTempFile::new_in(file.parent().unwrap()).unwrap();
+                writeln!(tmp, "[Desktop Entry]\nName={name}\nType=Application\nCategories=Utility;\nExec=/usr/bin/true").unwrap();
+                tmp.persist(&file).unwrap();
+            };
+            let probe = |apps: &[apps::Entry]| {
+                apps.iter()
+                    .find(|a| a.id == "ls-test-catalog")
+                    .map(|a| a.name.clone())
+            };
+            let expected = |name: &str| probe(&self.shell.apps).as_deref() == Some(name);
+            match *stage {
+                0 => {
+                    assert!(!file.exists());
+                    update("CatalogOne");
+                }
+                1 if expected("CatalogOne") => update("CatalogTwo"),
+                2 if expected("CatalogTwo") => {
+                    self.toggle_launcher();
+                    let l = self.shell.launcher.as_mut().unwrap();
+                    l.query = "catalog".into();
+                    l.searching = true;
+                    l.filter(&self.shell.apps);
+                    update("CatalogThree");
+                }
+                3 if self
+                    .shell
+                    .next_catalog
+                    .as_deref()
+                    .and_then(probe)
+                    .as_deref()
+                    == Some("CatalogThree") =>
+                {
+                    assert!(expected("CatalogTwo"));
+                    click(self, point(self, Control::RefreshApps), LEFT);
+                }
+                4 if expected("CatalogThree") => {
+                    let l = self.shell.launcher.as_ref().unwrap();
+                    assert!(l.searching && l.query == "catalog");
+                    assert!(l
+                        .results
+                        .iter()
+                        .any(|&i| self.shell.apps[i].id == "ls-test-catalog"));
+                    std::fs::remove_file(&file).unwrap();
+                }
+                5 if self
+                    .shell
+                    .next_catalog
+                    .as_deref()
+                    .is_some_and(|a| probe(a).is_none()) =>
+                {
+                    assert!(expected("CatalogThree"));
+                    tap(self, 71);
+                }
+                6 if probe(&self.shell.apps).is_none() => {
+                    self.close_launcher(true);
+                    println!("PASS catalog add, replace, defer, refresh, search, remove, F5");
+                    return true;
+                }
+                _ => return false,
+            }
+            *stage += 1;
+            println!("catalog stage={stage}");
+            return false;
+        }
         if std::env::var_os("LATERSTEP_PANEL_TEST").is_some() {
             if !self.shell.catalog_ready || self.shell.ime.starting() {
                 return false;
@@ -799,6 +905,36 @@ impl App {
             }
             *stage += 1;
             return false;
+        }
+        if self.preferences.current.classic_menu {
+            use Control::{Applications, AskPower, Cancel, Group, PowerMenu};
+            if !self.shell.catalog_ready || self.shell.ime.starting() {
+                return false;
+            }
+            if *stage == 0 {
+                let p = self.areas.last().unwrap().loc + Pos::from((100, 100));
+                click(self, p, RIGHT);
+                for action in [PowerMenu, AskPower(power::Action::Logout), Cancel] {
+                    let at = self.menu_target(action);
+                    assert_eq!(self.control(at), Some(action));
+                    click(self, at, LEFT);
+                }
+                assert!(self.shell.menu.is_none());
+                click(self, p, RIGHT);
+                for action in [Applications(0), Group(0), entry(self, "ls-test-a")] {
+                    let at = self.menu_target(action);
+                    assert_eq!(self.control(at), Some(action));
+                    click(self, at, LEFT);
+                }
+                assert!(self.shell.menu.is_none());
+                *stage = 1;
+                return false;
+            }
+            if !gio::glib::home_dir().join("opened").exists() {
+                return false;
+            }
+            println!("PASS classic logout cancellation and application launch");
+            return true;
         }
         if std::env::var_os("LATERSTEP_LAUNCHER_BENCH").is_some() {
             if !self.shell.catalog_ready || self.shell.ime.starting() {

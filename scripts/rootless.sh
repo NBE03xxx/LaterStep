@@ -67,6 +67,8 @@ if [[ ${LATERSTEP_WINDOW_TEST:-0} == 1 ]]; then
     grep -q "^PASS window operations" "$work/log"
 elif [[ ${LATERSTEP_SNAP_TEST:-0} == 1 ]]; then
     grep -q "^PASS snap preview" "$work/log"
+elif [[ ${LATERSTEP_GROUP_TEST:-0} == 1 ]]; then
+    grep -q '^PASS persistent groups' "$work/log"
 elif [[ ${LATERSTEP_SWITCH_LOAD:-0} == 1 ]]; then
     grep -q "^PASS 1000 workspace switches" "$work/log"
 elif [[ ${LATERSTEP_PLACEMENT_TEST:-0} == 1 ]]; then

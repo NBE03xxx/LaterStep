@@ -54,6 +54,7 @@ impl App {
             self.text_input.cancel_read();
         }
         let keyboard = self.seat.get_keyboard().unwrap();
+        let was_ctrl = self.drag.is_some() && keyboard.modifier_state().ctrl;
         let mut toggle = false;
         let mut launcher_key = None;
         let mut menu_key = None;
@@ -81,6 +82,17 @@ impl App {
                     app.power.failed = None;
                     app.lock.failed = false;
                     app.dirty = true;
+                    app.consumed.insert(key);
+                    return FilterResult::Intercept(None);
+                }
+                if app.picker.is_some()
+                    && state == KeyState::Pressed
+                    && !(mods.alt && mods.shift && !mods.ctrl && !mods.logo && key.raw() == 46)
+                {
+                    if key.raw() == 9 {
+                        app.picker = None;
+                        app.dirty = true;
+                    }
                     app.consumed.insert(key);
                     return FilterResult::Intercept(None);
                 }
@@ -198,7 +210,8 @@ impl App {
                     && !mods.ctrl
                     && !mods.logo
                     && !mods.shift
-                    && matches!(key.raw(), 9 | 36 | 104 | 110 | 111 | 113..=116)
+                    && (matches!(key.raw(), 9 | 36 | 104 | 110 | 111 | 113..=116)
+                        || key.raw() == 71 && app.shell.app_page.is_some())
                 {
                     menu_key = Some(key.raw());
                     app.consumed.insert(key);
@@ -322,6 +335,16 @@ impl App {
                 FilterResult::Forward
             },
         );
+        // A stationary pointer can switch layouts without another motion event.
+        if let Some(d) = &mut self.drag {
+            if was_ctrl != keyboard.modifier_state().ctrl {
+                d.selector = Default::default();
+                let p = d.last_pointer;
+                let preview = self.preview_snap(p);
+                self.drag.as_mut().unwrap().preview = preview;
+                self.dirty = true;
+            }
+        }
         if desktop_menu {
             let ptr = self.seat.get_pointer().unwrap();
             if !ptr.is_grabbed()

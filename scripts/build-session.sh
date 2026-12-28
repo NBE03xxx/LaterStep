@@ -12,11 +12,38 @@ flags=${CARGO_ENCODED_RUSTFLAGS:-${RUSTFLAGS// /$'\x1f'}}
 for prefix in "$HOME=/build/home" "${CARGO_HOME:-$HOME/.cargo}=/build/cargo" "$PWD=/build/laterstep"; do
     flags="${flags:+$flags$'\x1f'}--remap-path-prefix=$prefix"
 done
+# The offline registry is unpacked under a different, location-dependent ID.
+# Keep compiler source locations consistent with the original crates.io build.
+if [[ -f registry/original-source.txt ]]; then
+    read -r original < registry/original-source.txt
+    [[ $original =~ ^index\.crates\.io-[0-9a-f]{16}$ ]]
+    source_dir=$(cargo metadata --frozen --features kms --format-version 1 \
+        --filter-platform x86_64-unknown-linux-gnu | python3 -c '
+import json, pathlib, sys
+p, = [p for p in json.load(sys.stdin)["packages"] if p["name"] == "wayland-scanner"]
+print(pathlib.Path(p["manifest_path"]).parents[1])')
+    flags+=$'\x1f'"--remap-path-prefix=$source_dir=/build/cargo/registry/src/$original"
+fi
 export CARGO_ENCODED_RUSTFLAGS=$flags
-cargo build --locked --release --features kms
+case ${1:-} in
+    --binary-only) cargo build --frozen --release --features kms; exit ;;
+    --candidate)
+        test -f Cargo.lock.upstream && test -f registry/original-source.txt || {
+            echo "Build the distribution candidate inside the reviewed rebuild kit." >&2
+            exit 2
+        }
+        cargo build --frozen --release --features kms ;;
+    "") cargo build --locked --release --features kms ;;
+    *) echo 'Usage: build-session.sh [--binary-only|--candidate]' >&2; exit 2 ;;
+esac
 umask 022
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(date +%s)}
-version=$(python3 -I scripts/session-version.py)
+if [[ ${1:-} == --candidate ]]; then
+    version=$(python3 -I -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+    [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+else
+    version=$(python3 -I scripts/session-version.py)
+fi
 dpkg --validate-version "$version"
 work=$(mktemp -d "$PWD/target/session.XXXXXXXX")
 root="$work/debian/laterstep-session"
@@ -38,6 +65,9 @@ install -Dm644 LICENSE "$root/usr/share/doc/laterstep-session/copyright"
 install -Dm644 third_party/Smithay-MIT.txt "$root/usr/share/doc/laterstep-session/Smithay-MIT.txt"
 install -Dm755 packaging/laterstep-check "$root/usr/bin/laterstep-check"
 doc="$root/usr/share/doc/laterstep-session"
+install -m644 packaging/plasma-notice.txt third_party/LGPL-2.1.txt "$doc/"
+printf '\n' >>"$doc/copyright"
+cat packaging/plasma-notice.txt >>"$doc/copyright"
 # The distro's mate-polkit-common installs a global autostart entry. Take
 # only the unmodified agent and its notices from Ubuntu's verified archive.
 agent=polkit-mate-authentication-agent-1
@@ -46,13 +76,13 @@ agent=polkit-mate-authentication-agent-1
     apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources \
         -o Dir::Etc::sourceparts=- download mate-polkit
     archive=(mate-polkit_*.deb)
-    [[ ${#archive[@]} == 1 && $(dpkg-deb -f "$archive" Package) == mate-polkit ]]
-    dpkg-deb -x "$archive" mate
+    [[ ${#archive[@]} == 1 && $(dpkg-deb -f "${archive[0]}" Package) == mate-polkit ]]
+    dpkg-deb -x "${archive[0]}" mate
     install -Dm755 "mate/usr/libexec/$agent" "$root/usr/libexec/laterstep/$agent"
     install -m644 mate/usr/share/doc/mate-polkit/copyright "$doc/mate-polkit.copyright"
     {
-        dpkg-deb -f "$archive" Package Version Architecture
-        sha256sum "$archive"
+        dpkg-deb -f "${archive[0]}" Package Version Architecture
+        sha256sum "${archive[0]}"
     } >"$doc/mate-polkit.source"
 )
 # Validate the standard fields separately from our session identifier.
@@ -83,8 +113,10 @@ Maintainer: LaterStep contributors <laterstep@localhost>
 Depends: ${depends#shlibs:Depends=}, xwayland, xkb-data, libegl1, libgles2, libwayland-client0, libwayland-egl1, systemd, swaylock, polkitd, accountsservice, dbus-bin, dbus-daemon, xdg-desktop-portal, xdg-desktop-portal-gtk, python3, python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-gtk-3.0
 Recommends: pipewire-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-pipewire, ibus, ibus-gtk4, ibus-gtk3, ibus-mozc, mozc-utils-gui, gir1.2-ibus-1.0, fonts-noto-cjk, python3-dbus, gir1.2-gdkpixbuf-2.0
 Suggests: xvfb, xauth, python3-xlib, wmclock, wireplumber, pipewire, upower, power-profiles-daemon, bluez, blueman, network-manager, nm-connection-editor, gnome-text-editor
-Description: LaterStep Wayland desktop session for a local installation
+Description: LaterStep Wayland desktop session for Ubuntu
  Adds a separate session to the login screen without replacing Ubuntu.
+ Includes Plasma blur protocol bindings (LGPL-2.1-or-later).
+ See /usr/share/doc/laterstep-session/plasma-notice.txt.
 META
 dpkg-deb --root-owner-group --build "$root" "$work/laterstep-session.deb"
 (cd "$work" && sha256sum laterstep-session.deb >laterstep-session.deb.sha256)

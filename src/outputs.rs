@@ -221,6 +221,7 @@ impl Backend for Host {
             match e {
                 WindowEvent::CursorLeft { .. } => app.reset_reveal(),
                 WindowEvent::Focused(false) => {
+                    app.picker = None;
                     app.switching = None;
                     app.scroll = Default::default();
                     app.reset_reveal();
@@ -319,7 +320,9 @@ impl Backend for Host {
     fn draw(&mut self, app: &mut App) -> Result<bool> {
         let mut submitted = false;
         for (s, area) in self.screens.iter_mut().zip(app.areas.clone()) {
-            s.window.set_cursor(if app.moving_cursor() {
+            s.window.set_cursor(if app.picker.is_some() {
+                smithay::reexports::winit::window::CursorIcon::Crosshair
+            } else if app.moving_cursor() {
                 smithay::reexports::winit::window::CursorIcon::Move
             } else {
                 resize::cursor(app.resize_edge())
@@ -330,7 +333,11 @@ impl Backend for Host {
             let selected = app.cast.target() == Some(&s.output.name());
             let size = s.previous.unwrap().0;
             let fresh = selected && app.begin_cast(size.w, size.h);
-            let age = if fresh {
+            let pick = app
+                .picker
+                .as_ref()
+                .and_then(|p| p.request(area, app.layout[index].1));
+            let age = if fresh || pick.is_some() {
                 0
             } else {
                 s.surface.buffer_age().unwrap_or(0) as usize
@@ -349,6 +356,7 @@ impl Backend for Host {
                     .as_mut()
                     .filter(|_| selected)
                     .map(|stream| stream.copy(renderer, &fb));
+                let region = pick.map(|p| p.copy(renderer, &fb, true));
                 drop(fb);
                 s.window.pre_present_notify();
                 s.surface.swap_buffers(None)?;
@@ -358,6 +366,9 @@ impl Backend for Host {
                     if let Err(e) = result {
                         app.stop_cast(&e.to_string());
                     }
+                }
+                if let Some(region) = region {
+                    app.picked(region.and_then(|r| r.map(renderer)));
                 }
                 submitted = true;
             }
@@ -476,6 +487,7 @@ impl App {
         if self.areas == areas && self.layout == names {
             return;
         }
+        self.picker = None;
         shell::fit_icons(self.preferences.design.style.icon_size, &areas);
         self.placement = Default::default();
         if !self.areas.is_empty() {

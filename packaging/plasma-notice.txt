@@ -1,0 +1,21 @@
+LaterStep uses the KDE Plasma blur protocol via winit and wayland-protocols-plasma.
+The blur.xml protocol and its generated bindings are treated as covered by
+the GNU Lesser General Public License, version 2.1 or later.
+
+Copyright 2015 Martin Gräßlin
+Copyright 2015 Marco Martin
+SPDX-License-Identifier: LGPL-2.1-or-later
+
+See LGPL-2.1.txt in this directory for the license and warranty disclaimer.
+The rebuild kit contains the original XML, generator, application sources,
+build scripts and instructions for rebuilding and relinking LaterStep.
+Modification for your own use and reverse engineering for debugging such
+modifications are permitted. The LaterStep application code remains under
+the MIT license. This notice does not replace other third-party notices.
+
+LaterStep は KDE Plasma のぼかしプロトコルを使用します。blur.xml と
+その生成部分は LGPL 2.1 以降の対象として扱います。許諾条件と無保証の
+規定は同じディレクトリの LGPL-2.1.txt を参照してください。再構築資料には
+元の XML、生成器、アプリ本体のソースと再リンク手順を含めます。
+自己使用のための変更と、その変更をデバッグするためのリバース
+エンジニアリングを認めます。LaterStep 独自のコードには MIT が適用されます。

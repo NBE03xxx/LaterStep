@@ -400,3 +400,32 @@ smoke-test ビルドを使い、仮想画面で次の手順を実行する。
 - `LATERSTEP_RULE_TEST=1 bash scripts/smoke.sh` と `LATERSTEP_RULE_TEST=1 bash scripts/rootless.sh` で、保存した出力がない場合の Qt と XWayland の復元、クリックとポインター移動の切り替え、窓の吸着、Shift による解除、記憶の更新・削除を試験した。
 - `LATERSTEP_GEOMETRY_TEST=1 bash scripts/title-drag.sh editor` で GNOME テキストエディターが位置 (215, 107)、サイズ740×530で表示された。
 - `bash scripts/preferences.sh` で設定保存を確認した。従来の窓メニュー、ワークスペース切り替え、最小化・最大化、スナップ、アプリメニューの回帰試験も通過した。物理マウスでの吸着の操作感と実際の複数画面は未確認。
+
+### 縦3列の操作試験
+
+通常のデスクトップ端末で `bash scripts/snap-preview.sh` を実行する。一時設定の試験窓に番号付きの GTK 窓が3個開く。タイトルバーを左ドラッグし、Ctrl を押しながら試験画面の上端または下端へ運び、縦長の枠で左ボタンを先に放す。3列に並べた後、再ドラッグで元の大きさに戻ること、Ctrl なしでは2分割・4分割になることを確認する。3個とも閉じるか元の端末で Ctrl+C を押して終了する。
+
+`LATERSTEP_SNAP_TEST=1` の title-drag.sh と rootless.sh の試験では、左右と中央の予告、静止したポインターでの Ctrl 切り替え、中央列の確定または最小幅による拒否も検査する。
+
+### 上辺中央の配置選択パネル
+
+直接出力での押し込み確認には、作業を保存して専用のテキスト端末へ移り、一般ユーザーで `bash ~/codex/LaterStep/scripts/snap-preview.sh drm` を実行する。上端中央でポインターを止めると上半分の予告、続けて上に押し込むと3列パネルになる。ボタンを押したまま左右に動かして列を選び、放して確定する。下に引いて取り消す操作、Ctrl での直接指定、四隅での4分割も試す。Ctrl＋Alt＋Esc または180秒で終了する。端末に戻ってから元のセッションに切り替える。
+
+通常のデスクトップ端末では `bash scripts/snap-preview.sh` を使う。上端中央の内側6論理ピクセル以内で約0.35秒待つ。相対移動を使った押し込みの実機試験とは区別する。
+### 内蔵 DockApp
+
+通常のデスクトップ端末で `bash ~/codex/LaterStep/scripts/menu-preview.sh dockapps` を実行する。一時設定の試験窓で、ミキサーの下の時計、10秒タイマー、CPU メーター、日めくりの中心を順にクリックする。タイマーをもう一度クリックして一時停止し、再開と満了時の通知を確認する。ミキサーを右クリックして「Dock の管理」→「DockApp を追加…」から別のピンを保存する。端末で Enter を押し、試験窓を再起動して登録を確認する。もう一度 Enter で終了する。直接ログイン時の自動起動はこの試験窓では実行しない。
+
+### 外部 DockApp の直接出力試験
+
+先に作業を保存し、Ctrl＋Alt＋F3 などで空いているテキスト端末へ移る。一般ユーザーでログインし、次のコマンドを実行する。
+
+```bash
+bash ~/codex/LaterStep/scripts/menu-preview.sh external-drm
+```
+
+一時設定で Pixman、GPU の順に各75秒間試す。ミキサー直下のスポイトをクリックし、十字の中心を青い背景の空いたところに合わせて左クリックする。表示が `#336699` になることを確認する。ポインターを5秒ほど動かし、背景の右クリックと Esc を数回繰り返す。Ctrl＋Alt＋Esc で次の試験へ進み、2回目も同じ操作で終了する。端末に戻ってから元のセッションに切り替える。
+
+`target/physical/picker-*.log` の renderer で実際の描画方式を確認する。GPU を要求しても Pixman に切り替わった場合は区別する。入力の集計には `python3 scripts/kms-latency.py` の引数に今回のログ2件を渡す。
+
+片方だけ再試験するときはコマンドの前に `LATERSTEP_PICKER_RENDERER=gpu` または `LATERSTEP_PICKER_RENDERER=pixman` を付ける。2方式を続けて試すとき、1回目の Ctrl＋Alt＋Esc の直後は別の端末に切り替えず、次の青い画面が出るまで待つ。

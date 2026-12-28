@@ -31,7 +31,7 @@ sudo apt install swaylock
 | システムトレイ | `python3-dbus python3-gi gir1.2-gdkpixbuf-2.0` | セッションバスの SNI と DBusMenu を使用 |
 | 日本語変換 | `ibus ibus-mozc mozc-utils-gui python3-gi gir1.2-ibus-1.0 dbus-daemon` | [専用 IBus と入力モード表示](#日本語入力) |
 | X11 アプリ | `xwayland` | セッションパッケージの依存関係。最初の X11 接続時に起動 |
-| [DockApp](pin-settings.md) | `xvfb xauth python3-xlib` | 任意。時計の試験には `wmclock` も使用 |
+| [X11 DockApp](pin-settings.md) | `xvfb xauth python3-xlib` | 任意。時計の試験には `wmclock` も使用 |
 | 画面共有 | `pipewire pipewire-bin gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-pipewire` | PipeWire サーバー、pw-cli、pw-link、GStreamer と映像用プラグイン |
 | ポータル連携 | `xdg-desktop-portal dbus coreutils` | 上記の画面共有環境と専用セッションの設定も必要 |
 | 試験用ツール | `python3 python3-gi zenity ptyxis procps` | 試験ごとに使用。通常起動には不要 |

@@ -18,6 +18,8 @@ If you remember what the app does but not its name, right-click the desktop and 
 - **On this workspace** — Drag a pin from its center on the Dock to the Clip in the top left. Drag it back to make it available everywhere.
 - **Already running** — Drag the window icon at the bottom of the screen to the Dock or Clip.
 
+Drag the center of a pin onto another pin to swap just those two. Drop it on a free slot to move it. To undo the last move or swap once, right-click an app pin and choose **Undo Last Pin Move**.
+
 If the app is already pinned at the destination, both pins keep their settings. To remove one, right-click that pin, choose the unpin option and confirm.
 
 ## Switch workspaces and windows

@@ -1,13 +1,45 @@
 """Appearance and wallpaper pages, embedded before preferences.py."""
 
+import re
+
 STYLE_DEFAULT = ("dark", "Yaru-prussiangreen", "Sans", "10", "Yaru", "Yaru", "24",
-                 "teal", "teal", "true", "classic", "classic", "vertical", "68", "100")
+                 "teal", "teal", "true", "classic", "classic", "vertical", "286e99", "794fa0", "68", "100")
 WALL_DEFAULT = "auto|172430|426880|"
 MODES_WALL = {"auto": "配色に合わせる", "solid": "単色", "vertical": "グラデーション（縦）",
               "horizontal": "グラデーション（横）", "diagonal": "グラデーション（斜め）",
               "fit": "画像全体を収める", "fill": "画面いっぱいに拡大・縮小",
               "stretch": "画面に合わせて伸縮", "center": "原寸で中央に配置", "tile": "タイル状に並べる"}
 IMAGES = {"fit", "fill", "stretch", "center", "tile"}
+
+
+def wallpaper_colors(pix):
+    """Rank small RGB clusters by visible area and chroma, then skip near duplicates."""
+    sample = pix.scale_simple(64, 64, GdkPixbuf.InterpType.BILINEAR)
+    data, stride, channels = sample.get_pixels(), sample.get_rowstride(), sample.get_n_channels()
+    bins = {}
+    for y in range(64):
+        for x in range(64):
+            i = y * stride + x * channels
+            r, g, b = data[i:i+3]
+            weight = data[i+3] if channels == 4 else 255
+            if not weight:
+                continue
+            bucket = bins.setdefault((r >> 5, g >> 5, b >> 5), [0, 0, 0, 0])
+            bucket[0] += weight
+            bucket[1] += weight * r
+            bucket[2] += weight * g
+            bucket[3] += weight * b
+    ranked = []
+    for weight, *sums in bins.values():
+        rgb = tuple(round(v / weight) for v in sums)
+        ranked.append((weight * (64 + max(rgb) - min(rgb)), rgb))
+    chosen = []
+    for _, rgb in sorted(ranked, reverse=True):
+        if all(sum((a-b)**2 for a, b in zip(rgb, other)) >= 54**2 for other in chosen):
+            chosen.append(rgb)
+            if len(chosen) == 5:
+                break
+    return [bytes(rgb).hex() for rgb in chosen]
 
 
 def valid_name(s):
@@ -81,12 +113,14 @@ class DesignPages:
         self.invalid = set()
         self.sample = Gtk.DrawingArea(content_width=228, content_height=136)
         self.sample.set_draw_func(self.paint_style)
-        style_page.append(label(tr("外観"), "heading"))
         columns = box(compact, 14)
         style_page.append(columns)
         preview = box(True, 3)
         columns.append(preview)
         preview.append(self.sample)
+        self.suggestions = [box(spacing=4), box(spacing=4)]
+        preview.append(label(tr("壁紙から配色を作る"), "heading"))
+        preview.append(self.suggestions[0])
         self.catalog = {}
         self.pin_catalog = {}
         pin_names = {"classic": "従来の配色"}
@@ -116,6 +150,26 @@ class DesignPages:
             self.chips.append(chip)
             line_box.append(chip)
             preview.append(line_box)
+        self.catalog["custom"] = self.catalog["teal"].copy()
+        self.pin_catalog["custom"] = self.pin_catalog["teal"].copy()
+        pin_names["custom"] = "カスタム"
+        self.ink = {"dark": (1,1,1), "light": (1,1,1)}
+        self.edit_mode = None
+        self.invalid_accent = False
+        custom = Gtk.CheckButton(label=tr("カスタム"), hexpand=True)
+        custom.set_group(group)
+        custom.connect("toggled", self.pick, "custom")
+        self.choices["custom"] = custom
+        self.swatch = Gtk.ColorButton(use_alpha=False, title=tr("基調色"))
+        self.swatch.set_tooltip_text(tr("基調色"))
+        self.swatch.connect("color-set", lambda b: self.set_accent(hex_value(b)))
+        line = box()
+        line.append(custom)
+        line.append(self.swatch)
+        preview.append(line)
+        self.hex = Gtk.Entry(width_chars=8, max_width_chars=9, placeholder_text="#286e99")
+        self.hex.connect("changed", self.type_accent)
+        row(preview, "基調色", self.hex)
         self.gradient = Gtk.CheckButton(label=tr("グラデーションを使う（両モード共通）"))
         self.gradient.connect("toggled", self.change_style)
         preview.append(self.gradient)
@@ -213,12 +267,57 @@ class DesignPages:
         self.caption.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
         self.caption.set_max_width_chars(28)
         self.edit.append(self.caption)
+        wall_page.append(label(tr("壁紙から配色を作る"), "heading"))
+        wall_page.append(self.suggestions[1])
+        wall_page.append(label(tr("色を選ぶと「外観」で配色を試せます。配色はすべてのワークスペースに適用されます。"), "detail"))
         wall_page.append(Gtk.Separator())
         wall_page.append(label(tr("PNG・JPEG（最大6,400万画素）を使用できます。画像を移動・削除すると背景色で表示します。"), "detail"))
         self.select(initial)
 
+    def request_palette(self):
+        print("palette", self.accents["dark"], self.accents["light"], flush=True)
+
+    def receive_palette(self, values):
+        if values[:2] != [self.accents["dark"], self.accents["light"]]:
+            return
+        colors = [tuple(int(c[i:i+2], 16)/255 for i in (0,2,4)) for c in values[2:]]
+        self.catalog["custom"] = {"dark": colors[:6], "light": colors[6:12]}
+        self.pin_catalog["custom"] = {"dark": colors[12:18], "light": colors[18:24]}
+        self.ink = {"dark": colors[24], "light": colors[25]}
+        for area in [self.sample, *self.pin_samples]:
+            area.queue_draw()
+
+    def sync_accent(self, mode):
+        self.edit_mode = mode
+        self.invalid_accent = False
+        value = self.accents[mode]
+        self.swatch.set_rgba(color(value))
+        self.hex.handler_block_by_func(self.type_accent)
+        self.hex.set_text("#"+value.upper())
+        self.hex.handler_unblock_by_func(self.type_accent)
+
+    def type_accent(self, entry):
+        value = entry.get_text().strip().removeprefix("#")
+        self.invalid_accent = not re.fullmatch("[0-9a-fA-F]{6}", value)
+        if self.invalid_accent:
+            self.view.refresh()
+        else:
+            self.set_accent(value.lower(), typed=True)
+
+    def set_accent(self, value, typed=False):
+        self.accents[self.edit_mode] = value
+        if typed:
+            self.swatch.set_rgba(color(value))
+        else:
+            self.sync_accent(self.edit_mode)
+        self.request_palette()
+        self.choices["custom"].set_active(True)
+        self.change_style()
+
     def pick(self, button, key):
         if not self.loading and button.get_active():
+            if self.invalid_accent:
+                self.sync_accent(self.edit_mode)
             self.palettes[self.inputs[0].get_active_id()] = key
             self.change_style(button)
 
@@ -272,7 +371,10 @@ class DesignPages:
             cr.translate(12, y)
             self.paint_face(cr, self.palettes[mode], active, w-24, 42)
             cr.restore()
-            cr.set_source_rgb(*((.98,.99,1) if dark or active else (.08,.12,.17)))
+            ink = (.98,.99,1) if dark or active else (.08,.12,.17)
+            if active and self.palettes[mode] == "custom":
+                ink = self.ink[mode]
+            cr.set_source_rgb(*ink)
             layout = PangoCairo.create_layout(cr)
             layout.set_font_description(Pango.FontDescription.from_string(f"{font} Bold {points}"))
             layout.set_width((w-40)*Pango.SCALE)
@@ -293,14 +395,18 @@ class DesignPages:
         scale = self.typed_scale() or self.text_scale.get_value_as_int()
         return (*base, self.palettes["dark"], self.palettes["light"], str(self.gradient.get_active()).lower(),
                 self.pin_choices["dark"].get_active_id(), self.pin_choices["light"].get_active_id(),
-                self.pin_fill.get_active_id(), self.icon_size.get_active_id(), str(scale))
+                self.pin_fill.get_active_id(), self.accents["dark"], self.accents["light"],
+                self.icon_size.get_active_id(), str(scale))
 
     def update_preview(self):
         dark = self.inputs[0].get_active_id() == "dark"
         win = self.view.win
         if dark != win.has_css_class("night"):
             (win.add_css_class if dark else win.remove_css_class)("night")
-        self.choices[self.palettes[self.inputs[0].get_active_id()]].set_active(True)
+        mode = self.inputs[0].get_active_id()
+        if mode != self.edit_mode:
+            self.sync_accent(mode)
+        self.choices[self.palettes[mode]].set_active(True)
         for chip in self.chips + self.pin_samples:
             chip.queue_draw()
         self.sample.queue_draw()
@@ -321,8 +427,11 @@ class DesignPages:
             else:
                 widget.set_active_id(value)
         self.walls = list(values[len(STYLE_DEFAULT):])
-        dark, light, gradient, dark_pin, light_pin, fill, icon_size, text_scale = values[len(self.inputs):len(STYLE_DEFAULT)]
+        dark, light, gradient, dark_pin, light_pin, fill, dark_rgb, light_rgb, icon_size, text_scale = values[len(self.inputs):len(STYLE_DEFAULT)]
         self.palettes = {"dark": dark, "light": light}
+        self.accents = {"dark": dark_rgb, "light": light_rgb}
+        self.edit_mode = None
+        self.request_palette()
         self.gradient.set_active(gradient == "true")
         self.pin_choices["dark"].set_active_id(dark_pin)
         self.pin_choices["light"].set_active_id(light_pin)
@@ -361,6 +470,40 @@ class DesignPages:
         self.preview_wall()
         self.view.refresh()
 
+    def use_wall_color(self, button, value):
+        self.set_accent(value)
+        self.view.tabs[4].set_active(True)
+        self.choices["custom"].grab_focus()
+
+    def update_suggestions(self, pix):
+        if hasattr(self, "sampled_pix") and self.sampled_pix is pix:
+            return
+        self.sampled_pix = pix
+        colors = wallpaper_colors(pix) if pix else []
+        for line in self.suggestions:
+            while child := line.get_first_child():
+                line.remove(child)
+            if not colors:
+                if line is self.suggestions[0]:
+                    link = Gtk.Button(label=tr("背景画像を選ぶ…"))
+                    link.connect("clicked", lambda *_: self.view.tabs[5].set_active(True))
+                    line.append(link)
+                else:
+                    line.append(label(tr("色を抽出できる画像を選んでください。"), "detail"))
+            for value in colors:
+                chip = Gtk.DrawingArea(content_width=30, content_height=24)
+                chip.set_draw_func(self.paint_suggestion, color(value))
+                button = Gtk.Button(child=chip, tooltip_text="#" + value.upper())
+                button.add_css_class("suggestion")
+                button.update_property([Gtk.AccessibleProperty.LABEL], ["#" + value.upper()])
+                button.connect("clicked", self.use_wall_color, value)
+                line.append(button)
+
+    @staticmethod
+    def paint_suggestion(area, cr, w, h, rgba):
+        Gdk.cairo_set_source_rgba(cr, rgba)
+        cr.paint()
+
     def preview_wall(self):
         mode = self.mode.get_active_id()
         self.swatches[0].set_visible(mode != "auto")
@@ -385,9 +528,12 @@ class DesignPages:
             else:
                 self.invalid.add(self.path)
                 self.caption.set_text(tr("画像を読み込めません"))
+        self.update_suggestions(self.pix if mode in IMAGES else None)
         self.canvas.queue_draw()
 
     def error(self, saved):
+        if self.invalid_accent:
+            return "基調色は6桁の16進数で入力してください（例：#286E99）。"
         if self.typed_scale() is None:
             return "文字の拡大率は100〜150%の整数で入力してください。"
         for i, (wall, old) in enumerate(zip(self.walls, saved[len(STYLE_DEFAULT):])):

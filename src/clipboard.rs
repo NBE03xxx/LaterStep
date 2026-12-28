@@ -72,6 +72,12 @@ impl State {
         })
     }
     #[cfg(feature = "smoke-test")]
+    pub fn test_color(&self) -> bool {
+        self.data.as_ref().is_some_and(|d| {
+            d.len() == 7 && d[0] == b'#' && d[1..].iter().all(u8::is_ascii_hexdigit)
+        })
+    }
+    #[cfg(feature = "smoke-test")]
     pub fn test_ready(&self) -> bool {
         self.data.is_none()
             && self.owner.is_some()
@@ -95,6 +101,15 @@ impl State {
         move |bytes| {
             let _ = tx.send((generation, "image/png".into(), bytes, false));
         }
+    }
+    pub fn copy_color(&mut self, color: String) {
+        self.generation = self.generation.wrapping_add(1);
+        let _ = self.tx.send((
+            self.generation,
+            "text/plain;charset=utf-8".into(),
+            color.into_bytes(),
+            false,
+        ));
     }
     pub fn send(&self, mime: &str, fd: OwnedFd) {
         let Some(data) = self.data.clone() else {

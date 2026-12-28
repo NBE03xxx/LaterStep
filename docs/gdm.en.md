@@ -4,9 +4,11 @@ On Ubuntu 26.04 (amd64), you can choose **LaterStep** or your usual Ubuntu deskt
 
 ## Installation
 
+For the 0.2.0 deb, [verify and install the package](install-0.2.0.md#english). The steps below describe 0.1.0.
+
 ### 1. Build the package
 
-Build LaterStep from source. If you have already built the package and generated its checksum locally, skip to step 2.
+Download the source archive and the three verification files from the [v0.1.0 release](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0). [Verify the signature and checksum](signing.md) before extracting the archive. If you have already built the deb and generated its checksum locally, skip to step 2.
 
 Open an Ubuntu terminal and run `sudo apt update` to refresh the package list. If you need Rust and Cargo, run `sudo apt install rustc cargo`. Then install the build dependencies.
 

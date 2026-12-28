@@ -344,11 +344,13 @@ mod headerbar;
 mod i18n;
 mod icons;
 mod idle;
+mod instruments;
 #[cfg(feature = "kms")]
 mod kms;
 mod lock;
 mod login_apps;
 mod outputs;
+mod picker;
 mod pin_options;
 mod pins;
 mod placement;
@@ -401,6 +403,8 @@ struct App {
     #[cfg(feature = "kms")]
     dmabuf_import: Option<kms::dmabuf::Import>,
     reveal: edge::Reveal,
+    picker: Option<picker::Picker>,
+    pick_redraw: bool,
     options: pin_options::Store,
     shell: shell::Shell,
     workspace: usize,
@@ -457,6 +461,8 @@ impl View {
     }
 }
 struct Drag {
+    selector: snap::Selector,
+    last_pointer: Pos,
     preview: Option<(outputs::Area, i32)>,
     edge: Option<resize::Edge>,
     button: u32,
@@ -603,6 +609,9 @@ impl App {
         if self.lock.active {
             return;
         }
+        if self.picker.is_some() {
+            return;
+        }
         if self.slide(p.to_i32_floor(), false) {
             return;
         }
@@ -630,6 +639,7 @@ impl App {
                 Pos::default()
             };
             let d = self.drag.as_mut().unwrap();
+            d.last_pointer = p.to_i32_floor();
             d.preview = preview;
             let delta = p.to_i32_round() - d.start;
             if let Some(v) = self.views.iter_mut().find(|v| v.window == d.target) {
@@ -720,6 +730,9 @@ impl App {
             self.text_input.cancel_copy();
         }
         if self.lock.active {
+            return;
+        }
+        if self.pick_button(p, button, state) {
             return;
         }
         if self.placement.drag.is_some() {
@@ -1064,6 +1077,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(feature = "kms")]
         dmabuf_import: None,
         reveal: Default::default(),
+        picker: None,
+        pick_redraw: false,
         options: Default::default(),
         shell: Default::default(),
         workspace: 0,
@@ -1292,9 +1307,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let timeout = timeout
             .into_iter()
             .chain(app.reveal.timeout())
+            .chain(app.drag.as_ref().and_then(|d| d.selector.timeout()))
             .chain(app.notice_timeout())
             .chain(app.shell.ime.popup_timeout())
             .chain(app.clock_timeout())
+            .chain(app.instrument_timeout())
             .chain(app.device_timeout())
             .chain(app.power.timeout())
             .chain(app.lock.reap_timeout())
@@ -1333,6 +1350,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             return Ok(());
         }
         app.expire_reveal(time);
+        app.expire_selector();
         if lock_signal.read(&mut [0; 64]).is_ok() {
             app.lock.requested = true;
         }
@@ -1395,6 +1413,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             shown = Some(title);
         }
         app.update_clock();
+        app.finish_pick();
+        app.update_instruments();
         app.update_notices();
         app.dirty |= app.shell.ime.expire_popup(app.lock.active);
         app.refresh_devices();
@@ -1456,7 +1476,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
-            app.dirty = false;
+            app.dirty = std::mem::take(&mut app.pick_redraw);
             #[cfg(feature = "smoke-test")]
             if check.step(&mut app, time) {
                 return Ok(());

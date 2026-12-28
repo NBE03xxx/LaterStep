@@ -26,6 +26,25 @@ fn group(scope: usize, id: &str) -> String {
         format!("Clip{} {id}", scope + 1)
     }
 }
+pub fn external(command: &str) -> Option<(&str, bool)> {
+    let mut fields = command.strip_prefix("@external:")?.split(':');
+    let id = fields.next()?;
+    let pick = match fields.next()? {
+        "0" => false,
+        "1" => true,
+        _ => return None,
+    };
+    let digest = fields.next()?;
+    (fields.next().is_none()
+        && (1..=64).contains(&id.len())
+        && id.as_bytes()[0].is_ascii_alphanumeric()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
+        && digest.len() == 64
+        && digest.bytes().all(|b| b.is_ascii_hexdigit()))
+    .then_some((id, pick))
+}
 impl Options {
     fn parse(data: &str) -> Option<Self> {
         let mut fields = data.split('\n');
@@ -42,7 +61,14 @@ impl Options {
         }
         let destination = n.parse::<usize>().ok()?;
         let dockapp = mode.parse::<bool>().ok()?;
-        if (autostart && !dockapp)
+        if (command.starts_with("@laterstep:")
+            && (!dockapp
+                || instruments::Instrument::parse(command).is_none()
+                || !image.is_empty()
+                || destination != 0))
+            || (command.starts_with("@external:")
+                && (!dockapp || destination != 0 || external(command).is_none()))
+            || (autostart && !dockapp)
             || destination > workspace::COUNT
             || command.len() > 8192
             || image.len() > 4096
@@ -83,6 +109,9 @@ enum Event {
 }
 #[derive(Default)]
 pub struct Store {
+    pub widgets: HashMap<Key, instruments::Widget>,
+    pub meter: instruments::Meter,
+    pub clock_tick: Option<std::time::Instant>,
     tx: Option<channel::Sender<Event>>,
     settings: HashMap<Key, Options>,
     images: HashMap<Key, cairo::ImageSurface>,
@@ -92,6 +121,22 @@ pub struct Store {
     live: HashMap<Key, ChildStdin>,
 }
 impl Store {
+    pub fn picker_serial(&self, n: usize, id: &str) -> Option<u64> {
+        let key = (n, id.to_owned());
+        let (_, true) = external(&self.settings.get(&key)?.command)? else {
+            return None;
+        };
+        self.live.contains_key(&key).then(|| self.versions[&key])
+    }
+    pub fn send_color(&mut self, serial: u64, rgb: [u8; 3]) -> bool {
+        let Some((key, _)) = self.versions.iter().find(|(_, v)| **v == serial) else {
+            return false;
+        };
+        self.live.get_mut(key).is_some_and(|pipe| {
+            pipe.write(&[255, 0, rgb[0], rgb[1], rgb[2]])
+                .is_ok_and(|n| n == 5)
+        })
+    }
     pub fn owns_editor(&self, pid: u32) -> bool {
         self.editing
             .as_ref()
@@ -106,11 +151,29 @@ impl Store {
     pub fn image(&self, scope: usize, id: &str) -> Option<cairo::ImageSurface> {
         self.images.get(&(scope, id.into())).cloned()
     }
+    pub fn widget(&self, scope: usize, id: &str) -> Option<&instruments::Widget> {
+        if self.widgets.is_empty() {
+            return None;
+        }
+        self.widgets.get(&(scope, id.into()))
+    }
     pub fn running(&self, scope: usize, id: &str) -> bool {
-        self.live.contains_key(&(scope, id.into()))
+        self.widget(scope, id).is_some_and(|w| w.active)
+            || self.live.contains_key(&(scope, id.into()))
+    }
+    fn activate_builtin(&mut self, key: &Key) -> bool {
+        let Some(w) = self.widgets.get_mut(key) else {
+            return false;
+        };
+        w.click(std::time::Instant::now());
+        self.clock_tick = None;
+        true
     }
     pub fn click(&mut self, scope: usize, id: &str, local: Pos, side: i32) {
         let key = (scope, id.to_owned());
+        if self.activate_builtin(&key) {
+            return;
+        }
         let (Some(frame), Some(pipe)) = (self.images.get(&key), self.live.get_mut(&key)) else {
             return;
         };
@@ -134,6 +197,13 @@ impl Store {
     }
     fn apply(&mut self, key: Key, opt: Options) {
         self.live.remove(&key);
+        self.widgets.remove(&key);
+        if opt.dockapp {
+            if let Some(kind) = instruments::Instrument::parse(&opt.command) {
+                self.widgets
+                    .insert(key.clone(), instruments::Widget::new(kind));
+            }
+        }
         self.images.remove(&key);
         let serial = self.next(&key);
         if opt == Options::default() {
@@ -158,12 +228,29 @@ impl Store {
     pub fn save(&mut self, scope: usize, id: &str, opt: Options) -> std::io::Result<()> {
         self.save_many(vec![((scope, id.to_owned()), opt)])
     }
-    fn persist_changes(changes: &[(Key, Options)]) -> std::io::Result<()> {
+    fn persist_changes(
+        changes: &[(Key, Options)],
+        expected: &[(Key, Options)],
+    ) -> std::io::Result<()> {
         let file = KeyFile::new();
         let path = equipment::path(FILE);
         if path.try_exists()? {
             file.load_from_file(path, KeyFileFlags::NONE)
                 .map_err(std::io::Error::other)?;
+        }
+        // Refuse to overwrite externally edited overrides during a move or undo.
+        for ((scope, id), opt) in expected {
+            let name = group(*scope, id);
+            let saved = if file.has_group(&name) {
+                file.string(&name, "Options")
+                    .ok()
+                    .and_then(|s| Options::parse(&s))
+            } else {
+                Some(Options::default())
+            };
+            if saved.as_ref() != Some(opt) {
+                return Err(std::io::ErrorKind::InvalidData.into());
+            }
         }
         for ((scope, id), opt) in changes {
             let name = group(*scope, id);
@@ -176,44 +263,59 @@ impl Store {
         equipment::persist(FILE, &file.to_data())?;
         Ok(())
     }
-    // Update the two scopes together and retain a running DockApp's pipe and frame.
+    // The two directions of an exchange have distinct IDs. Commit all
+    // overrides together before moving live handles to their new keys.
     pub fn transfer(
         &mut self,
-        source: usize,
-        dest: usize,
-        id: &str,
-        move_pin: impl FnOnce() -> std::io::Result<()>,
+        moves: &[(usize, usize, String)],
+        move_pins: impl FnOnce() -> std::io::Result<()>,
     ) -> std::io::Result<()> {
-        let from = (source, id.to_owned());
-        let to = (dest, id.to_owned());
-        if self
-            .editing
-            .as_ref()
-            .is_some_and(|(k, _, _)| k == &from || k == &to)
-        {
-            return Err(std::io::ErrorKind::WouldBlock.into());
+        let mut keys = Vec::new();
+        let mut changes = Vec::new();
+        let mut rollback = Vec::new();
+        for (source, dest, id) in moves {
+            let from = (*source, id.clone());
+            let to = (*dest, id.clone());
+            if self
+                .editing
+                .as_ref()
+                .is_some_and(|(k, _, _)| k == &from || k == &to)
+                || self.settings.contains_key(&to)
+            {
+                return Err(std::io::ErrorKind::WouldBlock.into());
+            }
+            if let Some(opt) = self.settings.get(&from).cloned() {
+                changes.push((to.clone(), opt.clone()));
+                changes.push((from.clone(), Options::default()));
+                rollback.push((from.clone(), opt));
+                rollback.push((to.clone(), Options::default()));
+                keys.push((from, to));
+            }
         }
-        let Some(opt) = self.settings.get(&from).cloned() else {
-            return move_pin();
-        };
-        Self::persist_changes(&[
-            (to.clone(), opt.clone()),
-            (from.clone(), Options::default()),
-        ])?;
-        if let Err(e) = move_pin() {
-            Self::persist_changes(&[(from, opt), (to, Options::default())])?;
+        if changes.is_empty() {
+            return move_pins();
+        }
+        Self::persist_changes(&changes, &rollback)?;
+        if let Err(e) = move_pins() {
+            Self::persist_changes(&rollback, &changes)?;
             return Err(e);
         }
-        self.settings.remove(&from);
-        self.settings.insert(to.clone(), opt);
-        if let Some(serial) = self.versions.remove(&from) {
-            self.versions.insert(to.clone(), serial);
-        }
-        if let Some(pipe) = self.live.remove(&from) {
-            self.live.insert(to.clone(), pipe);
-        }
-        if let Some(image) = self.images.remove(&from) {
-            self.images.insert(to, image);
+        for (from, to) in keys {
+            if let Some(opt) = self.settings.remove(&from) {
+                self.settings.insert(to.clone(), opt);
+            }
+            if let Some(serial) = self.versions.remove(&from) {
+                self.versions.insert(to.clone(), serial);
+            }
+            if let Some(w) = self.widgets.remove(&from) {
+                self.widgets.insert(to.clone(), w);
+            }
+            if let Some(pipe) = self.live.remove(&from) {
+                self.live.insert(to.clone(), pipe);
+            }
+            if let Some(image) = self.images.remove(&from) {
+                self.images.insert(to, image);
+            }
         }
         Ok(())
     }
@@ -227,7 +329,7 @@ impl Store {
             .map(|(k, _)| k.clone())
     }
     fn save_many(&mut self, changes: Vec<(Key, Options)>) -> std::io::Result<()> {
-        Self::persist_changes(&changes)?;
+        Self::persist_changes(&changes, &[])?;
         for (key, opt) in changes {
             // A login preference alone must not interrupt the current instance.
             if let Some(old) = self.settings.get_mut(&key) {
@@ -283,11 +385,22 @@ pub fn start(handle: LoopHandle<'static, App>, app: &mut App) -> outputs::Result
                         return;
                     }
                 }
+                let start = add
+                    && matches!(
+                        instruments::Instrument::parse(&opt.command),
+                        Some(
+                            instruments::Instrument::Clock
+                                | instruments::Instrument::Calendar
+                                | instruments::Instrument::Cpu
+                        )
+                    );
                 if app.options.save(key.0, &key.1, opt).is_err() {
                     if add {
                         app.toggle_pin(key.0, &key.1);
                     }
                     app.local_notice("個別設定", "保存できませんでした");
+                } else if start {
+                    app.options.activate_builtin(&key);
                 }
             }
             Event::Frame(key, serial, image) => {
@@ -306,8 +419,17 @@ pub fn start(handle: LoopHandle<'static, App>, app: &mut App) -> outputs::Result
                     return;
                 };
                 let opt = app.options.get(key.0, &key.1);
+                let is_external = external(&opt.command).is_some();
+                if app.picker.as_ref().is_some_and(|p| p.serial == serial) {
+                    app.picker = None;
+                }
                 app.options.apply(key, opt);
-                if failed {
+                if failed && is_external {
+                    app.local_notice(
+                        "DockApp",
+                        "外部 DockApp を停止しました。個別設定と登録情報を確認してください。",
+                    );
+                } else if failed {
                     app.local_notice(
                         "DockApp",
                         "コマンドと Xvfb・python3-xlib の導入を確認してください",
@@ -410,6 +532,12 @@ impl App {
                         .map(|s| s.to_string_lossy().into_owned())
                 })
                 .unwrap_or_else(|| "DockApp".into());
+            let name = self
+                .options
+                .widgets
+                .get(key)
+                .map_or(name, |w| w.kind.name().to_owned());
+            let name = external(&opt.command).map_or(name, |(id, _)| id.to_owned());
             let name = name.replace(['\n', '\r', '\t'], " ");
             let index = self.shell.pins.0[*n].iter().position(|s| s == id).unwrap();
             let cell = self.shell.pins.cells(*n)[index];
@@ -435,11 +563,14 @@ impl App {
         };
         let mut fields = vec![
             title,
-            apps::caption(id).replace(['\r', '\n'], " "),
+            self.options
+                .widget(n, id)
+                .map_or_else(|| apps::caption(id), |w| w.kind.name().to_owned())
+                .replace(['\r', '\n'], " "),
             if add {
                 Options {
                     dockapp: true,
-                    command: "wmclock".into(),
+                    command: "@laterstep:clock".into(),
                     ..Default::default()
                 }
                 .editor_data()
@@ -461,10 +592,18 @@ impl App {
             "\n",
             include_str!("settings_i18n.py"),
             "\n",
+            include_str!("external_dockapp.py"),
+            "\n",
             include_str!("pin_editor.py")
         );
         #[cfg(feature = "smoke-test")]
         let script = if std::env::var_os("LATERSTEP_PIN_EDIT_TEST").is_some() {
+            if add && std::env::var_os("LATERSTEP_INSTRUMENT_TEST").is_some() {
+                cmd.env(
+                    "LATERSTEP_TEST_BUILTIN",
+                    ["clock", "timer", "cpu", "calendar"][self.options.widgets.len()],
+                );
+            }
             script.replace("    win.present()", include_str!("../tests/pin_editor.py"))
         } else {
             script.into()
@@ -558,29 +697,57 @@ impl App {
         if self.options.running(n, id) {
             return true;
         }
-        let Ok(args) = glib::shell_parse_argv(command) else {
+        if command.starts_with("@laterstep:") {
+            self.options.activate_builtin(&(n, id.to_owned()));
+            self.dirty = true;
             return true;
+        }
+        let mut cmd = if external(command).is_some() {
+            let mut cmd = Command::new("/usr/bin/python3");
+            cmd.args([
+                "-I",
+                "-c",
+                concat!(
+                    include_str!("external_dockapp.py"),
+                    "\n",
+                    include_str!("dockapp_host.py")
+                ),
+                command,
+            ]);
+            cmd
+        } else {
+            let Ok(args) = glib::shell_parse_argv(command) else {
+                return true;
+            };
+            let mut cmd = Command::new("xvfb-run");
+            cmd.args([
+                "-a",
+                "-s",
+                "-screen 0 256x256x24 -nolisten tcp",
+                "/usr/bin/python3",
+                if cfg!(feature = "smoke-test") {
+                    "-s"
+                } else {
+                    "-I"
+                },
+                "-c",
+                include_str!("dockapp.py"),
+            ])
+            .args(args);
+            cmd
         };
-        let mut cmd = Command::new("xvfb-run");
-        cmd.args([
-            "-a",
-            "-s",
-            "-screen 0 256x256x24 -nolisten tcp",
-            "/usr/bin/python3",
-            if cfg!(feature = "smoke-test") {
-                "-s"
-            } else {
-                "-I"
-            },
-            "-c",
-            include_str!("dockapp.py"),
-        ])
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
+        cmd.stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
         let Ok(mut child) = cmd.spawn() else {
-            self.local_notice("DockApp", "Xvfb、xauth、python3-xlib が必要です");
+            self.local_notice(
+                "DockApp",
+                if external(command).is_some() {
+                    "起動できませんでした"
+                } else {
+                    "Xvfb、xauth、python3-xlib が必要です"
+                },
+            );
             return true;
         };
         let key = (n, id.to_owned());
@@ -654,4 +821,34 @@ fn private_options() {
     }
     assert!(frame(&mut &[1, 0, 1, 0, 0, 1, 2, 0][..]).is_some());
     assert!(frame(&mut &[1, 1, 1, 0][..]).is_none());
+}
+
+#[test]
+fn builtin_options_never_become_commands() {
+    for kind in ["clock", "calendar", "timer:1", "timer:5999", "cpu"] {
+        let data = format!("@laterstep:{kind}\n0\n\ntrue\ntrue");
+        assert_eq!(Options::parse(&data).unwrap().wire(), data);
+    }
+    for bad in [
+        "clock\n0\n\nfalse",
+        "cpu\n1\n\ntrue",
+        "other\n0\n\ntrue",
+        "timer:0\n0\n\ntrue",
+        "timer:6000\n0\n\ntrue",
+    ] {
+        assert!(Options::parse(&format!("@laterstep:{bad}")).is_none());
+    }
+}
+
+#[test]
+fn external_pin_options() {
+    let digest = "a".repeat(64);
+    let token = format!("@external:sample:1:{digest}");
+    assert_eq!(external(&token), Some(("sample", true)));
+    assert!(Options::parse(&format!("{token}\n0\n\ntrue")).is_some());
+    for bad in ["..", "/", "a/b", "a:b", ""] {
+        assert!(external(&format!("@external:{bad}:1:{digest}")).is_none());
+    }
+    assert!(external(&format!("@external:sample:2:{digest}")).is_none());
+    assert!(Options::parse(&format!("{token}\n0\n\nfalse")).is_none());
 }

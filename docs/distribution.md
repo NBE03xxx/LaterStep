@@ -96,3 +96,53 @@ Ubuntu 26.04 amd64 のビルドでは、APT の `/etc/apt/sources.list.d/ubuntu.
 ## 報告用の環境情報
 
 開発版の `laterstep-check --report` は[不具合報告用の概要](beta-operations.md)を端末に表示します。通常の `laterstep-check` は従来どおり導入状態を検査します。
+
+## 第47段階　deb の配布試験
+
+[表示資料の再調査](license-review.md#第47段階の再調査)と[試験結果](validation.md#第47段階の導入試験)を参照。公開する版番号や配布ファイル名は未確定。既存のソース配布物と署名はそのまま維持する。
+
+### 試験用の配布セットを作る
+
+Ubuntu 26.04 amd64 上で以下のスクリプトを実行する。作成した再構築資料を一時領域に展開し、内部で `scripts/build-session.sh` と `scripts/test-session-package.sh` を実行する。Rust 依存はオフラインで解決し、MATE の取得時には Ubuntu のリポジトリを使用する。入力フォルダーには Ubuntu resolute の署名済み InRelease と、その universe にある source/Sources.xz、binary-amd64/Packages.xz をファイル名だけで置く。同じ索引の mate-polkit 1.26.1-6 の amd64 deb と[対応ソース3点](license-review.md#認証エージェント)も置く。
+
+```bash
+bash scripts/deb-rehearsal.sh "$inputs" target/deb-test
+```
+
+出力先は未作成のディレクトリを指定する。ローカル版の deb、LaterStep-rebuild.tar.xz、MATE の対応ソース3点、SHA256SUMS と試験署名、TEST-ONLY.pub を作成する。試験専用の名前空間は `laterstep-test`。一時秘密鍵は終了時に破棄し、本番鍵を使用しない。MATE の版が変わった場合は表示、依存、ソースを再点検してからスクリプトを更新する。この試験用セットは一般配布しない。
+
+### 再構築資料の検査
+
+履歴を除いた点検済みの候補を専用 Git 作業ツリーに登録し、同じツリーから deb と資料を作る。未登録や未ステージの変更を残さない。Cargo の crates.io キャッシュと索引を使用する。作成時には固定275件の索引と監査表を照合し、KMS 用172件の原本を SHA-256 で検査する。[依存ソース最終点検](license-review.md#第47段階の依存ソース最終点検)に従い166件を原本で、6件を必要なファイルだけに絞って収める。作業履歴、秘密鍵、開発指針や他環境向け103件のクレート本体は含めない。
+
+自分で作成した試験セットに限り、生成時に確認した試験鍵の指紋を次の第2引数に渡す。受け取ったセット内の公開鍵だけから信頼を判断しない。
+
+```bash
+bash scripts/test-rebuild.sh target/deb-test "$test_fingerprint"
+```
+
+署名と5点のハッシュを確認し、空の Cargo 環境で[再構築と XML 変更](rebuild.md)を試す。元の実行ファイルとのバイト比較と変更後の再リンクを別々に評価する。動作中のセッションにはインストールしない。[生成コードの配布方針](license-review.md#plasma-の生成コードと再リンク)も参照。
+
+### 配布開始時の案内案
+
+日英の導入ガイドには配布開始時に、対象 Ubuntu・CPU、ダウンロード先、署名と個別ファイルの検証、インストール、GDM での選択の順に掲載する。公開用の検証手順では署名者、名前空間、確認済みの鍵の指紋、対象の版とファイル名を固定する。既存のソース専用の照合コマンドは流用しない。
+
+- 日本語案。配布ページから対象の deb を含む署名付きセットを入手し、署名とチェックサムを確認します。確認した deb のあるフォルダーで `sudo apt install ./ファイル名.deb` を実行し、`laterstep-check` で確認します。ログアウトし、ログイン画面の歯車から LaterStep を選びます。
+- English draft. Download the signed set for your Ubuntu release and architecture. Verify the signature and checksums. In the download folder, run `sudo apt install ./filename.deb` with the verified file name, then run `laterstep-check`. Sign out and choose LaterStep from the gear menu on the login screen.
+
+配布用のファイル名は公開時に実物と一致させる。ダウンロードした deb の更新時も同じ検証を行う。以前の deb と設定を保管し、[復旧手順](update.md)を案内する。
+
+### 新規環境での再リンク試験
+
+新規 Ubuntu 26.04 amd64 に [ビルド用パッケージ](gdm.md#導入)、xz-utils と openssh-client を導入する。LaterStep や既存の Cargo キャッシュを持ち込まない。開発機で作成した試験セット8点を bundle ディレクトリに、点検済みの `scripts/test-rebuild.sh` を scripts ディレクトリに置き、読み取り専用媒体で渡す。試験鍵の指紋は作成時に別途控える。
+
+仮想 NIC を切断し、経路の消失を確認する。媒体内の両ディレクトリを新しい作業フォルダーにコピーし、一般ユーザーで実行する。
+
+```bash
+test -z "$(ip route show default)" &&
+test ! -e "$HOME/.cargo" &&
+test ! -e target &&
+bash scripts/test-rebuild.sh bundle "$test_fingerprint"
+```
+
+署名検証、通常ビルド、元の本体との比較、Plasma の変更と再リンクの結果を記録する。別のコンパイラーを使った場合は版も記録する。変更後の試験用要求は実運用のプロトコルに追加しない。

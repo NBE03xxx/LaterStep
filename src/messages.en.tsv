@@ -558,3 +558,42 @@ Dock の管理  ›	Manage Dock  ›
 同じアプリが登録済みのため、両方のピンを残しました	Already pinned here. Both pins were kept.
 ヘルプ	Help
 ヘルプを開けませんでした	Could not open Help
+アプリ一覧を更新	Refresh Applications
+ピンの配置をひとつ戻す	Undo Last Pin Move
+ピンの配置を戻せませんでした	Could not restore the pin layout.
+同じアプリの窓をまとめる	Group windows of the same app
+クリックで最小化した窓を順に戻し、すべて戻ると窓を切り替えます。	Click to restore windows one at a time, then cycle through them.
+メニューの表示方法	Menu style
+モダン	Modern
+クラシック	Classic
+デスクトップを右クリックすると、モダンでは同じ場所に、クラシックでは横に子メニューが開きます。	When you right-click the desktop, Modern opens submenus in place and Classic opens them to the side.
+カスタム	Custom
+基調色	Base color
+基調色は6桁の16進数で入力してください（例：#286E99）。	Enter a six-digit hexadecimal base color, such as #286E99.
+壁紙から配色を作る	Colors from Wallpaper
+背景画像を選ぶ…	Choose a Wallpaper…
+色を選ぶと「外観」で配色を試せます。配色はすべてのワークスペースに適用されます。	Select a color to preview it in Appearance. Colors apply to all workspaces.
+色を抽出できる画像を選んでください。	Choose an image with visible colors.
+上端中央からさらに上へ押し込むと、3列の配置を選べます。Ctrl を押しながら上端か下端へドラッグしても配置できます。	Push upward at the top center to choose a column. You can also hold Ctrl and drag to the top or bottom edge.
+アナログ時計	Analog Clock
+タイマー	Timer
+CPU メーター	CPU Meter
+一時停止	Pause
+動作中	Running
+設定した時間になりました。	Time is up.
+分	min
+秒	sec
+1秒以上の時間を設定してください。	Set a duration of at least one second.
+現在時刻を分単位で表示します。	Displays the local time to the minute.
+左クリックで開始・一時停止・再開します。終了時に通知します。	Click to start, pause or resume. A notification appears when time is up.
+CPU 全体の使用率を約1秒ごとに表示します。	Displays overall CPU usage about once a second.
+日めくりカレンダー	Daily Calendar
+月・日・曜日を表示し、日付が変わると更新します。	Shows the month, day and weekday. Updates at midnight.
+外部	External
+スポイト	Eyedropper
+登録情報が変更または削除されました	Manifest changed or removed
+種類を選び直してください。	Select a type again.
+利用者権限で実行します。信頼できるものだけを追加してください。	Runs with your permissions. Only add DockApps you trust.
+クリックして選んだ色を渡します。	The DockApp receives the color you click.
+外部 DockApp を停止しました。個別設定と登録情報を確認してください。	External DockApp stopped. Check its properties and manifest.
+色を取得できませんでした。	Could not sample the color.

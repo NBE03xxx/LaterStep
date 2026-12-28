@@ -82,6 +82,29 @@ fn target(
     None
 }
 
+// Arrival is excluded by the caller. Cap each event so one spike cannot open a panel.
+pub(super) fn push_edge<T: Copy + Eq>(
+    pressure: &mut Option<(T, u32, f64)>,
+    panel: T,
+    out: f64,
+    slide: f64,
+    time: u32,
+) -> bool {
+    if out <= 0. || out < slide {
+        *pressure = None;
+        return false;
+    }
+    let (start, total) = match *pressure {
+        Some((which, start, total)) if panel == which && time.wrapping_sub(start) <= 200 => {
+            (start, total)
+        }
+        _ => (time, 0.),
+    };
+    let total = total + out.min(10.);
+    *pressure = Some((panel, start, total));
+    total >= 32.
+}
+
 impl Reveal {
     pub fn cancel(&mut self) {
         self.dwell = None;
@@ -111,19 +134,7 @@ impl Reveal {
                 Bottom => (delta.y, delta.x.abs()),
             }
         };
-        if out <= 0. || out < slide {
-            self.pressure = None;
-            return false;
-        }
-        let (start, total) = match self.pressure {
-            Some((which, start, total)) if panel == which && time.wrapping_sub(start) <= 200 => {
-                (start, total)
-            }
-            _ => (time, 0.),
-        };
-        let total = total + out.min(10.);
-        self.pressure = Some((panel, start, total));
-        total >= 32.
+        push_edge(&mut self.pressure, panel, out, slide, time)
     }
 }
 
@@ -203,6 +214,10 @@ impl App {
             || (!settings.always.contains(panel) && settings.panels == Mode::Overlap)
     }
     pub fn edge_motion(&mut self, p: Pointer, relative: Option<(Pointer, Pointer)>, time: u32) {
+        if self.picker.is_some() {
+            return;
+        }
+        self.selector_motion(p.to_i32_floor(), relative, time);
         if self.reveal.all || self.blocked() || self.areas.is_empty() {
             self.reveal.cancel();
             return;

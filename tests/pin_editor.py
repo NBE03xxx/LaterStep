@@ -9,8 +9,22 @@
         defaults()
         assert not login.get_active()
         if dedicated:
+            assert kind.get_active_id() == "clock" and not entry.get_visible()
+            selected = os.environ.get("LATERSTEP_TEST_BUILTIN", "x11")
+            if os.environ.get("LATERSTEP_EXTERNAL_TEST"):
+                selected, = external
+                assert selected.startswith("@external:eyedropper:1:")
+            kind.set_active_id(selected)
+            assert entry.get_visible() == (selected == "x11")
+            assert duration.get_visible() == (selected == "timer")
+            if selected == "timer":
+                minutes.set_value(0)
+                seconds.set_value(0)
+                submit()
+                assert message.get_text()
+                seconds.set_value(3)
             assert login.get_visible()
-            login.set_active(True)
+            login.set_active(not os.environ.get("LATERSTEP_EXTERNAL_TEST"))
         else:
             assert not login.get_visible()
             entry.set_text("/bin/true")

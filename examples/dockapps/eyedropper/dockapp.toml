@@ -1,0 +1,9 @@
+[DockApp]
+API = 1
+Name = "Color Picker"
+Version = "1.0"
+Exec = "/usr/bin/python3 -I picker.py"
+Icon = "pipette.svg"
+
+[Permissions]
+PickColor = true

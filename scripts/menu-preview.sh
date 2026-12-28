@@ -1,0 +1,133 @@
+#!/bin/bash
+# Start twice with the same disposable configuration to check persistence.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mode=${1:-menu}
+if [[ $mode == isolated ]]; then mode=${2:-menu}; fi
+features=()
+if [[ $mode == external-drm ]]; then
+    [[ $(tty) =~ ^/dev/tty[0-9]+$ && -z ${DISPLAY-}${WAYLAND_DISPLAY-}${WAYLAND_SOCKET-} && $EUID != 0 ]] ||
+        { echo 'Log in on a free text VT first.' >&2; exit 1; }
+    lib="$PWD/target/kms-deps/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
+    if [[ -f $lib/pkgconfig/libseat.pc ]]; then
+        export LIBRARY_PATH="$lib" LD_LIBRARY_PATH="$lib" PKG_CONFIG_PATH="$lib/pkgconfig"
+    fi
+    features=(--features kms)
+elif [[ -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
+    echo 'Run this script in a desktop terminal.' >&2
+    exit 1
+fi
+if [[ ${1:-} != isolated ]]; then
+    cargo build --locked --quiet "${features[@]}"
+    exec dbus-run-session -- bash scripts/menu-preview.sh isolated "${1:-menu}"
+fi
+work=$(mktemp -d)
+server=
+stop_preview() {
+    if [[ -n $server ]]; then
+        kill "$server" 2>/dev/null || true
+        wait "$server" || true
+        server=
+    fi
+}
+trap 'stop_preview; rm -rf -- "$work"' EXIT
+if [[ $mode == external || $mode == external-drm ]]; then
+    base="$work/data/laterstep/dockapps"
+    mkdir -p "$base"
+    cp -R examples/dockapps/{eyedropper,counter} "$base/"
+    rustc --edition=2021 "$base/counter/main.rs" -o "$base/counter/counter"
+fi
+unset LATERSTEP_SESSION LATERSTEP_TRAY IBUS_ADDRESS IBUS_ADDRESS_FILE
+export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+export HOME="$work" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+export XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state" GSETTINGS_BACKEND=memory
+mkdir -p "$XDG_CONFIG_HOME/laterstep"
+if [[ $mode == external || $mode == external-drm ]]; then
+    /usr/bin/python3 -I - <<'PYTHON'
+exec(open("src/external_dockapp.py").read())
+cfg = Path(os.environ["XDG_CONFIG_HOME"]) / "laterstep"
+with (cfg / "pins").open("w") as pins, (cfg / "pin-options.ini").open("w") as options:
+    print("4 org.laterstep.ControlCenter", file=pins)
+    for name in ("eyedropper", "counter"):
+        token, _, _, icon, _ = manifest(dockapp_root() / name)
+        pin = "org.laterstep.DockApp." + name
+        print("4", pin, file=pins)
+        print(f"[Dock {pin}]\nOptions={token}\\n0\\n{icon}\\ntrue",file=options)
+PYTHON
+elif [[ $2 == dockapps ]]; then
+    cfg="$XDG_CONFIG_HOME/laterstep"
+    printf '4 org.laterstep.ControlCenter\n' >"$cfg/pins"
+    for kind in clock timer:10 cpu calendar; do
+        id="org.laterstep.DockApp.${kind%%:*}"
+        printf '4 %s\n' "$id" >>"$cfg/pins"
+        printf '[Dock %s]\nOptions=@laterstep:%s\\n0\\n\\ntrue\n' "$id" "$kind" >>"$cfg/pin-options.ini"
+    done
+elif [[ $2 == palette || $2 == wallpaper ]]; then
+    export LATERSTEP_LOCALE_TEST=1 LATERSTEP_LOCALE_PAGE=appearance
+    cat >"$XDG_CONFIG_HOME/laterstep/appearance.ini" <<'EOF'
+[Appearance]
+DarkPalette=custom
+LightPalette=custom
+DarkAccent=ffca57
+LightAccent=593589
+DarkPinPalette=custom
+LightPinPalette=custom
+EOF
+    if [[ $2 == wallpaper ]]; then
+        image=/usr/share/backgrounds/mendhak-Red_Acer.jpg
+        [[ -f $image ]] || image="$PWD/docs/images/desktop.png"
+        printf '\n[Background]\nDefault=fill|172430|426880|%s\n' "$image" >>"$XDG_CONFIG_HOME/laterstep/appearance.ini"
+    fi
+else
+    printf '[Appearance]\nMenuStyle=classic\n' >"$XDG_CONFIG_HOME/laterstep/appearance.ini"
+fi
+if [[ $mode == external-drm ]]; then
+    umask 077
+    mkdir -p target/physical
+    unset LATERSTEP_SCALE LATERSTEP_SCALES
+    printf '[Background]\nDefault=solid|336699|336699|\n' >"$XDG_CONFIG_HOME/laterstep/appearance.ini"
+    case ${LATERSTEP_PICKER_RENDERER:-both} in
+        both) renderers=(pixman gpu) ;;
+        pixman|gpu) renderers=("$LATERSTEP_PICKER_RENDERER") ;;
+        *) echo 'Choose both, pixman or gpu.' >&2; exit 2 ;;
+    esac
+    for renderer in "${renderers[@]}"; do
+        log=$(mktemp "target/physical/picker-$renderer.XXXXXXXX.log")
+        echo "$renderer: click the eyedropper, then the blue background (#336699)."
+        echo "Move pointer and open the right-click menu. Ctrl+Alt+Esc exits. Timeout 75s."
+        status=0
+        LATERSTEP_RENDERER=$renderer LATERSTEP_LATENCY=1 timeout -k 5 75 target/debug/laterstep --drm >"$log" 2>&1 || status=$?
+        echo "exit=$status log=$log"
+        if [[ $status != 0 && $status != 124 ]]; then tail -10 "$log"; exit "$status"; fi
+        grep '^output=.* renderer=' "$log" || true
+    done
+    exit 0
+fi
+for pass in 1 2; do
+    : >"$work/log"
+    target/debug/laterstep >"$work/log" 2>&1 &
+    # The process writes the socket name when it is ready.
+    server=$!
+    for ((i=0;i<100;i++)); do
+        if grep -q '^WAYLAND_DISPLAY=' "$work/log"; then break; fi
+        if ! kill -0 "$server" 2>/dev/null; then tail -10 "$work/log"; exit 1; fi
+        sleep .05
+    done
+    if [[ $2 == external ]]; then
+        echo "試験 $pass/2　上からスポイトとカウンターです。端末の Enter で次へ進みます。"
+    elif [[ $2 == dockapps ]]; then
+        echo "試験 $pass/2　各ピンの中央をクリックして開始します。端末の Enter で次へ進みます。"
+    elif [[ $2 == wallpaper && $pass == 1 ]]; then
+        echo '「壁紙から配色を作る」で色を選び、保存後に端末で Enter を押してください。'
+    elif [[ $2 == palette && $pass == 1 ]]; then
+        echo '外観でカスタム配色を選んで保存し、端末で Enter を押して試験窓を再起動します。'
+    elif [[ $2 == palette || $2 == wallpaper ]]; then
+        echo '保存した配色を確認し、端末で Enter を押して試験を終了します。'
+    elif [[ $pass == 1 ]]; then
+        echo '背景を右クリックしてクラシックを確認し、外観でモダンに変更して保存してください。端末で Enter を押すと再起動します。'
+    else
+        echo 'モダン表示を確認し、端末で Enter を押すと試験を終了します。'
+    fi
+    read -r ignored
+    stop_preview
+done

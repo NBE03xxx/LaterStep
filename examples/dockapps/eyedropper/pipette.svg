@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60">
+ <defs>
+  <linearGradient id="glass"><stop stop-color="#8aa7ad"/><stop offset=".27" stop-color="#fcffff"/><stop offset=".65" stop-color="#aec4c9"/><stop offset="1" stop-color="#4e6169"/></linearGradient>
+  <linearGradient id="rubber"><stop stop-color="#232733"/><stop offset=".3" stop-color="#646873"/><stop offset=".68" stop-color="#252931"/><stop offset="1" stop-color="#101217"/></linearGradient>
+  <radialGradient id="ink" cx=".3" cy=".2" r=".8"><stop stop-color="#e1ffff"/><stop offset=".33" stop-color="#41c8f1"/><stop offset="1" stop-color="#005690"/></radialGradient>
+ </defs>
+ <path d="M11 43 Q2 55 11 56 Q20 55 11 43" fill="url(#ink)" stroke="#162c37"/>
+ <g transform="translate(12 42) rotate(45)" stroke="#18212a">
+  <path d="M-5 -31H5V-9L2 0H-2L-5 -9Z" fill="url(#glass)"/>
+  <path d="M-3 -13H3V-9L1 -2H-1L-3 -9Z" fill="#009ecd" stroke="none"/>
+  <rect x="-7" y="-49" width="14" height="21" rx="7" fill="url(#rubber)"/>
+  <rect x="-10" y="-31" width="20" height="5" rx="1" fill="url(#glass)"/>
+  <path d="M2 -22H5M1 -18H5M2 -14H5" fill="none"/>
+ </g>
+</svg>

@@ -17,5 +17,11 @@ grep -q '^PASS pin editor' "$work/log"
 grep -Fq '[Clip1 example]' "$work/laterstep/pin-options.ini"
 grep -Fq '[Dock example]' "$work/laterstep/pin-options.ini"
 ! grep -Fq 'wmclock' "$work/laterstep/pin-options.ini"
+LATERSTEP_INSTRUMENT_TEST=1 timeout -k 2 16 target/laterstep-smoke | tee "$work/native.log"
+grep -q '^PASS timer expiry' "$work/native.log"
+mkdir -p "$work/data/laterstep/dockapps"
+cp -R examples/dockapps/eyedropper "$work/data/laterstep/dockapps/"
+XDG_DATA_HOME="$work/data" LATERSTEP_EXTERNAL_TEST=1 timeout -k 2 16 target/laterstep-smoke | tee "$work/picker.log"
+grep -q '^PASS external DockApp' "$work/picker.log"
 unset LATERSTEP_PIN_EDIT_TEST
 LATERSTEP_PIN_MENU_TEST=1 bash scripts/rootless.sh lazy

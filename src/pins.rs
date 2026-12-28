@@ -8,7 +8,7 @@ use std::{
 pub const GLOBAL: usize = COUNT;
 pub const CENTER: &str = "org.laterstep.ControlCenter";
 pub const EDITOR: &str = "org.gnome.TextEditor";
-#[derive(Default, Debug, PartialEq)]
+#[derive(Clone, Default, Debug, PartialEq)]
 pub struct Pins(pub [Vec<String>; COUNT + 1], [Vec<Cell>; COUNT + 1]);
 
 /// Rows follow the edge, columns grow into the screen. Clip reserves (0, 0).
@@ -217,19 +217,43 @@ impl Pins {
         }
         self.save(path, updated, cells)
     }
-    pub fn reorder(&mut self, path: &Path, scope: usize, from: usize, to: usize) -> io::Result<()> {
-        let mut updated = self.0.clone();
-        let list = updated.get_mut(scope).ok_or(io::ErrorKind::InvalidInput)?;
-        if from >= list.len() || to >= list.len() {
-            return Err(io::ErrorKind::InvalidInput.into());
-        }
+    pub fn exchange(
+        &mut self,
+        path: &Path,
+        from: (usize, usize),
+        to: (usize, usize),
+    ) -> io::Result<()> {
+        let (a, i) = from;
+        let (b, j) = to;
+        let id = self
+            .0
+            .get(a)
+            .and_then(|v| v.get(i))
+            .ok_or(io::ErrorKind::InvalidInput)?;
+        let other = self
+            .0
+            .get(b)
+            .and_then(|v| v.get(j))
+            .ok_or(io::ErrorKind::InvalidInput)?;
         if from == to {
             return Ok(());
         }
-        let id = list.remove(from);
-        list.insert(to, id);
+        if a != b && (self.0[b].contains(id) || self.0[a].contains(other)) {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        let mut updated = self.0.clone();
+        updated[a][i] = other.clone();
+        updated[b][j] = id.clone();
         self.save(path, updated, self.1.clone())
     }
+
+    pub fn restore_layout(&mut self, path: &Path, previous: &Self) -> io::Result<()> {
+        if Self::load(path)? != *self {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        self.save(path, previous.0.clone(), previous.1.clone())
+    }
+
     fn save(
         &mut self,
         path: &Path,
@@ -502,11 +526,11 @@ fn move_and_reload() {
     for id in ["a", "b", "c"] {
         pins.toggle(&path, GLOBAL, id).unwrap()
     }
-    pins.reorder(&path, GLOBAL, 0, 2).unwrap();
-    assert_eq!(pins.0[GLOBAL], ["b", "c", "a"]);
+    pins.exchange(&path, (GLOBAL, 0), (GLOBAL, 2)).unwrap();
+    assert_eq!(pins.0[GLOBAL], ["c", "b", "a"]);
     assert_eq!(Pins::load(&path).unwrap(), pins);
-    assert!(pins.reorder(&path, GLOBAL, 0, 3).is_err());
-    assert!(pins.reorder(dir.path(), GLOBAL, 2, 0).is_err());
+    assert!(pins.exchange(&path, (GLOBAL, 0), (GLOBAL, 3)).is_err());
+    assert!(pins.exchange(dir.path(), (GLOBAL, 2), (GLOBAL, 0)).is_err());
     assert_eq!(Pins::load(&path).unwrap(), pins);
 }
 
@@ -728,4 +752,37 @@ fn transfer_handles_duplicate_and_write_failure() {
     assert_eq!(p.0[0], ["b", "a"]);
     assert_eq!(p.0[1], ["a"]);
     assert_eq!(Pins::load(&path).unwrap(), p);
+}
+
+#[test]
+fn exchange_preserves_gaps_and_rejects_stale_undo() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("pins");
+    let mut p = Pins::default();
+    for scope in [GLOBAL, 1] {
+        for (i, id) in ["a", "b", "c", "d"].iter().enumerate() {
+            p.place(&path, scope, id, Cell::new(i, i + 1)).unwrap();
+        }
+        let before = p.clone();
+        p.exchange(&path, (scope, 0), (scope, 3)).unwrap();
+        assert_eq!(p.0[scope], ["d", "b", "c", "a"]);
+        assert_eq!(p.cells(scope), before.cells(scope));
+        assert_eq!(Pins::load(&path).unwrap(), p);
+        p.restore_layout(&path, &before).unwrap();
+        assert_eq!(p, before);
+    }
+    p.toggle(&path, GLOBAL, "e").unwrap();
+    let original = p.clone();
+    assert!(p.exchange(&path, (GLOBAL, 4), (1, 0)).is_err());
+    assert_eq!(p, original);
+    p.toggle(&path, GLOBAL, "a").unwrap();
+    let before = p.clone();
+    p.exchange(&path, (GLOBAL, 3), (1, 0)).unwrap();
+    assert_eq!(p.0[GLOBAL], ["b", "c", "d", "a"]);
+    assert_eq!(p.0[1], ["e", "b", "c", "d"]);
+    assert_eq!(p.1, before.1);
+    let mut outside = Pins::load(&path).unwrap();
+    outside.toggle(&path, 0, "later").unwrap();
+    assert!(p.restore_layout(&path, &before).is_err());
+    assert_eq!(Pins::load(&path).unwrap(), outside);
 }

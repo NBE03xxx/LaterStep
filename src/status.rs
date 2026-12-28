@@ -341,11 +341,14 @@ impl App {
     }
 
     fn visible_status(&self, item: Item) -> bool {
+        self.visible_control(Control::Status(item))
+    }
+    pub(crate) fn visible_control(&self, control: Control) -> bool {
         if self.lock.active {
             return false;
         }
         self.shell.panels.iter().any(|t| {
-            t.action == Control::Status(item)
+            t.action == control
                 && !(t.behind && self.views.iter().any(|v| v.rect().contains_rect(t.rect)))
                 && !self
                     .shell

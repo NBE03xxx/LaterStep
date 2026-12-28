@@ -1,5 +1,25 @@
 # 変更履歴 / Changelog
 
+## 0.2.0（未公開 / Unreleased）
+
+[リリースノート / Release notes](docs/notes-0.2.0.md) · [配布物の検証 / Verification](docs/install-0.2.0.md)
+
+### 0.1.0 からの変更
+
+- インストールしたアプリを一覧に反映し、F5 で再読み込みできるようにしました。
+- Dock と Clip のピンを1対1で交換し、直前の配置変更を取り消せます。同じアプリの窓をまとめて順に復元・切り替えできます。
+- クラシックメニュー、カスタム配色、壁紙からの配色候補、縦3列の窓配置を追加しました。
+- 時計、日めくり、タイマー、CPU メーター、スポイトと外部 DockApp 用の API を追加しました。
+- Ubuntu 26.04 amd64 用の deb、再構築資料、認証エージェントの対応ソースを署名対象に加えました。
+
+### Changes since 0.1.0
+
+- Refresh installed applications automatically or press F5.
+- Swap pins, undo the last move or swap, and optionally group, restore and cycle through windows.
+- Choose a classic menu, custom colors or a palette derived from the wallpaper. Snap windows into three columns.
+- Added a clock, calendar, timer, CPU meter, color picker and an external DockApp API.
+- Expanded the signature manifest to cover the Ubuntu 26.04 amd64 deb, rebuild kit and corresponding authentication agent sources.
+
 ## [0.1.0](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0)（2026-12-27）
 
 [リリースノート / Release notes](docs/preview-notes.md) · [署名の検証 / Verify the source](docs/signing.md)

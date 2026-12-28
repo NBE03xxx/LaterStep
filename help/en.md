@@ -20,6 +20,8 @@ In a settings window, choose **Help** or press `F1` for the current topic. Try s
 
 Tap `Super`, click the magnifying glass field or press `/`, then type part of the name. Use the arrow keys and `Enter` to open the app. Press `Esc` to return to the previous window.
 
+When you install or remove an app, reopen the list to see the change. To keep your search, click Refresh or finish composing text and press `F5`. In the category list, choose Refresh Applications.
+
 ![The launcher has a search field. Right-click an app to see pinning options.](launcher)
 
 ## Browse by category
@@ -35,6 +37,8 @@ Use the Dock for apps you want on every workspace.
 - **Add** an app by right-clicking it in the launcher and selecting Add to Dock. You can also drag a running window icon onto a plus sign in the Dock.
 - **Move** a pin by dragging its center to a free adjacent slot. Extend the grid horizontally or vertically. Other pins stay in place when you leave a gap.
 - **Remove** a pin by right-clicking it and confirming Unpin from Dock. This removes that pin’s settings and leaves the app installed.
+
+Drag the center of a pin onto another pin to swap just those two. To undo the last move or swap once, right-click an app pin and choose **Undo Last Pin Move**. For a Clip, return to the same workspace first. Adding or removing a pin or logging out clears the undo history.
 
 Clicking a pin restores a minimized window first. Right-click to choose a specific window or open a new one.
 
@@ -54,7 +58,13 @@ Choose Save to apply, or Reset to Defaults and then Save to use the original app
 
 ## Run a small clock inside a pin
 
-Enter the command for a compatible X11 DockApp and enable in-pin display. Leave this off for ordinary apps. Click to start and use the right-click menu to stop it. Start at Login is shared with [Session](#settings-session).
+Right-click the mixer and choose **Manage Dock** → **Add DockApp…**. Select Analog Clock, Timer, CPU Meter or Daily Calendar and save. To move it to the Clip, drag the pin to an empty cell there.
+
+Set the timer in minutes and seconds. Click to start, pause or resume. A notification appears when time is up. Right-click and choose **Stop DockApp** to reset. With Start at Login enabled, the countdown begins when you sign in.
+
+Locally installed DockApps are marked **External**. Check the command and only add programs you trust. For an **Eyedropper** pin, click the pin, aim the crosshair and left-click to copy the color code. Press Esc or right-click to cancel.
+
+For X11 tools, select **X11 DockApp**. Enter the command for a compatible X11 DockApp and enable in-pin display. Leave this off for ordinary apps. Click to start and use the right-click menu to stop it. Start at Login is shared with [Session](#settings-session).
 
 # The Clip and workspaces {#clip}
 
@@ -85,6 +95,12 @@ Drag an empty part of the title bar. You can also hold `Alt` and drag inside the
 
 Drag the first window to the left edge and release when the half-screen outline appears. Drag the second to the right edge. Corners give you quarter-screen layouts. If the outline is missing, enable snapping in [Mouse](#settings-mouse).
 
+## Arrange three windows in columns
+
+Drag the title bar to the center of the top edge and keep pushing upward. When the three boxes appear, slide the pointer to the left, center or right box. Check the outline and release the mouse button. Move below the boxes to cancel. In a nested window, pause briefly at the top center.
+
+While dragging the title bar, hold `Ctrl` and move the pointer to the top or bottom edge. When the outline fills the left, center or right column, release the mouse button first. Repeat for the other windows. Drag a window again to restore its previous size. If its minimum width exceeds a column, try a half-screen layout.
+
 ## Keep only the title bar
 
 Right-click a LaterStep title bar and choose Shade. Right-click again to undo it. Press `Alt+Space` for more options, including keeping a window on top or showing it on all workspaces.
@@ -105,6 +121,8 @@ Choose Revert to discard pending edits. Defaults brings back the standard values
 Choose Hide Behind Windows to let windows cover overlapping icons. Choose Hide for Maximized Windows to keep panels above ordinary windows.
 
 Use Preview Maximized Windows to check the space available and save. To keep just the Dock on screen, see [Always Visible](#settings-always).
+
+Turn on **Group windows of the same app** and save. Each app has one icon per workspace. The number at the top right includes visible and minimized windows. Click to restore one window at a time. Once all windows are open, keep clicking to cycle through them. By default, each window has its own icon.
 
 # Reveal {#settings-reveal}
 
@@ -164,17 +182,23 @@ Restoring a settings backup replaces settings at the next sign-in after confirma
 
 # Appearance {#settings-appearance}
 
+Choose a **Menu style** at the top of Appearance and save. **Modern** (the default) replaces the current page. **Classic** opens submenus beside their parent when you click Applications or a category. Choose another parent item, or press Left or Esc to go back. Super opens search in either style.
+
 ## Enlarge text without changing resolution
 
 Enter **125** in the text scale field and save. Type a whole number from 100 to 150 percent, or use the arrows for five-point steps. Some apps also have their own zoom controls.
 
 ## Change colors and icons
 
+Click the swatch beside **Custom** or enter a six-digit color such as `#FFCA57` in **Base color**. Text and edges adjust automatically. Choose colors separately for Dark and Light. To tint pins too, select **Custom** in the pin background settings. Save to apply your changes. You can keep a named copy in [Themes](#settings-themes).
+
 Select Dark or Light and preview menu and title bar colors, gradients and pin backgrounds. The default icon size is 68. Status indicators keep a readable width at smaller sizes.
 
 The numbers beside GTK themes identify compatible GTK versions. After changing themes or cursors, save and sign in again.
 
 # Background {#settings-background}
+
+Choose a wallpaper to see up to five swatches under **Colors from Wallpaper**. Click a swatch to preview the current mode in [Appearance](#settings-appearance). Try another swatch or edit the base color, then click **Save** to apply both the wallpaper and color changes. All workspaces share the same color scheme.
 
 Select all workspaces. Choose one color for a solid background or two colors and a direction for a gradient. Save the result. If you select an image, keep the original file in place.
 

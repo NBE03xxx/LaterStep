@@ -71,7 +71,11 @@ impl App {
         values: [Option<f64>; 2],
         units: [Option<f64>; 2],
     ) {
-        if self.lock.active || self.drag.is_some() || self.shell.gesture.is_some() {
+        if self.picker.is_some()
+            || self.lock.active
+            || self.drag.is_some()
+            || self.shell.gesture.is_some()
+        {
             self.scroll = Scroll::default();
             return;
         }

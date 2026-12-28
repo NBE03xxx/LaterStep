@@ -71,17 +71,115 @@ pub fn catalog() -> String {
     use std::fmt::Write;
     let mut output = String::new();
     for p in ALL {
-        write!(output, "{} {}", p.id, p.name).unwrap();
-        for c in p
-            .dark
-            .into_iter()
-            .chain(p.light)
-            .chain(p.pin_colors(true))
-            .chain(p.pin_colors(false))
-        {
-            write!(output, " {c:06x}").unwrap();
-        }
-        output.push('\n');
+        writeln!(output, "{} {}{}", p.id, p.name, p.preview()).unwrap();
     }
     output
+}
+
+pub(crate) fn blend(a: u32, b: u32, percent: u32) -> u32 {
+    [0, 8, 16].into_iter().fold(0, |rgb, shift| {
+        let x = (a >> shift) & 255u32;
+        let y = (b >> shift) & 255u32;
+        rgb | (((x * (100 - percent) + y * percent + 50) / 100) << shift)
+    })
+}
+
+pub fn parse_rgb(value: &str) -> Option<u32> {
+    (value.len() == 6 && value.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then(|| u32::from_str_radix(value, 16).ok())
+        .flatten()
+}
+
+pub fn luminance(rgb: u32) -> f64 {
+    let [r, g, b] = [16, 8, 0].map(|s| {
+        let x = ((rgb >> s) & 255u32) as f64 / 255.;
+        if x <= 0.04045 {
+            x / 12.92
+        } else {
+            ((x + 0.055) / 1.055).powf(2.4)
+        }
+    });
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+pub fn ink(rgb: u32) -> u32 {
+    if luminance(rgb) > 0.179 {
+        0
+    } else {
+        0xffffff
+    }
+}
+
+pub fn custom([dark, light]: [u32; 2]) -> Palette {
+    fn derive(base: u32, dark: bool) -> [u32; 6] {
+        let tint = |other, percent| blend(base, other, percent);
+        // Keep both ends on the same side of the black/white contrast threshold.
+        let (a, b) = if ink(base) == 0 {
+            let bottom = tint(0, 12);
+            (
+                tint(0xffffff, 24),
+                if ink(bottom) == 0 { bottom } else { base },
+            )
+        } else {
+            let top = tint(0xffffff, 12);
+            (if ink(top) != 0 { top } else { base }, tint(0, 26))
+        };
+        let (c, d) = if dark {
+            (tint(0x404858, 85), tint(0x222730, 89))
+        } else {
+            (tint(0xffffff, 93), tint(0xc5cbd5, 84))
+        };
+        [a, b, c, d, tint(0xffffff, 72), tint(0, 80)]
+    }
+    Palette {
+        id: "custom",
+        name: "カスタム",
+        dark: derive(dark, true),
+        light: derive(light, false),
+    }
+}
+
+impl Palette {
+    pub fn preview(&self) -> String {
+        use std::fmt::Write;
+        let mut out = String::new();
+        for colors in [
+            self.dark,
+            self.light,
+            self.pin_colors(true),
+            self.pin_colors(false),
+        ] {
+            for c in colors {
+                write!(out, " {c:06x}").unwrap();
+            }
+        }
+        if self.id == "custom" {
+            for c in [self.dark[0], self.light[0]] {
+                write!(out, " {:06x}", ink(c)).unwrap();
+            }
+        }
+        out
+    }
+}
+
+#[test]
+fn custom_contrast_at_both_ends() {
+    for r in (0..=255).step_by(17) {
+        for g in (0..=255).step_by(17) {
+            for b in (0..=255).step_by(17) {
+                let base = (r << 16) | (g << 8) | b;
+                let p = custom([base, base]);
+                for colors in [p.dark, p.light] {
+                    let [a, b, _, _, light, shadow] = colors;
+                    assert_ne!(a, b);
+                    assert!(luminance(light) > luminance(shadow));
+                    let text = luminance(ink(a));
+                    for end in [a, b] {
+                        let bg = luminance(end);
+                        assert!((text.max(bg) + 0.05) / (text.min(bg) + 0.05) >= 4.5);
+                    }
+                }
+            }
+        }
+    }
 }

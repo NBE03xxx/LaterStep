@@ -18,6 +18,8 @@ pub struct Settings {
     pub panels: Mode,
     pub dwell: bool,
     pub corner: bool,
+    pub group_minimized: bool,
+    pub classic_menu: bool,
     pub layout: placement::Layout,
     pub always: edge::Panels,
 }
@@ -54,6 +56,8 @@ impl Settings {
             panels,
             dwell,
             corner: true,
+            group_minimized: false,
+            classic_menu: false,
             layout: Default::default(),
             always,
         })
@@ -97,6 +101,16 @@ impl Settings {
             file.set_string("Display", "Panels", panels);
             file.set_string("Display", "Reveal", reveal);
             file.set_boolean("Display", "DesktopCorner", self.corner);
+            file.set_string(
+                "Appearance",
+                "MenuStyle",
+                if self.classic_menu {
+                    "classic"
+                } else {
+                    "modern"
+                },
+            );
+            file.set_boolean("Display", "GroupMinimized", self.group_minimized);
             file.set_string("Display", "Placement", &self.layout.wire());
             file.set_string("Display", "AlwaysVisible", &self.visible());
             if let Some(cfg) = status {
@@ -270,66 +284,60 @@ impl State {
         );
         #[cfg(feature = "smoke-test")]
         let script = if std::env::var_os("LATERSTEP_PREFS_TEST").is_some() {
-            concat!(
-                "__name__='test'\n",
-                include_str!("settings_i18n.py"),
-                "\n",
-                include_str!("equipment.py"),
-                "\n",
-                include_str!("design.py"),
-                "\n",
-                include_str!("backup.py"),
-                "\n",
-                include_str!("session_page.py"),
-                "\n",
-                include_str!("desktop_pages.py"),
-                "\n",
-                include_str!("settings_window.py"),
-                "\n",
-                include_str!("preferences.py"),
-                "\n",
+            format!(
+                "__name__='test'\n{script}\n{}",
                 include_str!("../tests/preferences.py")
             )
         } else {
-            script
+            script.to_owned()
         };
-        cmd.args(["-I", "-c", script])
-            .args(settings.keys())
-            .arg(settings.visible())
-            .args(status.wire())
-            .arg(design.wire())
-            .arg(settings.corner.to_string())
-            .arg(settings.layout.wire())
-            .arg(design::palette::catalog())
-            .arg(self.input.wire())
-            .arg(equipment::Input::DEFAULT)
-            .arg(self.displays.catalog())
-            .arg(self.idle.wire())
-            .arg(idle::Policy::DEFAULT)
-            .arg(gio::glib::user_config_dir().join("laterstep"))
-            .arg(match appearance::get().autostart {
-                appearance::Autostart::Disabled => "off",
-                appearance::Autostart::All => "all",
-                appearance::Autostart::User => "user",
-            })
-            .env_remove("WAYLAND_SOCKET")
-            .env("WAYLAND_DISPLAY", socket)
-            .envs(appearance::get().vars())
-            .env("GDK_BACKEND", "wayland")
-            .env("LATERSTEP_MESSAGES", crate::i18n::settings_catalog())
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped());
+        // Keep the bundled UI out of argv. Read exactly the source bytes
+        // before reusing the private pipe for the settings protocol.
+        cmd.args([
+            "-I",
+            "-c",
+            "import sys\nexec(sys.stdin.buffer.read(int(sys.argv.pop(1))))",
+        ])
+        .arg(script.len().to_string())
+        .args(settings.keys())
+        .arg(settings.visible())
+        .args(status.wire())
+        .arg(design.wire())
+        .arg(settings.corner.to_string())
+        .arg(settings.layout.wire())
+        .arg(design::palette::catalog())
+        .arg(self.input.wire())
+        .arg(equipment::Input::DEFAULT)
+        .arg(self.displays.catalog())
+        .arg(self.idle.wire())
+        .arg(idle::Policy::DEFAULT)
+        .arg(gio::glib::user_config_dir().join("laterstep"))
+        .arg(match appearance::get().autostart {
+            appearance::Autostart::Disabled => "off",
+            appearance::Autostart::All => "all",
+            appearance::Autostart::User => "user",
+        })
+        .arg(settings.group_minimized.to_string())
+        .arg(if settings.classic_menu {
+            "classic"
+        } else {
+            "modern"
+        })
+        .env_remove("WAYLAND_SOCKET")
+        .env("WAYLAND_DISPLAY", socket)
+        .envs(appearance::get().vars())
+        .env("GDK_BACKEND", "wayland")
+        .env("LATERSTEP_MESSAGES", crate::i18n::settings_catalog())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped());
         match std::thread::Builder::new()
             .name("preferences".into())
             .spawn(move || {
-                let previews = buttons::previews().ok();
-                if let Some(ref dir) = previews {
-                    cmd.env("LATERSTEP_BUTTON_PREVIEWS", dir.path());
-                }
-                let edit = dialog(cmd, &tx, status, design, &pid).unwrap_or_else(|err| {
-                    eprintln!("Desktop preferences: {err}");
-                    false
-                });
+                let edit = dialog(cmd, script.as_bytes(), &tx, status, design, &pid)
+                    .unwrap_or_else(|err| {
+                        eprintln!("Desktop preferences: {err}");
+                        false
+                    });
                 pid.store(0, Ordering::Relaxed);
                 let _ = tx.send(Event::Closed(edit));
             }) {
@@ -341,6 +349,7 @@ impl State {
 
 fn dialog(
     mut cmd: Command,
+    source: &[u8],
     tx: &channel::Sender<Event>,
     mut status: status::Settings,
     mut design: Design,
@@ -348,9 +357,28 @@ fn dialog(
 ) -> outputs::Result<bool> {
     let mut edit = false;
     let path = gio::glib::user_config_dir().join("laterstep/appearance.ini");
+    let previews = buttons::previews().ok();
+    if let Some(dir) = &previews {
+        cmd.env("LATERSTEP_BUTTON_PREVIEWS", dir.path());
+    }
+    let preview_buttons = |style: &design::Style| {
+        if let Some(dir) = &previews {
+            if (style.dark_palette.id == "custom" || style.light_palette.id == "custom")
+                && buttons::preview(dir.path(), &design::palette::custom(style.accents)).is_err()
+            {
+                eprintln!("Custom button preview unavailable");
+            }
+        }
+    };
+    preview_buttons(&design.style);
     let mut child = cmd.spawn()?;
     pid.store(child.id(), Ordering::Relaxed);
     let mut reply = child.stdin.take().unwrap();
+    if let Err(err) = reply.write_all(source) {
+        drop(reply);
+        let _ = child.wait();
+        return Err(err.into());
+    }
     for line in BufReader::new(child.stdout.take().unwrap())
         .lines()
         .map_while(Result::ok)
@@ -360,6 +388,16 @@ fn dialog(
                 (line == "session open").then_some(child.id()),
             ))
             .map_err(|_| "preferences closed")?;
+            continue;
+        }
+        if let Some(request) = line.strip_prefix("palette ") {
+            if let Some((Some(dark), Some(light))) = request
+                .split_once(' ')
+                .map(|(d, l)| (design::palette::parse_rgb(d), design::palette::parse_rgb(l)))
+            {
+                let palette = design::palette::custom([dark, light]);
+                writeln!(reply, "palette {request}{}", palette.preview())?;
+            }
             continue;
         }
         if let Some(cmd) = line.strip_prefix("dockapps ") {
@@ -412,11 +450,17 @@ fn dialog(
         }
         let parts: Vec<_> = line.split_whitespace().collect();
         let parsed = match parts.as_slice() {
-            [mode, reveal, visible, corner, layout, rest @ .., visual] => {
+            [mode, reveal, visible, corner, group, menu, layout, rest @ .., visual] => {
                 Settings::parse(mode, reveal, visible)
                     .ok()
                     .and_then(|mut s| {
                         s.corner = corner.parse().ok()?;
+                        s.group_minimized = group.parse().ok()?;
+                        s.classic_menu = match *menu {
+                            "classic" => true,
+                            "modern" => false,
+                            _ => return None,
+                        };
                         s.layout = placement::Layout::parse(layout)?;
                         Some(s)
                     })
@@ -438,6 +482,9 @@ fn dialog(
         ) {
             Ok(()) => {
                 status = next;
+                if new_design.style != design.style {
+                    preview_buttons(&new_design.style);
+                }
                 design = new_design;
                 if tx
                     .send(Event::Saved(
@@ -473,6 +520,9 @@ impl App {
         let old = std::mem::replace(&mut self.preferences.current, settings);
         self.reset_reveal();
         self.shell.hover = None;
+        if old.group_minimized != settings.group_minimized {
+            self.shell.reset_running_page();
+        }
         if old.always != settings.always || old.layout != settings.layout {
             self.reflow_maximized();
         }

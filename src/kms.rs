@@ -296,6 +296,7 @@ impl Kms {
         let seat_revoked = revoked.clone();
         handle.insert_source(notifier, move |event, _, app| match event {
             Event::PauseSession => {
+                app.picker = None;
                 app.switching = None;
                 app.scroll = Default::default();
                 if trace {
@@ -1115,6 +1116,7 @@ impl Backend for Kms {
             }
             let selected = app.cast.target() == Some(&h.output.name());
             let (w, height) = h.mode.size();
+            let pick = app.picker.as_ref().and_then(|p| p.request(area, h.scale));
             let snapshot = !app.lock.active && app.screenshot.selected(&h.output.name());
             let fresh = selected && app.begin_cast(w.into(), height.into());
             let page = &mut h.pages[1];
@@ -1131,7 +1133,7 @@ impl Backend for Kms {
                     marker: render::Marker::Pointer(&self.pointers),
                     sample: None,
                     // Include damage from the previous frame in this alternating pair.
-                    age: if h.off || fresh || snapshot || transition {
+                    age: if pick.is_some() || h.off || fresh || snapshot || transition {
                         0
                     } else {
                         2
@@ -1140,6 +1142,12 @@ impl Backend for Kms {
             )?;
             if damage.is_empty() {
                 continue;
+            }
+            if let Some(pick) = pick {
+                app.picked(
+                    page.target
+                        .sample_color(self.gpu.borrow_mut().as_mut(), pick),
+                );
             }
             if snapshot {
                 if let Err(e) = app

@@ -190,6 +190,11 @@ impl App {
     // Only physical motion can change focus. Layout changes, key bindings and
     // synthetic pointer refreshes must not override an explicit selection.
     pub(crate) fn pointer_motion(&mut self, p: Point<f64, Logical>, time: u32) {
+        if let Some(tool) = &mut self.picker {
+            tool.motion(p);
+            self.dirty = true;
+            return;
+        }
         let ptr = self.seat.get_pointer().unwrap();
         if self.preferences.input.follow
             && !self.lock.active

@@ -86,6 +86,7 @@ class Equipment:
             select(action, letters)
         keyboard.append(label(tr("文字キーは日本語・米国配列の位置です。従来の Alt 系の操作も使えます。"), "detail"))
         check(mouse, tr("画面端と四隅でウィンドウをスナップする"))
+        mouse.append(label(tr("上端中央からさらに上へ押し込むと、3列の配置を選べます。Ctrl を押しながら上端か下端へドラッグしても配置できます。"), "detail"))
         check(mouse, tr("タイトルバーのダブルクリックでシェードする"))
         mouse.append(label(tr("オフのときは最大化・復元します。LaterStep のタイトルバーが対象です。"), "detail"))
         check(mouse, tr("窓を移動するときに他の窓の辺に吸着する"))

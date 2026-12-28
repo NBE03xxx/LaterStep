@@ -206,6 +206,7 @@ impl App {
         self.switching = None;
         self.clear_copy();
         self.cancel_import();
+        self.picker = None;
         self.lock.active = true;
         self.lock.surfaces.clear();
         self.lock.confirmation = None;

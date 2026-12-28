@@ -171,6 +171,8 @@ impl View {
             self.configure();
         }
         Drag {
+            selector: Default::default(),
+            last_pointer: start,
             preview: None,
             button,
             start,

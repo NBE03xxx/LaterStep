@@ -76,6 +76,12 @@ enum CenterPage {
     Power,
     Confirm(power::Action),
 }
+struct PinUndo {
+    previous: pins::Pins,
+    reverse: Vec<(usize, usize, String)>,
+    workspace: Option<usize>,
+}
+
 struct PinMenu {
     scope: usize,
     id: String,
@@ -96,6 +102,7 @@ pub struct Shell {
     pub gesture: Option<IconDrag>,
     order: Vec<Window>,
     pub pins: pins::Pins,
+    pin_undo: Option<PinUndo>,
     pub hover: Option<Control>,
     pages: [usize; RUNNING + 1],
     pub size: Size<i32, Logical>,
@@ -116,8 +123,9 @@ pub struct Shell {
     pub(crate) icons: icons::Store,
     next_catalog: Option<Vec<apps::Entry>>,
     catalog_ready: bool,
+    manual_reload: bool,
     captions: std::cell::RefCell<HashMap<String, String>>,
-    app_page: Option<usize>,
+    pub(crate) app_page: Option<usize>,
     categories: [Vec<usize>; apps::GROUPS.len()],
     group: Option<usize>,
     pub socket: std::ffi::OsString,
@@ -126,6 +134,10 @@ pub struct Shell {
     panels: Vec<Tile>,
 }
 impl Shell {
+    pub(crate) fn reset_running_page(&mut self) {
+        self.pages[RUNNING] = 0;
+        self.gesture = None;
+    }
     pub(crate) fn invalidate_pin(&mut self, scope: usize, id: &str) -> bool {
         let Some(i) = self.pins.0[scope].iter().position(|key| key == id) else {
             return false;
@@ -162,6 +174,7 @@ impl Shell {
     }
 
     pub fn dismiss_menu(&mut self) -> bool {
+        self.manual_reload = false;
         self.nav = Default::default();
         self.reboot_reply = None;
         self.tray.cancel();
@@ -188,6 +201,36 @@ impl Shell {
             self.icons.get(&app.id, 22 * scale);
         }
     }
+    fn request_reload(&mut self) {
+        self.manual_reload = true;
+        self.icons.reload();
+    }
+
+    pub(crate) fn receive_catalog(
+        &mut self,
+        entries: Vec<apps::Entry>,
+        kind: icons::Reload,
+    ) -> bool {
+        self.icons.received(kind);
+        if kind == icons::Reload::Open {
+            return self.catalog(entries);
+        }
+        self.clear_style();
+        self.captions.borrow_mut().clear();
+        if kind == icons::Reload::Manual
+            && std::mem::take(&mut self.manual_reload)
+            && self.gesture.is_none()
+            && self.launcher.as_ref().is_none_or(|l| l.can_reload())
+        {
+            self.hover = None;
+            self.nav.selected = None;
+            self.apply_catalog(entries);
+        } else {
+            self.catalog(entries);
+        }
+        true
+    }
+
     pub(crate) fn catalog(&mut self, entries: Vec<apps::Entry>) -> bool {
         let visible = self.launcher.is_some() || self.menu.is_some() && self.app_page.is_some();
         // Keep Launch(index) stable until the open list closes.
@@ -195,6 +238,11 @@ impl Shell {
             self.next_catalog = Some(entries);
             return false;
         }
+        self.apply_catalog(entries);
+        visible
+    }
+
+    fn apply_catalog(&mut self, entries: Vec<apps::Entry>) {
         self.next_catalog = None;
         // Index once per catalog revision. The category menu only creates
         // labels and icon keys for the page currently on screen.
@@ -205,13 +253,12 @@ impl Shell {
                 .filter_map(|(i, a)| (a.groups & (1 << g) != 0).then_some(i))
                 .collect()
         });
-        self.apps = entries;
         if let Some(l) = &mut self.launcher {
-            l.populate(&self.apps);
+            l.repopulate(&self.apps, &entries);
         }
+        self.apps = entries;
         self.catalog_ready = true;
         self.prefetch(self.scale.ceil().max(1.) as i32);
-        visible
     }
 
     pub fn rescale(&mut self, scale: f64) {
@@ -226,6 +273,7 @@ impl Shell {
 }
 #[derive(Clone, Hash, PartialEq, Eq)]
 struct Label {
+    instrument: Option<instruments::Face>,
     button: Option<buttons::Button>,
     use_palette: bool,
     pin_background: bool,
@@ -245,6 +293,7 @@ struct Label {
     clip: Option<(usize, bool)>,
     menu_icon: Option<String>,
     icon: Option<(String, usize)>,
+    group_count: usize,
     text: String,
     width: i32,
     height: i32,
@@ -252,7 +301,8 @@ struct Label {
 }
 impl Label {
     fn image_key(&self, scale: i32) -> Option<(&str, i32)> {
-        if self.icon.as_ref().is_some_and(|(id, _)| id == pins::CENTER)
+        if self.instrument.is_some()
+            || self.icon.as_ref().is_some_and(|(id, _)| id == pins::CENTER)
             || self.menu_icon.as_deref() == Some(pins::CENTER)
         {
             return None;
@@ -343,6 +393,7 @@ pub enum Control {
     SetIme(ime::Mode),
     ImeSettings,
     Applications(usize),
+    RefreshApps,
     Group(usize),
     Categories,
     Launch(usize),
@@ -360,6 +411,7 @@ pub enum Control {
     AddLogin,
     Cancel,
     Unpin,
+    UndoPin,
     Page(usize),
     Send(usize),
     Menu,
@@ -429,6 +481,7 @@ impl Tile {
             in_menu: false,
             rect: Rectangle::new((x, y).into(), (width, height).into()),
             label: Label {
+                instrument: None,
                 button: match action {
                     Control::Close(_) => Some(buttons::Button::Close),
                     Control::Minimize(_) => Some(buttons::Button::Minimize),
@@ -465,6 +518,7 @@ impl Tile {
                 clip: None,
                 menu_icon: None,
                 icon: None,
+                group_count: 0,
                 text,
                 width,
                 height,
@@ -675,6 +729,99 @@ impl App {
         self.shell.pins.0[scope]
             .iter()
             .position(|id| id == &d.icon.0)
+    }
+
+    fn exchange_target(&self, d: &IconDrag) -> Option<(usize, usize, Pos)> {
+        if !d.moved || !matches!(d.action, Control::Pin(..)) {
+            return None;
+        }
+        for scope in [pins::GLOBAL, self.workspace] {
+            let folded = if scope == pins::GLOBAL {
+                self.shell.dock_folded
+            } else {
+                self.shell.folded[scope]
+            };
+            if folded {
+                continue;
+            }
+            let grid = self.pin_grid(scope);
+            if let Some(index) = grid.occupied(d.pos) {
+                return Some((scope, index, grid.position(index)?));
+            }
+        }
+        None
+    }
+
+    fn can_undo_pin(&self) -> bool {
+        self.shell
+            .pin_undo
+            .as_ref()
+            .is_some_and(|u| u.workspace.is_none_or(|n| n == self.workspace))
+    }
+
+    fn undo_pin(&mut self) {
+        if !self.can_undo_pin() {
+            return;
+        }
+        let undo = self.shell.pin_undo.take().unwrap();
+        let before = self.reservations(&self.areas);
+        if self
+            .options
+            .transfer(&undo.reverse, || {
+                self.shell
+                    .pins
+                    .restore_layout(&pins::path(), &undo.previous)
+            })
+            .is_err()
+        {
+            self.shell.pin_undo = Some(undo);
+            self.local_notice("個別設定", "ピンの配置を戻せませんでした");
+            return;
+        }
+        for scope in [pins::GLOBAL, self.workspace] {
+            self.shell.pages[scope] = self.pin_grid(scope).page;
+        }
+        self.shell.clear_style();
+        if before != self.reservations(&self.areas) {
+            self.reflow_maximized();
+        }
+    }
+
+    fn exchange_pins(&mut self, a: usize, i: usize, b: usize, j: usize) {
+        if (a, i) == (b, j) {
+            return;
+        }
+        let previous = self.shell.pins.clone();
+        let mut moves = Vec::new();
+        if a != b {
+            let id = &previous.0[a][i];
+            let other = &previous.0[b][j];
+            if previous.0[b].contains(id) || previous.0[a].contains(other) {
+                self.local_notice(
+                    "個別設定",
+                    "同じアプリが登録済みのため、両方のピンを残しました",
+                );
+                return;
+            }
+            moves.push((a, b, id.clone()));
+            moves.push((b, a, other.clone()));
+        }
+        if self
+            .options
+            .transfer(&moves, || {
+                self.shell.pins.exchange(&pins::path(), (a, i), (b, j))
+            })
+            .is_err()
+        {
+            self.local_notice("個別設定", "ピンを移動できませんでした");
+            return;
+        }
+        self.shell.pin_undo = Some(PinUndo {
+            previous,
+            reverse: moves.into_iter().map(|(a, b, id)| (b, a, id)).collect(),
+            workspace: (a != pins::GLOBAL || b != pins::GLOBAL).then_some(self.workspace),
+        });
+        self.shell.clear_style();
     }
 
     // Use the same geometry for the drag preview and the button release.
@@ -928,6 +1075,12 @@ impl App {
                             ));
                         }
                     }
+                    if self.can_undo_pin() {
+                        rows.push((
+                            crate::i18n::tr("ピンの配置をひとつ戻す").into(),
+                            Control::UndoPin,
+                        ));
+                    }
                     rows.push((crate::i18n::tr("キャンセル").into(), Control::Cancel));
                     let label = if menu.scope == pins::GLOBAL {
                         "Dock"
@@ -993,98 +1146,122 @@ impl App {
                     Control::Desktop,
                 ));
             } else if let Some(page) = self.shell.app_page {
-                let rows = (size.h / row_height() - 2).clamp(1, 12) as usize;
-                let width = scaled_menu_width(298, size.w);
-                let group = self.shell.group;
-                let mut items = Vec::new();
-                let title = if let Some(g) = group {
-                    let indices = &self.shell.categories[g];
-                    let start = page % indices.len().div_ceil(rows).max(1) * rows;
-                    for &i in indices.iter().skip(start).take(rows) {
-                        let app = &self.shell.apps[i];
-                        let mut tile =
-                            Tile::new(0, 0, width, app.name.clone(), false, Control::Launch(i));
-                        tile.label.menu_icon = Some(app.id.clone());
-                        items.push(tile);
-                    }
-                    crate::i18n::tr(apps::GROUPS[g].1)
-                } else {
-                    for (g, (_, name)) in apps::GROUPS.iter().enumerate() {
-                        let count = self.shell.categories[g].len();
-                        if count > 0 {
-                            items.push(Tile::new(
-                                0,
-                                0,
-                                width,
-                                format!("{}   {count}   ›", crate::i18n::tr(name)),
-                                false,
-                                Control::Group(g),
-                            ))
-                        }
-                    }
-                    crate::i18n::tr("アプリケーション")
-                };
-                if !self.shell.catalog_ready {
-                    items.push(Tile::new(
-                        0,
-                        0,
-                        width,
-                        crate::i18n::tr("読み込み中…").into(),
-                        false,
-                        Control::Hint,
-                    ));
-                }
-                let count = group.map_or(items.len(), |g| self.shell.categories[g].len());
-                let pages = count.div_ceil(rows).max(1);
-                let page = page % pages;
-                let x = menu_x(width);
-                let y =
-                    p.y.clamp(0, (size.h - row_height() * (rows as i32 + 2)).max(0));
-                tiles.push(Tile::new(
-                    x,
-                    y,
-                    width,
-                    format!("‹  {title}    {} / {}", page + 1, pages),
-                    true,
-                    if group.is_some() {
-                        Control::Categories
-                    } else {
-                        Control::Menu
-                    },
-                ));
-                let mut bottom = y + row_height();
-                let skip = if group.is_some() { 0 } else { page * rows };
-                for mut tile in items.into_iter().skip(skip).take(rows) {
-                    tile.rect.loc = (x, bottom).into();
-                    tiles.push(tile);
-                    bottom += row_height();
-                }
-                if pages > 1 {
-                    tiles.push(Tile::new(
-                        x,
-                        bottom,
-                        width / 2,
-                        crate::i18n::tr("‹  前へ").into(),
-                        false,
-                        Control::Applications((page + pages - 1) % pages),
-                    ));
-                    tiles.push(Tile::new(
-                        x + width / 2,
-                        bottom,
-                        width - width / 2,
-                        crate::i18n::tr("次へ  ›").into(),
-                        false,
-                        Control::Applications((page + 1) % pages),
-                    ));
-                }
+                self.application_rows(&mut tiles, p, area, page, self.shell.group);
             } else {
                 self.list_menu(&mut tiles, p, area);
             }
         }
         tiles
     }
+    fn application_rows(
+        &self,
+        tiles: &mut Vec<Tile>,
+        p: Pos,
+        area: outputs::Area,
+        page: usize,
+        group: Option<usize>,
+    ) {
+        let size = area.size;
+        let extra = i32::from(group.is_none());
+        let rows = (size.h / row_height() - 2 - extra).clamp(1, 12) as usize;
+        let width = scaled_menu_width(298, size.w);
+
+        let mut items = Vec::new();
+        let title = if let Some(g) = group {
+            let indices = &self.shell.categories[g];
+            let start = page % indices.len().div_ceil(rows).max(1) * rows;
+            for &i in indices.iter().skip(start).take(rows) {
+                let app = &self.shell.apps[i];
+                let mut tile = Tile::new(0, 0, width, app.name.clone(), false, Control::Launch(i));
+                tile.label.menu_icon = Some(app.id.clone());
+                items.push(tile);
+            }
+            crate::i18n::tr(apps::GROUPS[g].1)
+        } else {
+            for (g, (_, name)) in apps::GROUPS.iter().enumerate() {
+                let count = self.shell.categories[g].len();
+                if count > 0 {
+                    items.push(Tile::new(
+                        0,
+                        0,
+                        width,
+                        format!("{}   {count}   ›", crate::i18n::tr(name)),
+                        false,
+                        Control::Group(g),
+                    ))
+                }
+            }
+            crate::i18n::tr("アプリケーション")
+        };
+        if !self.shell.catalog_ready {
+            items.push(Tile::new(
+                0,
+                0,
+                width,
+                crate::i18n::tr("読み込み中…").into(),
+                false,
+                Control::Hint,
+            ));
+        }
+        let count = group.map_or(items.len(), |g| self.shell.categories[g].len());
+        let pages = count.div_ceil(rows).max(1);
+        let page = page % pages;
+        let x = p.x.clamp(area.loc.x, area.loc.x + size.w - width);
+        let y = p.y.clamp(
+            0,
+            (size.h - row_height() * (rows as i32 + 2 + extra)).max(0),
+        );
+        tiles.push(Tile::new(
+            x,
+            y,
+            width,
+            format!("‹  {title}    {} / {}", page + 1, pages),
+            true,
+            if group.is_some() {
+                Control::Categories
+            } else {
+                Control::Menu
+            },
+        ));
+        let mut bottom = y + row_height();
+        let skip = if group.is_some() { 0 } else { page * rows };
+        for mut tile in items.into_iter().skip(skip).take(rows) {
+            tile.rect.loc = (x, bottom).into();
+            tiles.push(tile);
+            bottom += row_height();
+        }
+        if group.is_none() {
+            tiles.push(Tile::new(
+                x,
+                bottom,
+                width,
+                crate::i18n::tr("アプリ一覧を更新").into(),
+                false,
+                Control::RefreshApps,
+            ));
+            bottom += row_height();
+        }
+        if pages > 1 {
+            tiles.push(Tile::new(
+                x,
+                bottom,
+                width / 2,
+                crate::i18n::tr("‹  前へ").into(),
+                false,
+                Control::Applications((page + pages - 1) % pages),
+            ));
+            tiles.push(Tile::new(
+                x + width / 2,
+                bottom,
+                width - width / 2,
+                crate::i18n::tr("次へ  ›").into(),
+                false,
+                Control::Applications((page + 1) % pages),
+            ));
+        }
+    }
     fn panels(&self) -> Vec<Tile> {
-        let mut tiles = self.visible_rows(self.menu_rows());
+        let mut tiles = self.displayed_menu();
         let size = self.shell.size;
         for tile in &mut tiles {
             tile.in_menu = true;
@@ -1103,16 +1280,19 @@ impl App {
         }
 
         let running = self.running();
-        let run = self.track(Running).fit(running.len() as i32 * side());
-        let capacity = capacity(run.length, running.len());
-        let pages = running.len().div_ceil(capacity).max(1);
+        let slots = self
+            .preferences
+            .current
+            .group_minimized
+            .then(|| self.running_slots(&running));
+        let visible = slots.as_ref().map_or(running.len(), Vec::len);
+        let run = self.track(Running).fit(visible as i32 * side());
+        let capacity = capacity(run.length, visible);
+        let pages = visible.div_ceil(capacity).max(1);
         let page = self.shell.pages[RUNNING] % pages;
-        for (j, (n, i, v)) in running
-            .into_iter()
-            .skip(page * capacity)
-            .take(capacity)
-            .enumerate()
-        {
+        for (j, index) in (page * capacity..visible).take(capacity).enumerate() {
+            let slot = slots.as_ref().map(|list| &list[index]);
+            let (n, i, v) = running[slot.map_or(index, |s| s.target)];
             let title = if i >= self.stack(n).len() {
                 format!("− {}", v.title())
             } else {
@@ -1123,8 +1303,13 @@ impl App {
                 v.app_id(),
                 n + 1,
                 title,
-                n == self.workspace && i + 1 == self.views.len(),
+                slot.map_or(n == self.workspace && i + 1 == self.views.len(), |s| {
+                    s.active
+                }),
             );
+            if let Some(slot) = slot.filter(|s| !s.more.is_empty()) {
+                tile.label.group_count = slot.more.len() + 1;
+            }
             tile.rect.loc = run.pos(j as i32 * side(), 0);
             tiles.push(tile);
         }
@@ -1178,13 +1363,16 @@ impl App {
                     .entry(id.clone())
                     .or_insert_with(|| apps::caption(id))
                     .clone();
-                items.push(Tile::icon(
-                    Control::Pin(scope, i),
-                    id.clone(),
-                    0,
-                    caption,
-                    false,
-                ));
+                let mut tile = Tile::icon(Control::Pin(scope, i), id.clone(), 0, caption, false);
+                if let Some(w) = self.options.widget(scope, id) {
+                    tile.label.instrument = Some(w.face);
+                    tile.label.text = w.kind.name().into();
+                }
+                if let Some((name, _)) = pin_options::external(&self.options.get(scope, id).command)
+                {
+                    tile.label.text = name.into();
+                }
+                items.push(tile);
             }
             let grid = self.pin_grid(scope);
             for (i, mut tile) in items.into_iter().enumerate() {
@@ -1344,6 +1532,14 @@ impl App {
                         ),
                     );
                     d.pos - Pos::from((side() / 2, side() / 2))
+                } else if let Some((scope, index, pos)) = self.exchange_target(d) {
+                    if let Some(t) = tiles
+                        .iter_mut()
+                        .find(|t| t.action == Control::Pin(scope, index))
+                    {
+                        t.label.active = true;
+                    }
+                    pos
                 } else if let Some((scope, slot)) = self.pin_target(d) {
                     ghost.label.icon = Some((d.icon.0.clone(), 0));
                     if scope == self.workspace {
@@ -1376,7 +1572,15 @@ impl App {
                     .find(|a| a.contains(t.rect.loc))
                     .copied()
                     .unwrap_or_else(|| outputs::Area::from_size(size));
-                let width = scaled_menu_width(300, area.size.w - side() - 4).max(1);
+                let width = scaled_menu_width(
+                    if t.label.instrument.is_some() {
+                        400
+                    } else {
+                        300
+                    },
+                    area.size.w - side() - 4,
+                )
+                .max(1);
                 // The desktop shortcut belongs to a corner, not a panel.
                 let edge = match t.action.panel() {
                     Some(panel) => self.layout().get(panel).edge,
@@ -1398,7 +1602,9 @@ impl App {
                     }
                     Control::Pin(scope, i) => {
                         let id = &self.shell.pins.0[scope][i];
-                        let state = if !self.options.get(scope, id).command.is_empty() {
+                        let state = if let Some(w) = self.options.widget(scope, id) {
+                            w.hint()
+                        } else if !self.options.get(scope, id).command.is_empty() {
                             "起動"
                         } else if id != pins::EDITOR
                             && id != pins::CENTER
@@ -1621,6 +1827,7 @@ impl App {
             eprintln!("Pin {id}: {e}");
             return;
         }
+        self.shell.pin_undo = None;
         if before != self.reservations(&self.areas) {
             self.reflow_maximized();
         }
@@ -1814,9 +2021,40 @@ impl App {
         }
     }
     pub fn activate(&mut self, c: Control, p: Pos, time: u32) {
+        if c == Control::RefreshApps {
+            self.shell.request_reload();
+            return;
+        }
+        let classic = self.preferences.current.classic_menu;
+        let category_page = if self.shell.group.is_none() {
+            self.shell.app_page.unwrap_or_default()
+        } else {
+            self.shell.nav.category_page
+        };
         let section = self.shell.nav.section;
         let mut parents = std::mem::take(&mut self.shell.nav.parents);
-        if parents.last() == Some(&c) {
+        // A click in an earlier column replaces all descendants.
+        if classic
+            && parents.first() == Some(&Control::Menu)
+            && (self.shell.app_page.is_some()
+                || matches!(self.shell.nav.page, Some(Control::Spaces | Control::More))
+                || matches!(self.shell.center, Some(CenterPage::Power)) && parents.len() == 1)
+            && matches!(
+                c,
+                Control::Menu
+                    | Control::Categories
+                    | Control::Group(_)
+                    | Control::More
+                    | Control::Spaces
+                    | Control::PowerMenu
+                    | Control::Center
+            )
+        {
+            parents.truncate(usize::from(c != Control::Menu));
+            if matches!(c, Control::Group(_)) {
+                parents.push(Control::Categories);
+            }
+        } else if parents.last() == Some(&c) {
             parents.pop();
         } else if let Some(parent) = self.menu_parent(c) {
             parents.push(parent);
@@ -1826,6 +2064,12 @@ impl App {
         self.dispatch_menu(c, p, time);
         if self.shell.menu.is_some() {
             self.shell.nav.parents = parents;
+            if classic {
+                self.shell.nav.category_page = category_page;
+                if c == Control::Categories {
+                    self.shell.app_page = Some(category_page);
+                }
+            }
             if !matches!(c, Control::SelectSection(_)) {
                 self.shell.nav.section = section;
             }
@@ -1886,7 +2130,8 @@ impl App {
         self.shell.dismiss_menu();
         self.dirty = true;
         match c {
-            Control::Adjust(_)
+            Control::RefreshApps
+            | Control::Adjust(_)
             | Control::SelectSection(_)
             | Control::ToggleMode
             | Control::RetryDevices => (),
@@ -2095,7 +2340,12 @@ impl App {
             }
             Control::PinMenu(scope, i) => {
                 let id = self.shell.pins.0[scope][i].clone();
-                let name = apps::caption(&id);
+                let name = self
+                    .options
+                    .widget(scope, &id)
+                    .map_or_else(|| apps::caption(&id), |w| w.kind.name().to_owned());
+                let name = pin_options::external(&self.options.get(scope, &id).command)
+                    .map_or(name, |(s, _)| s.to_owned());
                 let matches = pins::window_matcher(&id);
                 let windows = self
                     .running()
@@ -2124,6 +2374,7 @@ impl App {
                 self.reflow_maximized();
             }
             Control::PinBack
+            | Control::UndoPin
             | Control::Unpin
             | Control::NewWindow
             | Control::AddLogin
@@ -2139,6 +2390,7 @@ impl App {
                     return;
                 }
                 match c {
+                    Control::UndoPin => self.undo_pin(),
                     Control::Unpin => self.toggle_pin(menu.scope, &menu.id),
                     Control::EditPin => self.edit_pin(menu.scope, &menu.id, false),
                     Control::AddDockApp => self.edit_pin(
@@ -2229,9 +2481,20 @@ impl App {
                 let owned = id.clone();
                 let id = &owned;
                 if let Control::Pin(scope, index) = c {
+                    if let Some((_, true)) =
+                        pin_options::external(&self.options.get(scope, id).command)
+                    {
+                        self.pin_override(scope, id, time);
+                        if let Some(serial) = self.options.picker_serial(scope, id) {
+                            self.picker = Some(picker::Picker::new(serial, p));
+                            self.dirty = true;
+                        }
+                        return;
+                    }
                     if self.options.running(scope, id) {
                         if let Some(at) = self.pin_grid(scope).position(index) {
                             self.options.click(scope, id, p - at, side());
+                            self.dirty = true;
                         }
                         return;
                     }
@@ -2354,6 +2617,62 @@ impl App {
                 }
             }
             return result;
+        }
+        if let Some((pos, buffer)) = self
+            .areas
+            .iter()
+            .find(|a| a.loc == offset)
+            .and_then(|a| self.picker.as_ref()?.overlay(*a))
+        {
+            if let Ok(el) = MemoryRenderBufferRenderElement::from_buffer(
+                renderer,
+                (pos - offset).to_f64().to_physical(scale),
+                &buffer,
+                None,
+                None,
+                None,
+                Kind::Cursor,
+            ) {
+                result.push(el.into());
+            }
+        }
+        if let Some(d) = &mut self.drag {
+            if let Some(panel) = d.selector.panel.filter(|r| {
+                self.areas
+                    .iter()
+                    .any(|a| a.loc == offset && a.contains_rect(*r))
+            }) {
+                if let Some(col) = snap::Selector::column(panel, d.last_pointer) {
+                    let factor = scale.ceil() as i32;
+                    let image = &mut d.selector.image;
+                    if image
+                        .as_ref()
+                        .is_none_or(|(prev, f, _)| *prev != col || *f != factor)
+                    {
+                        *image = Some((
+                            col,
+                            factor,
+                            paint::column_panel(
+                                panel.size,
+                                col,
+                                factor,
+                                &self.preferences.design.style,
+                            ),
+                        ));
+                    }
+                    if let Ok(el) = MemoryRenderBufferRenderElement::from_buffer(
+                        renderer,
+                        (panel.loc - offset).to_f64().to_physical(scale),
+                        &image.as_ref().unwrap().2,
+                        None,
+                        None,
+                        None,
+                        Kind::Unspecified,
+                    ) {
+                        result.push(el.into());
+                    }
+                }
+            }
         }
         if let Some((r, title)) = self.drag.as_ref().and_then(|d| d.preview) {
             scene::outline(
@@ -2532,6 +2851,7 @@ pub struct IconDrag {
     pos: Pos,
     moved: bool,
     icon: (String, usize),
+    grouped: bool,
     caption: String,
 }
 fn pin_rows(room: i32, count: usize) -> usize {
@@ -2573,6 +2893,59 @@ fn compatible(a: Control, b: Control) -> bool {
         _ => false,
     }
 }
+// The first member anchors the icon. The click target can change independently.
+struct RunningSlot {
+    first: usize,
+    more: Vec<usize>,
+    target: usize,
+    active: bool,
+}
+
+impl RunningSlot {
+    fn select(&mut self, mut state: impl FnMut(usize) -> (bool, bool)) {
+        self.active = false;
+        let mut previous = *self.more.last().unwrap_or(&self.first);
+        let mut restore = None;
+        let mut cycle = self.first;
+        for index in std::iter::once(self.first).chain(self.more.iter().copied()) {
+            let (minimized, active) = state(index);
+            if minimized {
+                restore = Some(index);
+            }
+            if active {
+                self.active = true;
+                cycle = previous;
+            }
+            previous = index;
+        }
+        self.target = restore.unwrap_or(cycle);
+    }
+}
+
+fn group_slots(
+    count: usize,
+    mut key: impl FnMut(usize) -> Option<(usize, String)>,
+) -> Vec<RunningSlot> {
+    let mut slots: Vec<RunningSlot> = Vec::with_capacity(count);
+    let mut groups = HashMap::<_, usize>::new();
+    for i in 0..count {
+        if let Some(k) = key(i).filter(|(_, id)| !id.trim().is_empty()) {
+            let index = *groups.entry(k).or_insert(slots.len());
+            if let Some(slot) = slots.get_mut(index) {
+                slot.more.push(i);
+                continue;
+            }
+        }
+        slots.push(RunningSlot {
+            first: i,
+            target: i,
+            active: false,
+            more: Vec::new(),
+        });
+    }
+    slots
+}
+
 impl App {
     fn stack(&self, n: usize) -> &[View] {
         if n == self.workspace {
@@ -2625,12 +2998,35 @@ impl App {
         }
         entries
     }
+    fn running_slots(&self, entries: &[(usize, usize, &View)]) -> Vec<RunningSlot> {
+        let mut slots = group_slots(entries.len(), |index| {
+            let (n, _, v) = entries[index];
+            (self.preferences.current.group_minimized && !v.desktop_hidden).then(|| (n, v.app_id()))
+        });
+        for slot in &mut slots {
+            slot.select(|index| {
+                let (n, i, _) = entries[index];
+                (
+                    i >= self.stack(n).len(),
+                    n == self.workspace && i + 1 == self.views.len(),
+                )
+            });
+        }
+        slots
+    }
+
     pub fn register_window(&mut self) {
         let v = self.views.last().unwrap();
         if v.managed() {
             self.shell.order.push(v.window.clone());
             let count = self.shell.order.len();
-            self.shell.pages[RUNNING] = (count - 1) / capacity(self.track(Running).length, count);
+            let visible = if self.preferences.current.group_minimized {
+                self.running_slots(&self.running()).len()
+            } else {
+                count
+            };
+            self.shell.pages[RUNNING] =
+                visible.saturating_sub(1) / capacity(self.track(Running).length, visible);
         }
     }
     pub fn prune_order(&mut self) {
@@ -2662,6 +3058,7 @@ impl App {
                 .label
                 .icon
                 .unwrap_or_else(|| (tile.label.menu_icon.unwrap(), 0)),
+            grouped: tile.label.group_count > 1,
             caption: tile.label.text,
         });
         self.dirty = true;
@@ -2699,6 +3096,15 @@ impl App {
             self.add_login_app(&d.icon.0);
             return;
         }
+        if let Control::Pin(source, i) = d.action {
+            if self.shell.pins.0[source].get(i) != Some(&d.icon.0) {
+                return;
+            }
+            if let Some((dest, j, _)) = self.exchange_target(&d) {
+                self.exchange_pins(source, i, dest, j);
+                return;
+            }
+        }
         if let Some((n, slot)) = self.pin_target(&d) {
             let id = if d.window.is_some() {
                 pins::canonical(d.icon.0)
@@ -2719,10 +3125,12 @@ impl App {
                 let before = self.reservations(&self.areas);
                 let path = pins::path();
                 if let Control::Pin(source, _) = d.action {
+                    let previous = self.shell.pins.clone();
+                    let mut reverse = Vec::new();
                     if source != n {
                         if self
                             .options
-                            .transfer(source, n, &id, || {
+                            .transfer(&[(source, n, id.clone())], || {
                                 self.shell.pins.transfer(&path, source, n, &id, cell)
                             })
                             .is_err()
@@ -2730,8 +3138,8 @@ impl App {
                             self.local_notice("個別設定", "ピンを移動できませんでした");
                             return;
                         }
+                        reverse.push((n, source, id.clone()));
                         self.shell.pages[source] = self.pin_grid(source).page;
-                        self.shell.clear_style();
                     } else if let Some(c) = cell {
                         if let Err(e) = self.shell.pins.place(&path, n, &id, c) {
                             eprintln!("Pin {id}: {e}");
@@ -2740,6 +3148,13 @@ impl App {
                     } else {
                         return;
                     }
+                    self.shell.pin_undo = Some(PinUndo {
+                        previous,
+                        reverse,
+                        workspace: (source != pins::GLOBAL || n != pins::GLOBAL)
+                            .then_some(self.workspace),
+                    });
+                    self.shell.clear_style();
                 } else {
                     let result = match cell {
                         Some(c) => self.shell.pins.place(&path, n, &id, c),
@@ -2749,6 +3164,7 @@ impl App {
                         eprintln!("Pin {id}: {e}");
                         return;
                     }
+                    self.shell.pin_undo = None;
                 }
                 if before != self.reservations(&self.areas) {
                     self.reflow_maximized();
@@ -2776,14 +3192,7 @@ impl App {
             }
             return;
         }
-        let dest = if d.moved && matches!(d.action, Control::Pin(pins::GLOBAL, _)) {
-            self.dock_target()
-                .occupied(p)
-                .map(|i| Control::Pin(pins::GLOBAL, i))
-        } else {
-            self.control(p)
-        };
-        let Some(dest) = dest else { return };
+        let Some(dest) = self.control(p) else { return };
         if !compatible(d.action, dest) {
             return;
         }
@@ -2795,35 +3204,39 @@ impl App {
                         .any(|(n, i, v)| Control::Raise(*n, *i) == dest && &v.window == w)
                 })
             {
-                self.activate(dest, p, time)
+                self.activate(dest, p, time);
+                if d.grouped && !self.lock.active {
+                    // Focusing the restored window normally closes revealed panels.
+                    self.reveal.shown = Some(Running);
+                }
             }
             return;
         }
-        match (d.action, dest) {
-            (Control::Pin(n, i), Control::Pin(_, j)) => {
-                if let Err(e) = self.shell.pins.reorder(&pins::path(), n, i, j) {
-                    eprintln!("Reorder: {e}")
-                } else if i != j {
-                    println!("reorder scope={n} from={i} to={j}");
-                }
+        if let (Control::Raise(..), Control::Raise(n, i)) = (d.action, dest) {
+            let entries = self.running();
+            let mut slots = self.running_slots(&entries);
+            let Some(from) = slots
+                .iter()
+                .position(|s| Some(&entries[s.target].2.window) == d.window.as_ref())
+            else {
+                return;
+            };
+            let Some(to) = slots.iter().position(|s| {
+                let (m, j, _) = entries[s.target];
+                (m, j) == (n, i)
+            }) else {
+                return;
+            };
+            if from == to {
+                return;
             }
-            (Control::Raise(..), Control::Raise(n, i)) => {
-                let entries = self.running();
-                let Some(from) = entries
-                    .iter()
-                    .position(|(_, _, v)| Some(&v.window) == d.window.as_ref())
-                else {
-                    return;
-                };
-                let Some(to) = entries.iter().position(|(m, j, _)| (*m, *j) == (n, i)) else {
-                    return;
-                };
-                let mut order: Vec<_> = entries.iter().map(|(_, _, v)| v.window.clone()).collect();
-                let item = order.remove(from);
-                order.insert(to, item);
-                self.shell.order = order;
-            }
-            _ => {}
+            let item = slots.remove(from);
+            slots.insert(to, item);
+            self.shell.order = slots
+                .into_iter()
+                .flat_map(|s| std::iter::once(s.first).chain(s.more))
+                .map(|index| entries[index].2.window.clone())
+                .collect();
         }
     }
 }
@@ -2889,6 +3302,36 @@ mod shell_tests {
     }
 
     #[test]
+    fn grouped_icons_stay_in_the_first_slot_and_restore_one_at_a_time() {
+        let keys = [
+            Some((0, "a")),
+            None,
+            Some((0, "a")),
+            Some((1, "a")),
+            Some((0, "")),
+            Some((0, "")),
+            Some((0, "a")),
+        ];
+        let mut slots = group_slots(keys.len(), |i| keys[i].map(|(n, id)| (n, id.into())));
+        assert_eq!(slots.len(), 5);
+        let slot = &mut slots[0];
+        assert_eq!(slot.first, 0);
+        assert_eq!(slot.more, [2, 6]);
+        for (remaining, active, target) in [
+            (3, None, 6),
+            (2, Some(6), 2),
+            (1, Some(2), 0),
+            (0, Some(0), 6),
+            (0, Some(6), 2),
+            (0, Some(2), 0),
+        ] {
+            slot.select(|i| ([0, 2, 6][..remaining].contains(&i), Some(i) == active));
+            assert_eq!(slot.target, target);
+            assert_eq!(slot.active, active.is_some());
+        }
+    }
+
+    #[test]
     fn running_icons_leave_room_for_pins_and_paging() {
         assert_eq!(capacity(1280, 2), 18);
         assert_eq!(capacity(1280, 19), 17);
@@ -2924,6 +3367,24 @@ mod shell_tests {
     }
 
     #[test]
+    fn manual_refresh_only_replaces_the_requesting_menu() {
+        let mut shell = Shell::default();
+        shell.catalog(entries("first"));
+        shell.menu = Some((55, 77).into());
+        shell.app_page = Some(0);
+        shell.request_reload();
+        shell.receive_catalog(entries("second"), icons::Reload::Manual);
+        assert_eq!(shell.apps[0].id, "second");
+        shell.request_reload();
+        shell.dismiss_menu();
+        shell.menu = Some((120, 4).into());
+        shell.app_page = Some(0);
+        shell.receive_catalog(entries("third"), icons::Reload::Manual);
+        assert_eq!(shell.apps[0].id, "second");
+        assert_eq!(shell.next_catalog.unwrap()[0].id, "third");
+    }
+
+    #[test]
     fn invalidate_only_matching_scale_and_application() {
         let mut shell = Shell::default();
         for (i, cache) in shell.cache.iter_mut().enumerate() {
@@ -2949,6 +3410,74 @@ mod shell_tests {
 
 #[cfg(feature = "smoke-test")]
 impl App {
+    pub fn check_minimized_groups(&mut self, time: u32) {
+        use workspace::Action;
+        let icons = |app: &App| {
+            app.panels()
+                .into_iter()
+                .filter(|t| matches!(t.action, Control::Raise(..)))
+                .collect::<Vec<_>>()
+        };
+        let click = |app: &mut App, p: Pos| {
+            app.motion(p.to_f64(), time);
+            app.button(p.to_f64(), LEFT, ButtonState::Pressed, time);
+            app.button(p.to_f64(), LEFT, ButtonState::Released, time);
+        };
+        let mut settings = self.preferences.current;
+        assert!(!settings.group_minimized);
+        assert_eq!(self.views[0].app_id(), self.views[1].app_id());
+        self.perform(Action::Minimize, time);
+        self.perform(Action::Minimize, time);
+        assert_eq!(icons(self).len(), 2);
+        settings.group_minimized = true;
+        self.apply_preferences(settings);
+        let tiles = icons(self);
+        assert_eq!(tiles.len(), 1);
+        assert_eq!(tiles[0].label.group_count, 2);
+        let p = tiles[0].rect.loc + Pos::from((side() / 2, side() / 2));
+        let order = self.shell.order.clone();
+        click(self, p);
+        assert_eq!(self.minimized[0].len(), 1);
+        assert_eq!(self.views[0].window, order[1]);
+        assert_eq!(self.reveal.shown, Some(Running));
+        assert_eq!(icons(self)[0].rect, tiles[0].rect);
+        assert_eq!(icons(self).len(), 1);
+        assert_eq!(icons(self)[0].label.group_count, 2);
+        click(self, p);
+        assert_eq!(self.views.len(), 2);
+        assert_eq!(self.views[1].window, order[0]);
+        for next in [1, 0, 1, 0] {
+            let grouped = icons(self);
+            assert_eq!(grouped.len(), 1);
+            assert_eq!(grouped[0].rect, tiles[0].rect);
+            assert_eq!(grouped[0].label.group_count, 2);
+            click(self, p);
+            assert_eq!(self.views[1].window, order[next]);
+        }
+        assert_eq!(self.shell.order, order);
+        self.perform(Action::Desktop, time);
+        assert_eq!(icons(self).len(), 2);
+        self.perform(Action::Desktop, time);
+        self.perform(Action::Send(1), time);
+        self.perform(Action::Minimize, time);
+        self.perform(Action::Switch(1), time);
+        self.perform(Action::Minimize, time);
+        assert_eq!(icons(self).len(), 2);
+        assert!(icons(self).iter().all(|t| t.label.group_count == 0));
+        self.perform(Action::Restore, time);
+        self.perform(Action::Send(0), time);
+        self.perform(Action::Switch(0), time);
+        self.perform(Action::Minimize, time);
+        assert_eq!(icons(self).len(), 1);
+        settings.group_minimized = false;
+        self.apply_preferences(settings);
+        assert_eq!(icons(self).len(), 2);
+        assert_eq!(self.minimized[0].len(), 2);
+        println!(
+            "PASS persistent groups, restore and cycle, desktop, workspace boundaries and opt-out"
+        );
+    }
+
     pub fn check_login_drags(&mut self, time: u32) {
         let point = |app: &App, c: Control| {
             let r = app
@@ -3160,6 +3689,15 @@ impl App {
                 plain(self, to, from, false);
                 assert!(self.shell.pins.0[self.workspace].is_empty());
                 assert_eq!(self.shell.pins.cells(pins::GLOBAL), saved);
+                self.toggle_pin(self.workspace, "exchange-test");
+                let original = self.shell.pins.clone();
+                let other = self.clip_target().position(0).unwrap() + center;
+                plain(self, from, other, false);
+                assert_eq!(self.shell.pins.0[pins::GLOBAL], ["exchange-test"]);
+                self.undo_pin();
+                assert_eq!(self.shell.pins, original);
+                assert!(!self.can_undo_pin());
+                self.toggle_pin(self.workspace, "exchange-test");
                 self.reset_reveal();
             }
         }

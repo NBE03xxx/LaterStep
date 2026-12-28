@@ -179,7 +179,9 @@ impl Scene<'_> {
                 .into()
             }
         };
-        elements.insert(0, cursor);
+        if self.app.picker.is_none() {
+            elements.insert(0, cursor);
+        }
         let mut fb = renderer.bind(buffer)?;
         let frame = tracker.render_output(
             renderer,
@@ -193,6 +195,31 @@ impl Scene<'_> {
     }
 }
 impl Target {
+    pub fn sample_color(
+        &mut self,
+        gpu: Option<&mut Gpu>,
+        sample: picker::Sample,
+    ) -> Result<[[u8; 3]; 81]> {
+        match self {
+            Self::Cpu(image) => {
+                // SAFETY: as in capture, Pixman owns all rows after frame completion.
+                let data = unsafe {
+                    std::slice::from_raw_parts(
+                        image.data().cast::<u8>(),
+                        image.stride() * image.height(),
+                    )
+                };
+                sample.pixman(data, image.width(), image.height(), image.stride())
+            }
+            Self::Gpu { dma, .. } => {
+                let renderer = &mut gpu.ok_or("GPU unavailable")?.renderer;
+                let fb = renderer.bind(dma)?;
+                let pending = sample.copy(renderer, &fb, false)?;
+                drop(fb);
+                pending.map(renderer)
+            }
+        }
+    }
     pub fn capture(&mut self, gpu: Option<&mut Gpu>, stream: &mut share::Stream) -> Result<()> {
         match self {
             Self::Cpu(image) => {

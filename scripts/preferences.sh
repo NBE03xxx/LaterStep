@@ -19,9 +19,21 @@ themes="$XDG_DATA_HOME/themes"
 mkdir -p "$themes"/{Probe3,ProbeBoth}/gtk-3.0 "$themes"/{Probe4,ProbeBoth}/gtk-4.0
 for folder in "$themes"/Probe*/gtk-*/; do touch "${folder}gtk.css"; done
 /usr/bin/python3 -I - <<'PYTEST'
-from gi.repository import GLib
+import gi
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf, GLib
 exec(open("src/settings_i18n.py").read())
 exec(open("src/design.py").read())
+pix = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, 64, 64)
+pix.fill(0xabcdef00)
+assert wallpaper_colors(pix) == []
+pix.fill(0x888888ff)
+assert wallpaper_colors(pix) == ["888888"]
+pix.new_subpixbuf(0, 0, 20, 64).fill(0xff0000ff)
+pix.new_subpixbuf(20, 0, 10, 64).fill(0xee1100ff)
+pix.new_subpixbuf(30, 0, 10, 64).fill(0x0000ff00)
+assert wallpaper_colors(pix) == ["f90600", "888888"]
+print("PASS wallpaper transparency, ranking and similar colors")
 choices = gtk_themes("ProbeMissing")
 for name, status in [("Probe3", "GTK 3"), ("Probe4", "GTK 4"),
                      ("ProbeBoth", "GTK 3・4"), ("ProbeMissing", "未確認")]:
@@ -33,9 +45,9 @@ printf '[Appearance]\nPrivateProfile=true\n[Status]\nClock=false\nHiddenItems=of
 LATERSTEP_SMOKE=1 LATERSTEP_PREFS_TEST=1 timeout -k 2 26 target/laterstep-smoke | tee "$work/render.log"
 grep -Fxq "background-ready fit" "$work/render.log"
 grep -Fxq "background-ready horizontal" "$work/render.log"
-for entry in Count=7 Name7=資料 First=probe-menu Hidden=probe-dock Left=true ButtonStyle=color History=33 MenuTransparency=true Placement=bottom,17,0,left,0,0,right,0,50,0 Panels=maximized DesktopCorner=false Reveal=dwell AlwaysVisible=running Clock=true Bell=false HiddenItems=offline Order=Network,IME,Clock,Volume,Battery,Bluetooth,Bell,Tray PrivateProfile=true \
-    DarkPinPalette=navy LightPinPalette=forest PinFill=diagonal \
-    IconSize=80 Frameorg.gnome.Nautilus=csd Mode=light DarkPalette=graphite LightPalette=bordeaux Gradient=false FontSize=12 CursorSize=32 'Default=horizontal|172430|426880|' 'Workspace2=solid|ac7621|426880|'; do
+for entry in Count=7 Name7=資料 First=probe-menu Hidden=probe-dock Left=true ButtonStyle=color History=33 MenuTransparency=true Placement=bottom,17,0,left,0,0,right,0,50,0 Panels=maximized MenuStyle=classic GroupMinimized=true DesktopCorner=false Reveal=dwell AlwaysVisible=running Clock=true Bell=false HiddenItems=offline Order=Network,IME,Clock,Volume,Battery,Bluetooth,Bell,Tray PrivateProfile=true \
+    DarkPinPalette=navy LightPinPalette=custom PinFill=diagonal \
+    IconSize=80 Frameorg.gnome.Nautilus=csd Mode=light DarkPalette=custom LightPalette=custom DarkAccent=ffec44 LightAccent=220044 Gradient=false FontSize=12 CursorSize=32 'Default=horizontal|172430|426880|' 'Workspace2=solid|ac7621|426880|'; do
     grep -Fxq "$entry" "$file"
 done
 ! grep -q '^Workspace1=' "$file"

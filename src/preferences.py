@@ -32,6 +32,7 @@ window.prefs, .prefs .frame-bg {background:#c3c9cf; color:#192631;}
 .prefs .frame-bg button {color:#192631; background:linear-gradient(#f6f8f9,#c0c8cf); border:1px solid #667582;
   border-top-color:white; border-left-color:white; border-radius:3px; padding:5px 13px; font-weight:bold;}
 .prefs .frame-bg .tabs button {padding:3px 6px;}
+.prefs .frame-bg button.suggestion {padding:3px; min-width:0; min-height:0;}
 .prefs .frame-bg combobox button {padding:3px 6px;}
 .prefs .frame-bg spinbutton button {padding:1px 3px;}
 .prefs .frame-bg button:hover {background:#f3f9fc;}
@@ -315,7 +316,7 @@ HELP_TOPICS = {
 
 class Preferences:
     def __init__(self, app, start_appearance=False):
-        self.saved = (*sys.argv[1:4], sys.argv[9])
+        self.saved = (*sys.argv[1:4], sys.argv[9], sys.argv[19], sys.argv[20])
         self.saved_layout = sys.argv[10]
         self.updating = False
         self.incoming = b""
@@ -438,6 +439,12 @@ class Preferences:
                 self.build_layout(page)
             elif name == "外観":
                 style_page = page
+                page.append(label(tr("外観"), "heading"))
+                self.menu_style = combo({"modern": "モダン", "classic": "クラシック"})
+                self.menu_style.connect("changed", lambda *_: self.refresh() if not self.updating else None)
+                row(page, "メニューの表示方法", self.menu_style)
+                page.append(label(tr("デスクトップを右クリックすると、モダンでは同じ場所に、クラシックでは横に子メニューが開きます。"), "detail"))
+                page.append(Gtk.Separator())
             elif name == "背景":
                 self.saved_design = tuple(base64.b64decode(sys.argv[8]).decode().split("\n"))
                 self.design = DesignPages(self, style_page, page, compact, self.saved_design)
@@ -463,6 +470,12 @@ class Preferences:
             if options is PANELS:
                 page.append(Gtk.Separator())
                 page.append(label(tr("選ばなかった場所には「表示方法」の設定が適用されます。"), "detail"))
+            if options is MODES:
+                page.append(Gtk.Separator())
+                self.group_minimized = Gtk.CheckButton(label=tr("同じアプリの窓をまとめる"))
+                self.group_minimized.connect("toggled", lambda *_: self.refresh() if not self.updating else None)
+                page.append(self.group_minimized)
+                page.append(label(tr("クリックで最小化した窓を順に戻し、すべて戻ると窓を切り替えます。"), "detail"))
             if options is REVEAL:
                 self.corner = Gtk.CheckButton(label=tr("デスクトップ表示・復元を有効にする"))
                 self.corner.connect("toggled", self.changed)
@@ -624,7 +637,8 @@ class Preferences:
         mode, reveal = (next(k for k in group if self.buttons[k].get_active())
                         for group in (MODES, REVEAL))
         names = ",".join(k for k in PANELS if self.buttons[k].get_active())
-        return mode, reveal, "none" if mode == "always" else names or "none", str(self.corner.get_active()).lower()
+        return (mode, reveal, "none" if mode == "always" else names or "none",
+                str(self.corner.get_active()).lower(), str(self.group_minimized.get_active()).lower(), self.menu_style.get_active_id())
 
     def restore_page(self):
         if self.theme_page:
@@ -654,7 +668,7 @@ class Preferences:
         if self.input_page:
             self.hardware.load_input(sys.argv[13])
             return
-        self.select(("overlap", "pressure", "none", "true"),
+        self.select(("overlap", "pressure", "none", "true", "false", "modern"),
                     ("1", ",".join(INDICATORS), "1"*len(INDICATORS), "x"),
                     (*STYLE_DEFAULT, WALL_DEFAULT, *([""]*(len(self.design.walls)-1))))
 
@@ -663,9 +677,11 @@ class Preferences:
     def select(self, values, indicators, design):
         self.design.select(design)
         self.indicators.select(indicators)
-        mode, reveal, names, corner = values
+        mode, reveal, names, corner, grouped, menu = values
         self.updating = True
         self.corner.set_active(corner == "true")
+        self.group_minimized.set_active(grouped == "true")
+        self.menu_style.set_active_id(menu)
         self.buttons[mode].set_active(True)
         self.buttons[reveal].set_active(True)
         for key in PANELS:
@@ -690,7 +706,7 @@ class Preferences:
             return
         self.angle.set_sensitive(self.corner.get_active())
         dirty = (self.layout() != self.saved_layout or self.values() != self.saved or self.indicators.values() != self.saved_status
-                 or self.design.values() != self.saved_design)
+                 or self.design.values() != self.saved_design or self.design.invalid_accent)
         error = self.design.error(self.saved_design)
         if self.current_extra:
             dirty, error = self.current_extra.values() != self.current_extra.saved, None
@@ -744,6 +760,9 @@ class Preferences:
         return True
 
     def receive(self, line):
+        if line.startswith("palette "):
+            self.design.receive_palette(line.split()[1:])
+            return
         if line.startswith("dockapps "):
             self.session.show_dockapps(base64.b64decode(line[9:]).decode())
             return

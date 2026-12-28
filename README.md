@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [使い方](docs/quickstart.ja.md) · [インストール](docs/gdm.md#導入)
 
-LaterStep は、Window Maker の操作感を取り入れた軽量な Wayland デスクトップ環境です。Rust と Smithay で開発しています。
+LaterStep は、Window Maker の操作感を取り入れた軽量な Wayland デスクトップ環境です。Wayland アプリに加え、XWayland を通じて X11 アプリも使えます。Rust と Smithay で開発しています。
 
 ![左上に Clip、右端に Dock、中央にアプリケーションランチャーを開いた LaterStep](docs/images/desktop.png)
 
@@ -18,6 +18,8 @@ LaterStep は、Window Maker の操作感を取り入れた軽量な Wayland デ
 
 ## はじめる
 
-Ubuntu 26.04（amd64）で[ソースからパッケージを作成してインストール](docs/gdm.md#導入)します。ログイン画面（GDM）で自分の名前を選び、右下の歯車から **LaterStep** を選びます。
+[0.2.0 配布候補の導入と署名確認](docs/install-0.2.0.md)（未公開）
 
-[MIT ライセンス](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [リリースノート](docs/beta-notes.md) · [変更履歴](CHANGELOG.md) · [画像の出典](docs/images/README.md) · [開発資料](docs/development.md)
+Ubuntu 26.04（amd64）では、[ソースから deb パッケージを作り、APT でインストール](docs/gdm.md#導入)します。ログイン画面（GDM）で自分の名前を選び、右下の歯車から **LaterStep** を選びます。
+
+[MIT ライセンス](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [リリースノート](docs/notes-0.2.0.md) · [変更履歴](CHANGELOG.md) · [画像の出典](docs/images/README.md) · [開発資料](docs/development.md)

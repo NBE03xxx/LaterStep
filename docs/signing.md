@@ -1,10 +1,12 @@
 # ソースの署名と検証 / Verifying the source archive
 
-LaterStep 0.1.0-beta.1 では [OpenSSH](https://man.openbsd.org/ssh-keygen) の Ed25519 署名を使います。配布者が作成する `LaterStep.tar.gz` の SHA-256 を `SHA256SUMS` に記録し、この一覧に署名します。GitHub が自動生成する ZIP や tar.gz と、手元でビルドした deb は対象外です。
+LaterStep 0.1.0 と 0.1.0-beta.1 では [OpenSSH](https://man.openbsd.org/ssh-keygen) の Ed25519 署名を使います。配布者が作成する `LaterStep.tar.gz` の SHA-256 を `SHA256SUMS` に記録し、この一覧に署名します。GitHub が自動生成する ZIP や tar.gz と、手元でビルドした deb は対象外です。
 
 The release signature covers the SHA-256 manifest for the maintainer’s source archive. GitHub’s automatic archives and locally built packages are outside its scope.
 
 ## 検証する / Verify
+
+0.2.0 は[6点の署名検証手順](install-0.2.0.md)を使います。For 0.2.0, use the [six-file verification procedure](install-0.2.0.md#english).
 
 署名付きソースを検証するには、次の4ファイルを同じフォルダーに保存します。
 

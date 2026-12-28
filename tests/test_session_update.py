@@ -18,7 +18,8 @@ class UpdateTest(unittest.TestCase):
                     local_version("0.1.0-beta.1", 0), local_version("0.1.0-beta.1", 1),
                     local_version("0.1.0-beta.2", 0), local_version("0.1.0-beta.10", 0),
                     local_version("0.1.0-rc.1", 0), local_version("0.1.0", 0),
-                    "0.1.0", local_version("0.1.1-beta.1", 0)]
+                    "0.1.0", local_version("0.1.1-beta.1", 0),
+                    local_version("0.2.0-rc.1", 0), local_version("0.2.0", 0), "0.2.0"]
         for old, new in zip(versions, versions[1:]):
             subprocess.run(["dpkg", "--compare-versions", old, "lt", new], check=True)
         with self.assertRaises(ValueError):

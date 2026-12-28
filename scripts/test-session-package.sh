@@ -13,7 +13,12 @@ db=$root/var/lib/dpkg
 mkdir -p "$db/info"
 (cd target && sha256sum -c laterstep-session.deb.sha256)
 version=$(dpkg-deb -f "$deb" Version)
-dpkg --compare-versions "$version" lt "${version%~local*}"
+if [[ $version == *~local* ]]; then
+    dpkg --compare-versions "$version" lt "${version%~local*}"
+else
+    [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+    dpkg --compare-versions "$(SOURCE_DATE_EPOCH=0 python3 -I scripts/session-version.py)" lt "$version"
+fi
 if [[ -n $old ]]; then
     dpkg --compare-versions "$(dpkg-deb -f "$old" Version)" lt "$version"
 fi
@@ -125,13 +130,18 @@ cmp packaging/laterstep-help "$help_cmd"
 cmp packaging/org.laterstep.Help.desktop "$help_entry"
 python3 scripts/build-help.py "$work/help.html"
 cmp "$work/help.html" "$doc/help.html"
-cmp "$doc/copyright" LICENSE
+{ cat LICENSE; printf '\n'; cat packaging/plasma-notice.txt; } | cmp - "$doc/copyright"
+cmp "$doc/plasma-notice.txt" packaging/plasma-notice.txt
+cmp "$doc/LGPL-2.1.txt" third_party/LGPL-2.1.txt
 cmp "$doc/Smithay-MIT.txt" third_party/Smithay-MIT.txt
 gzip -t "$doc/dependencies.txt.gz"
 gzip -dc "$doc/dependencies.txt.gz" >"$work/notices"
-python3 packaging/notices.py >"$work/expected-notices"
+python3 packaging/notices.py --require-reviewed >"$work/expected-notices"
 cmp "$work/expected-notices" "$work/notices"
-for credit in "src/spin/LICENSE" "protocols/COPYING" "plasma-wayland-protocols/LICENSES/MIT-CMU.txt" "option-ext 0.2.0 / src/lib.rs" "option-ext 0.2.0 / src/impl.rs" "fake-input.xml" "api_egl/api/egl.xml"; do
+for crate in drm-fourcc libseat libseat-sys pixman pixman-sys; do
+    grep -Fq " / third_party/cargo/$crate.txt" "$work/notices"
+done
+for credit in "src/protocols/blur.xml" "LICENSES/LGPL-2.1-or-later.txt" "src/spin/LICENSE" "protocols/COPYING" "plasma-wayland-protocols/LICENSES/MIT-CMU.txt" "option-ext 0.2.0 / src/lib.rs" "option-ext 0.2.0 / src/impl.rs" "fake-input.xml" "api_egl/api/egl.xml"; do
     grep -Fq "$credit" "$work/notices"
 done
 for language in ja en; do cmp "$doc/quickstart.$language.md" "docs/quickstart.$language.md"; done

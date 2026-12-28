@@ -196,6 +196,12 @@ impl Check {
         if std::env::var_os("LATERSTEP_SETTINGS_BAR_TEST").is_some() {
             return self.settings_bar(app, time);
         }
+        if std::env::var_os("LATERSTEP_EXTERNAL_TEST").is_some() {
+            return self.external_picker(app, time);
+        }
+        if std::env::var_os("LATERSTEP_INSTRUMENT_TEST").is_some() {
+            return self.instruments(app, time);
+        }
         if std::env::var_os("LATERSTEP_PIN_EDIT_TEST").is_some() {
             use shell::Control;
             let n = pins::GLOBAL;
@@ -268,6 +274,23 @@ impl Check {
                         assert!(app.options.running(n, &dock));
                         assert!(app.options.image(n, &dock).is_some());
                     }
+                    let ws = app.workspace;
+                    app.toggle_pin(ws, "swap-test");
+                    let from = Pos::from((p.x, 170)).to_f64();
+                    let to = Pos::from((34, 102)).to_f64();
+                    app.motion(from, time);
+                    app.button(from, LEFT, ButtonState::Pressed, time);
+                    app.motion(to, time);
+                    app.button(to, LEFT, ButtonState::Released, time);
+                    assert!(app.options.running(ws, &dock));
+                    assert!(app.options.image(ws, &dock).is_some());
+                    assert!(app.options.get(ws, &dock).autostart);
+                    assert!(!app.options.running(n, &dock));
+                    run(app, ws, 0, Control::UndoPin);
+                    assert!(app.options.running(n, &dock));
+                    assert!(app.options.image(n, &dock).is_some());
+                    assert!(!app.options.running(ws, &dock));
+                    println!("PASS live DockApp exchange and undo");
                     run(app, n, 2, Control::StopDockApp);
                     assert!(app.options.get(n, &dock).autostart);
                     assert!(!app.options.running(n, &dock));
@@ -284,6 +307,8 @@ impl Check {
         }
         if std::env::var_os("LATERSTEP_DESKTOP_TEST").is_some() {
             let policy = appearance::desktop();
+            assert!(app.preferences.current.group_minimized);
+            assert!(app.preferences.current.classic_menu);
             assert_eq!(workspace::count(), 7);
             assert_eq!(policy.name(6), "7  資料");
             assert!(policy.left && appearance::get().transparency);
@@ -1190,7 +1215,19 @@ impl Check {
                     assert!(app.shell.pins.0[app.workspace].is_empty());
                     app.dirty = true;
                 }
+                let baseline = app.shell.pins.clone();
+                drag(app, x, 40, x - 2 * side, 108);
+                assert_eq!(
+                    app.shell.pins.0[pins::GLOBAL],
+                    ["third", "first", "second", pins::CENTER]
+                );
+                assert_eq!(pins::Pins::load(&path).unwrap(), app.shell.pins);
+                click(app, x, 40, RIGHT);
+                let undo = app.menu_target(Control::UndoPin);
+                click(app, undo.x, undo.y, LEFT);
+                assert_eq!(app.shell.pins, baseline);
                 click(app, x - side, 40, RIGHT);
+                assert_eq!(app.control((x - side, 205).into()), Some(Control::Unpin));
                 click(app, x - side, 205, LEFT);
                 assert_eq!(
                     app.shell.pins.0[pins::GLOBAL],
@@ -1347,6 +1384,80 @@ impl Check {
                 assert_eq!(app.shell.pins.0[pins::GLOBAL], ["qt6ct"]);
                 assert_eq!(app.shell.pins.0[1], [pins::EDITOR]);
                 assert_eq!(pins::Pins::load(&pins::path()).unwrap(), app.shell.pins);
+                let moved = app.shell.pins.clone();
+                let undo = |app: &mut App| {
+                    click(app, 46, 110, RIGHT);
+                    let p = app.menu_target(shell::Control::UndoPin);
+                    click(app, p.x, p.y, LEFT);
+                    assert!(app.shell.menu.is_none());
+                    assert_eq!(pins::Pins::load(&pins::path()).unwrap(), app.shell.pins);
+                };
+                undo(app);
+                assert_eq!(std::fs::read(pins::path()).unwrap(), original);
+                drag(app, x, 60, 46, 46);
+                assert_eq!(app.shell.pins, moved);
+                let left = pin_options::Options {
+                    destination: 2,
+                    ..Default::default()
+                };
+                let right = pin_options::Options {
+                    destination: 3,
+                    ..Default::default()
+                };
+                app.options.save(1, pins::EDITOR, left.clone()).unwrap();
+                app.options
+                    .save(pins::GLOBAL, "qt6ct", right.clone())
+                    .unwrap();
+                let options_path = equipment::path("pin-options.ini");
+                let options_before = std::fs::read(&options_path).unwrap();
+                let failure = app.options.transfer(
+                    &[
+                        (1, pins::GLOBAL, pins::EDITOR.into()),
+                        (pins::GLOBAL, 1, "qt6ct".into()),
+                    ],
+                    || Err(std::io::ErrorKind::PermissionDenied.into()),
+                );
+                assert!(failure.is_err());
+                assert_eq!(app.options.get(1, pins::EDITOR), left);
+                assert_eq!(app.options.get(pins::GLOBAL, "qt6ct"), right);
+                let saved = gio::glib::KeyFile::new();
+                saved
+                    .load_from_file(&options_path, gio::glib::KeyFileFlags::NONE)
+                    .unwrap();
+                assert!(saved.has_group(&format!("Clip2 {}", pins::EDITOR)));
+                assert!(saved.has_group("Dock qt6ct"));
+                assert!(!saved.has_group("Clip2 qt6ct"));
+                // A subsequent edit on disk must not be lost during a transfer.
+                std::fs::write(&options_path, b"[Dock qt6ct]\nOptions=invalid\n").unwrap();
+                drag(app, 46, 110, x, 110);
+                assert_eq!(app.shell.pins, moved);
+                assert_eq!(
+                    std::fs::read(&options_path).unwrap(),
+                    b"[Dock qt6ct]\nOptions=invalid\n"
+                );
+                std::fs::write(&options_path, options_before).unwrap();
+                drag(app, 46, 110, x, 110);
+                assert_eq!(app.shell.pins.0[1], ["qt6ct"]);
+                assert_eq!(app.shell.pins.0[pins::GLOBAL], [pins::EDITOR]);
+                assert_eq!(app.options.get(1, "qt6ct"), right);
+                assert_eq!(app.options.get(pins::GLOBAL, pins::EDITOR), left);
+                assert_eq!(app.options.get(1, pins::EDITOR), Default::default());
+                assert_eq!(pins::Pins::load(&pins::path()).unwrap(), app.shell.pins);
+                undo(app);
+                assert_eq!(app.shell.pins, moved);
+                assert_eq!(app.options.get(1, pins::EDITOR), left);
+                assert_eq!(app.options.get(pins::GLOBAL, "qt6ct"), right);
+                app.options
+                    .save(1, pins::EDITOR, Default::default())
+                    .unwrap();
+                app.options
+                    .save(pins::GLOBAL, "qt6ct", Default::default())
+                    .unwrap();
+                drag(app, x, 110, 46, 110);
+                assert_eq!(app.shell.pins.0[1], ["qt6ct"]);
+                undo(app);
+                assert_eq!(app.shell.pins, moved);
+                println!("PASS bidirectional pin exchange, properties and single undo");
                 drag(app, 46, 110, x, 40);
                 assert!(app.shell.pins.0[1].is_empty());
                 assert_eq!(app.shell.pins.0[pins::GLOBAL], ["qt6ct", pins::EDITOR]);
@@ -1394,18 +1505,24 @@ impl Check {
                 assert_eq!(app.shell.pins.0[1], [pins::EDITOR, "qt6ct"]);
                 drag(app, 30, 180, 30, 110);
                 assert_eq!(app.shell.pins.0[1], ["qt6ct", pins::EDITOR]);
+                click(app, 30, 110, RIGHT);
+                let p = app.menu_target(shell::Control::UndoPin);
+                click(app, p.x, p.y, LEFT);
+                assert_eq!(app.shell.pins.0[1], [pins::EDITOR, "qt6ct"]);
+                drag(app, 30, 180, 30, 110);
                 for cancel in 0..4 {
                     click(app, 30, 110, RIGHT);
                     assert_eq!(
                         app.control((30, 155).into()),
                         Some(shell::Control::NewWindow)
                     );
-                    assert_eq!(app.control((30, 275).into()), Some(shell::Control::Unpin));
+                    let unpin = app.menu_target(shell::Control::Unpin);
+                    let cancel_at = app.menu_target(shell::Control::Cancel);
                     assert_eq!(app.shell.pins.0[1], ["qt6ct", pins::EDITOR]);
                     match cancel {
-                        0 => click(app, 30, 245, LEFT),
+                        0 => click(app, cancel_at.x, cancel_at.y, LEFT),
                         1 => click(app, 4, 4, LEFT),
-                        2 => click(app, 30, 275, RIGHT),
+                        2 => click(app, unpin.x, unpin.y, RIGHT),
                         _ => {
                             app.key(9u32.into(), KeyState::Pressed, time);
                             app.key(9u32.into(), KeyState::Released, time);
@@ -1416,7 +1533,8 @@ impl Check {
                     assert_eq!(pins::Pins::load(&pins::path()).unwrap(), app.shell.pins);
                 }
                 click(app, 30, 110, RIGHT);
-                click(app, 30, 275, LEFT);
+                let unpin = app.menu_target(shell::Control::Unpin);
+                click(app, unpin.x, unpin.y, LEFT);
                 assert_eq!(app.shell.pins.0[1], [pins::EDITOR]);
                 assert_eq!(app.shell.pins.0[pins::GLOBAL], [pins::EDITOR, "qt6ct"]);
                 println!("PASS Clip unpin confirmation and four cancel paths");
@@ -1712,6 +1830,10 @@ impl Check {
         let k = app.seat.get_keyboard().unwrap();
         match self.stage {
             0 if app.views.len() == 2 => {
+                if std::env::var_os("LATERSTEP_GROUP_TEST").is_some() {
+                    app.check_minimized_groups(time);
+                    return true;
+                }
                 if std::env::var_os("LATERSTEP_SWITCH_LOAD").is_some() {
                     let windows: Vec<_> = app.views.iter().map(|v| v.surface.clone()).collect();
                     assert_eq!(app.workspace, 0);
@@ -3272,6 +3394,8 @@ impl Check {
                 assert_eq!(
                     config,
                     preferences::Settings {
+                        group_minimized: true,
+                        classic_menu: true,
                         corner: false,
                         layout: placement::Layout::parse("bottom,17,0,left,0,0,right,0,0,0")
                             .unwrap(),
@@ -3283,8 +3407,9 @@ impl Check {
                 assert!(!app.preferences.input.snap);
                 assert!(!app.preferences.design.style.dark);
                 let style = &app.preferences.design.style;
-                assert_eq!(style.dark_palette.id, "graphite");
-                assert_eq!(style.light_palette.id, "bordeaux");
+                assert_eq!(style.dark_palette.id, "custom");
+                assert_eq!(style.light_palette.id, "custom");
+                assert_eq!(style.accents, [0xffec44, 0x220044]);
                 assert!(!style.gradient);
                 assert_eq!(app.preferences.design.wall(0).mode, "horizontal");
                 assert_eq!(app.preferences.design.wall(1).first, 0xac7621);
@@ -3464,6 +3589,94 @@ impl Check {
                 assert!(app.drag.is_none() && v.unsnapped.is_none());
                 assert_eq!(rect.size, self.expected.unwrap());
                 println!("PASS snap preview, cancellation, right half, drag to restore");
+                self.press = Some(title);
+                app.motion(title.to_f64(), time);
+                app.button(title.to_f64(), LEFT, ButtonState::Pressed, time);
+            }
+            9 => {
+                app.motion((self.press.unwrap() + Pos::from((-32, 24))).to_f64(), time);
+            }
+            10 => {
+                let min = v.limits().0;
+                let work =
+                    window_state::work_area(&app.areas, 0, false, app.reservations(&app.areas));
+                let center = Pos::from((size.w / 2, 0)).to_f64();
+                app.motion(center, time);
+                let half = app.drag.as_ref().unwrap().preview;
+                // An arrival, even a fast one, must still allow top-half placement.
+                let up = (0., -12.).into();
+                app.edge_motion(center, Some((target.to_f64(), up)), time);
+                for i in 1..=3 {
+                    app.edge_motion(center, Some((center, up)), time + i);
+                    assert!(app.drag.as_ref().unwrap().selector.panel.is_none());
+                    assert_eq!(app.drag.as_ref().unwrap().preview, half);
+                }
+                app.edge_motion(center, Some((center, up)), time + 4);
+                let panel = app.drag.as_ref().unwrap().selector.panel;
+                if min.w <= (work.size.w - 4) / 3 {
+                    let panel = panel.unwrap();
+                    for i in [0, 2, 1] {
+                        let at =
+                            (panel.loc + Pos::from((panel.size.w * (2 * i + 1) / 6, 40))).to_f64();
+                        app.edge_motion(at, None, time);
+                        app.motion(at, time);
+                        let (r, _) = app.drag.as_ref().unwrap().preview.unwrap();
+                        assert_eq!(r.loc.x, work.loc.x + (work.size.w - 4) * i / 3 + 2 * i);
+                    }
+                    app.edge_motion(target.to_f64(), None, time);
+                    app.motion(target.to_f64(), time);
+                    assert!(app.drag.as_ref().unwrap().selector.panel.is_none());
+                    println!("PASS top pressure, three column choices and exit");
+                } else {
+                    assert!(panel.is_none());
+                    assert_eq!(app.drag.as_ref().unwrap().preview, half);
+                }
+                app.motion(center, time);
+                app.key(37u32.into(), KeyState::Pressed, time);
+                let column = app.drag.as_ref().unwrap().preview;
+                app.key(37u32.into(), KeyState::Released, time);
+                assert_eq!(app.drag.as_ref().unwrap().preview, half);
+                app.key(37u32.into(), KeyState::Pressed, time);
+                assert_eq!(app.drag.as_ref().unwrap().preview, column);
+                app.motion(target.to_f64(), time);
+                assert!(app.drag.as_ref().unwrap().preview.is_none());
+                for i in [0, 2, 1] {
+                    app.motion(
+                        Pos::from(((2 * i + 1) * size.w / 6, size.h - 1)).to_f64(),
+                        time,
+                    );
+                    let preview = app.drag.as_ref().unwrap().preview;
+                    let width = (work.size.w - 4) * (i + 1) / 3 - (work.size.w - 4) * i / 3;
+                    if min.w > width {
+                        assert!(preview.is_none());
+                    } else {
+                        let (r, bar) = preview.unwrap();
+                        assert_eq!(r.size.w, width);
+                        assert_eq!(r.size.h + bar, work.size.h);
+                        assert_eq!(r.loc.x, work.loc.x + (work.size.w - 4) * i / 3 + 2 * i);
+                    }
+                }
+                assert_eq!(app.drag.as_ref().unwrap().preview, column);
+                app.button(
+                    Pos::from((size.w / 2, size.h - 1)).to_f64(),
+                    LEFT,
+                    ButtonState::Released,
+                    time,
+                );
+                app.key(37u32.into(), KeyState::Released, time);
+                let Some((r, _)) = column else {
+                    println!("PASS thirds rejected by minimum width {min:?}");
+                    return true;
+                };
+                self.origin = Some(r.loc);
+                self.expected = Some(r.size);
+                self.next = time + 450;
+            }
+            11 => {
+                assert_eq!(rect.loc, self.origin.unwrap());
+                assert_eq!(rect.size, self.expected.unwrap());
+                assert!(v.unsnapped.is_some());
+                println!("PASS thirds preview, modifier change and center placement");
                 return true;
             }
             _ => unreachable!(),
@@ -3838,6 +4051,145 @@ impl Check {
             }
         }
         self.stage += 1;
+        false
+    }
+}
+
+impl Check {
+    fn instruments(&mut self, app: &mut App, time: u32) -> bool {
+        use instruments::Face;
+        use shell::Control::*;
+        let n = pins::GLOBAL;
+        let p = Pos::from((app.shell.size.w - 34, 34));
+        let face =
+            |app: &App, i: usize| app.options.widget(n, &app.shell.pins.0[n][i]).unwrap().face;
+        match self.stage {
+            0..=3 => {
+                if app.options.widgets.len() != self.stage as usize || !app.views.is_empty() {
+                    return false;
+                }
+                app.activate(PinMenu(n, 0), p, time);
+                app.activate(AddDockApp, p, time);
+            }
+            4 => {
+                if app.options.widgets.len() != 4
+                    || !app.views.is_empty()
+                    || !matches!(face(app, 4), Face::Calendar(Some(_)))
+                    || !matches!(face(app, 3), Face::Cpu(Some(_), true))
+                {
+                    return false;
+                }
+                assert!(matches!(face(app, 1), Face::Clock(Some(_))));
+                assert!(matches!(face(app, 2), Face::Timer(3, false)));
+                for ticking in [true, false, true] {
+                    app.activate(Pin(n, 2), p, time);
+                    assert!(matches!(face(app,2), Face::Timer(3,state) if state==ticking));
+                }
+                println!("PASS four built-in DockApps, CPU sample, timer start, pause and resume");
+                app.activate(FoldDock, p, time);
+                self.next = time + 3400;
+            }
+            5 => {
+                let timeout = app.instrument_timeout().unwrap();
+                assert!(timeout > std::time::Duration::from_secs(1));
+                println!("PASS folded Dock wakes only for timer expiry");
+            }
+            6 => {
+                if time < self.next && !matches!(face(app, 2), Face::Timer(0, false)) {
+                    return false;
+                }
+                assert!(matches!(face(app, 2), Face::Timer(0, false)));
+                assert!(app.instrument_timeout().is_none());
+                assert!(app.notice_timeout().is_some());
+                app.activate(ExpandDock, p, time);
+            }
+            7 => {
+                assert!(app.instrument_timeout().is_some());
+                for i in 1..=4 {
+                    app.stop_dockapp(n, &app.shell.pins.0[n][i].clone());
+                }
+                assert!(app.options.widgets.values().all(|w| !w.active));
+                app.start_login_dockapps();
+                assert!(app.options.widgets.values().all(|w| w.active));
+                assert!(matches!(face(app, 2), Face::Timer(3, true)));
+                println!("PASS built-in DockApp login handler");
+                for i in (1..=4).rev() {
+                    app.activate(PinMenu(n, i), p, time);
+                    app.activate(Unpin, p, time);
+                }
+                assert!(app.options.widgets.is_empty());
+                println!("PASS timer expiry, notification, idle suspension and cleanup");
+                return true;
+            }
+            _ => unreachable!(),
+        }
+        app.dirty = true;
+        self.stage += 1;
+        false
+    }
+}
+
+impl Check {
+    fn external_picker(&mut self, app: &mut App, time: u32) -> bool {
+        use shell::Control::*;
+        let n = pins::GLOBAL;
+        let p = Pos::from((app.shell.size.w - 34, 34));
+        let point = Point::from((300., 300.));
+        match self.stage {
+            0 => {
+                app.activate(PinMenu(n, 0), p, time);
+                app.activate(AddDockApp, p, time);
+            }
+            1 => {
+                if !app.views.is_empty() || app.shell.pins.0[n].len() < 2 {
+                    return false;
+                }
+                let id = &app.shell.pins.0[n][1];
+                assert!(!app.options.running(n, id));
+                assert!(!app.options.get(n, id).autostart);
+                app.activate(Pin(n, 1), p, time);
+                assert!(app.picker.is_some());
+                app.pointer_motion(point, time);
+            }
+            2 => {
+                let id = &app.shell.pins.0[n][1];
+                if !app
+                    .options
+                    .image(n, id)
+                    .is_some_and(|image| image.format() == cairo::Format::Rgb24)
+                {
+                    return false;
+                }
+                app.button(point, RIGHT, ButtonState::Pressed, time);
+                app.button(point, RIGHT, ButtonState::Released, time);
+                assert!(app.picker.is_none() && !app.clipboard.test_color());
+                app.activate(Pin(n, 1), p, time);
+                app.pointer_motion(point, time);
+            }
+            3 => {
+                app.button(point, LEFT, ButtonState::Pressed, time);
+                app.button(point, LEFT, ButtonState::Released, time);
+            }
+            4 => {
+                if !app.clipboard.test_color() {
+                    app.dirty = true;
+                    return false;
+                }
+                assert!(app.picker.is_none());
+                app.activate(PinMenu(n, 1), p, time);
+                app.activate(StopDockApp, p, time);
+                assert!(!app.options.running(n, &app.shell.pins.0[n][1]));
+                app.activate(PinMenu(n, 1), p, time);
+                app.activate(Unpin, p, time);
+                println!(
+                    "PASS external DockApp discovery, explicit launch, cancel, color copy and stop"
+                );
+                return true;
+            }
+            _ => unreachable!(),
+        }
+        self.stage += 1;
+        app.dirty = true;
         false
     }
 }

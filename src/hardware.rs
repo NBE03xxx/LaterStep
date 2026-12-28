@@ -463,3 +463,259 @@ pub(super) fn indicator(
     plate(cr, 5., 5., 56., 8., 2.);
     cr.restore().unwrap();
 }
+
+pub(super) fn instrument(cr: &Context, face: crate::instruments::Face, width: i32) {
+    use crate::instruments::Face;
+    let small = width < 48;
+    let steel = &[
+        (0., 0xfff9e6),
+        (0.19, 0x8d989c),
+        (0.48, 0xd2d5ce),
+        (0.85, 0x62696b),
+        (1., 0x252a2d),
+    ];
+    let circle = |x, y, r| {
+        cr.arc(x, y, r, 0., TAU);
+        cr.fill().unwrap();
+    };
+    let line = |x, y, u, v, weight, c| {
+        color(cr, c);
+        cr.set_line_width(weight);
+        cr.move_to(x, y);
+        cr.line_to(u, v);
+        cr.stroke().unwrap();
+    };
+    let text = |value: &str, y, size, c| {
+        color(cr, c);
+        cr.select_font_face(
+            "DejaVu Sans Mono",
+            cairo::FontSlant::Normal,
+            cairo::FontWeight::Bold,
+        );
+        cr.set_font_size(size);
+        let e = cr.text_extents(value).unwrap();
+        cr.move_to(34. - e.width() / 2. - e.x_bearing(), y);
+        cr.show_text(value).unwrap();
+    };
+    let hand = |turn: f64, length: f64, weight, c| {
+        let (x, y) = (turn * TAU).sin_cos();
+        line(
+            34. - x * 3.,
+            34. + y * 3.,
+            34. + x * length,
+            34. - y * length,
+            weight,
+            c,
+        );
+    };
+    cr.save().unwrap();
+    cr.set_line_cap(cairo::LineCap::Round);
+    if let Face::Calendar(date) = face {
+        calendar(cr, date, small);
+    } else if let Face::Clock(time) = face {
+        cr.set_source_rgba(0., 0., 0., 0.48);
+        circle(35., 36., 30.);
+        metal(cr, 4., 60., steel);
+        circle(34., 34., 30.);
+        color(cr, 0x222830);
+        circle(34., 34., 27.);
+        metal(
+            cr,
+            8.,
+            52.,
+            &[(0., 0xb9b9af), (0.18, 0xfffbee), (1., 0xd5ccad)],
+        );
+        circle(34., 34., 25.);
+        for i in 0..60 {
+            if i % 5 != 0 && (small || width < 68) {
+                continue;
+            }
+            let (x, y) = (i as f64 * TAU / 60.).sin_cos();
+            let r = if i % 15 == 0 {
+                17.
+            } else if i % 5 == 0 {
+                19.
+            } else {
+                21.5
+            };
+            line(
+                34. + x * r,
+                34. - y * r,
+                34. + x * 23.,
+                34. - y * 23.,
+                if i % 5 == 0 { 2. } else { 0.7 },
+                0x333334,
+            );
+        }
+        if let Some(m) = time {
+            hand(m as f64 / 720., 13., 4.5, 0x1d2532);
+            hand(m as f64 / 60., 19., 2.6, 0x1d2532);
+            color(cr, 0xac361c);
+            circle(34., 34., 2.6);
+        }
+    } else {
+        cr.set_source_rgba(0., 0., 0., 0.48);
+        plate(cr, 5., 9., 60., 54., 5.);
+        metal(cr, 6., 54., steel);
+        plate(cr, 4., 6., 60., 54., 5.);
+        color(cr, 0x12181c);
+        plate(cr, 7., 9., 54., 47., 3.);
+        metal(
+            cr,
+            10.,
+            45.,
+            &[(0., 0x0a1015), (0.55, 0x273438), (1., 0x10191f)],
+        );
+        plate(cr, 8., 10., 52., 45., 2.);
+        match face {
+            Face::Timer(s, ticking) => {
+                let ink = if s == 0 {
+                    0xff714e
+                } else if ticking {
+                    0x9ffaaf
+                } else {
+                    0xffcf69
+                };
+                if small {
+                    text(&format!("{:02}", s / 60), 31., 24., ink);
+                    text(&format!("{:02}", s % 60), 52., 24., ink);
+                } else {
+                    text("TIMER", 21., 9., 0xc5cfd1);
+                    text(&format!("{:02}:{:02}", s / 60, s % 60), 40., 16., ink);
+                    for i in 0..12 {
+                        color(cr, if i * 5 < s % 60 { ink } else { 0x445052 });
+                        plate(cr, 11. + 4. * i as f64, 46., 2.5, 4., 0.5);
+                    }
+                }
+            }
+            Face::Cpu(percent, _) => {
+                if !small {
+                    for i in 0..=16 {
+                        let (x, y) = ((i as f64 - 8.) * 0.112).sin_cos();
+                        let r = if i % 4 == 0 { 22. } else { 25. };
+                        line(
+                            34. + x * r,
+                            42. - y * r,
+                            34. + x * 28.,
+                            42. - y * 28.,
+                            1.6,
+                            if i >= 13 { 0xff7551 } else { 0xdddcc0 },
+                        );
+                    }
+                    if let Some(v) = percent {
+                        let (x, y) = ((v as f64 - 50.) * 0.018).sin_cos();
+                        line(34., 39., 34. + x * 25., 42. - y * 25., 1.8, 0xff9f43);
+                    }
+                    color(cr, 0xb5b6ad);
+                    circle(34., 38., 2.5);
+                } else {
+                    text("CPU", 27., 15., 0xdddcc0);
+                }
+                let value = percent.map_or_else(|| "---".into(), |v| format!("{v}%"));
+                text(&value, 53., if small { 20. } else { 14. }, 0xa6eed7);
+            }
+            _ => unreachable!(),
+        }
+    }
+    if matches!(
+        face,
+        Face::Calendar(None) | Face::Clock(None) | Face::Cpu(_, false) | Face::Timer(_, false)
+    ) {
+        color(cr, 0x1e242a);
+        circle(54., 54., 9.);
+        color(cr, 0xffc458);
+        cr.move_to(51., 49.);
+        cr.line_to(59., 54.);
+        cr.line_to(51., 59.);
+        cr.fill().unwrap();
+    }
+    cr.restore().unwrap();
+}
+
+// A tear-off paper pad, with steel binding rings and an exposed page edge.
+fn calendar(cr: &Context, date: Option<(i32, i32, i32)>, small: bool) {
+    cr.set_source_rgba(0., 0., 0., 0.5);
+    plate(cr, 8., 10., 55., 54., 3.);
+    for i in (0..=2).rev() {
+        color(cr, 0x756b56);
+        plate(cr, 6., 8. + i as f64 * 2., 55., 51., 2.);
+        color(cr, 0xdad1b9);
+        plate(cr, 6., 8. + i as f64 * 2., 55., 50., 2.);
+    }
+    metal(
+        cr,
+        19.,
+        39.,
+        &[(0., 0xafa794), (0.14, 0xfffdf2), (1., 0xede5d0)],
+    );
+    plate(cr, 6., 18., 55., 40., 1.);
+    metal(
+        cr,
+        6.,
+        16.,
+        &[(0., 0xe67453), (0.22, 0xc93728), (1., 0x831d19)],
+    );
+    plate(cr, 6., 6., 55., 16., 2.);
+    for x in [13., 54.] {
+        color(cr, 0x561a14);
+        plate(cr, x - 3., 9., 6., 6., 3.);
+        metal(
+            cr,
+            3.,
+            10.,
+            &[(0., 0x323b47), (0.28, 0xffffff), (1., 0x707881)],
+        );
+        plate(cr, x - 2., 3., 4., 10., 2.);
+    }
+    let Some((month, day, weekday)) = date else {
+        return;
+    };
+    let en = crate::i18n::language() == "en";
+    let month = if en {
+        [
+            "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+        ][month as usize - 1]
+            .to_string()
+    } else {
+        format!("{month}月")
+    };
+    let week = if en {
+        ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+    } else {
+        [
+            "月曜日",
+            "火曜日",
+            "水曜日",
+            "木曜日",
+            "金曜日",
+            "土曜日",
+            "日曜日",
+        ]
+    };
+    let ink = match weekday {
+        6 => 0x235295,
+        7 => 0xb9251c,
+        _ => 0x19212a,
+    };
+    let label = |s: &str, y: f64, size: i32, c| {
+        let layout = super::functions::create_layout(cr);
+        layout.set_font_description(Some(&super::pango::FontDescription::from_string(&format!(
+            "Sans Bold {size}px"
+        ))));
+        layout.set_text(s);
+        let (w, h) = layout.pixel_size();
+        color(cr, c);
+        cr.move_to((34. - w as f64 / 2.).round(), (y - h as f64 / 2.).round());
+        super::functions::show_layout(cr, &layout);
+    };
+    label(&month, 14., 12, 0xfff9eb);
+    label(
+        &day.to_string(),
+        if small { 40. } else { 34. },
+        if small { 32 } else { 25 },
+        ink,
+    );
+    if !small {
+        label(week[weekday as usize - 1], 51., 11, ink);
+    }
+}

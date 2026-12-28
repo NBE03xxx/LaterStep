@@ -1,0 +1,5 @@
+[DockApp]
+API = 1
+Name = "Click Counter"
+Version = "1.0"
+Exec = "./counter"

@@ -6,7 +6,7 @@ use pangocairo::pango;
 #[path = "palette.rs"]
 pub mod palette;
 
-const STYLE_LEN: usize = 15;
+const STYLE_LEN: usize = 17;
 const KEYS: [&str; STYLE_LEN] = [
     "Mode",
     "Theme",
@@ -21,6 +21,8 @@ const KEYS: [&str; STYLE_LEN] = [
     "DarkPinPalette",
     "LightPinPalette",
     "PinFill",
+    "DarkAccent",
+    "LightAccent",
     "IconSize",
     "TextScale",
 ];
@@ -38,6 +40,8 @@ const DEFAULTS: [&str; STYLE_LEN] = [
     "classic",
     "classic",
     "vertical",
+    "286e99",
+    "794fa0",
     "68",
     "100",
 ];
@@ -51,11 +55,12 @@ pub struct Style {
     pub icons: String,
     pub cursor: String,
     pub pixels: i32,
-    pub dark_palette: &'static palette::Palette,
-    pub light_palette: &'static palette::Palette,
+    pub dark_palette: palette::Palette,
+    pub light_palette: palette::Palette,
+    pub accents: [u32; 2],
     pub gradient: bool,
-    pub dark_pin: Option<&'static palette::Palette>,
-    pub light_pin: Option<&'static palette::Palette>,
+    pub dark_pin: Option<palette::Palette>,
+    pub light_pin: Option<palette::Palette>,
     pub pin_fill: &'static str,
     pub icon_size: i32,
     pub text_scale: i32,
@@ -67,6 +72,14 @@ impl Style {
         font
     }
 
+    pub fn custom_ink(&self) -> Option<u32> {
+        let p = if self.dark {
+            self.dark_palette
+        } else {
+            self.light_palette
+        };
+        (p.id == "custom").then(|| palette::ink(self.colors()[0]))
+    }
     pub fn colors(&self) -> [u32; 6] {
         if self.dark {
             self.dark_palette.dark
@@ -83,7 +96,7 @@ impl Style {
     }
 
     fn parse(values: [&str; STYLE_LEN]) -> Option<Self> {
-        let [mode, theme, font, size, icons, cursor, pixels, dark, light, gradient, dark_pin, light_pin, pin_fill, icon_size, text_scale] =
+        let [mode, theme, font, size, icons, cursor, pixels, dark, light, gradient, dark_pin, light_pin, pin_fill, dark_accent, light_accent, icon_size, text_scale] =
             values;
         let icon_size: i32 = icon_size.parse().ok()?;
         if icon_size != 68 && (!(24..=256).contains(&icon_size) || icon_size % 8 != 0) {
@@ -97,9 +110,20 @@ impl Style {
         }) {
             return None;
         }
+        let accents = [
+            palette::parse_rgb(dark_accent)?,
+            palette::parse_rgb(light_accent)?,
+        ];
+        let lookup = |id: &str| {
+            if id == "custom" {
+                Some(palette::custom(accents))
+            } else {
+                palette::find(id).copied()
+            }
+        };
         let pin = |id: &str| match id {
             "classic" => Some(None),
-            _ => palette::find(id).map(Some),
+            _ => lookup(id).map(Some),
         };
         Some(Self {
             dark_pin: pin(dark_pin)?,
@@ -112,8 +136,9 @@ impl Style {
                 "light" => false,
                 _ => return None,
             },
-            dark_palette: palette::find(dark)?,
-            light_palette: palette::find(light)?,
+            accents,
+            dark_palette: lookup(dark)?,
+            light_palette: lookup(light)?,
             icon_size,
             text_scale: text_scale
                 .parse()
@@ -143,6 +168,8 @@ impl Style {
             self.dark_pin.map_or("classic", |p| p.id).into(),
             self.light_pin.map_or("classic", |p| p.id).into(),
             self.pin_fill.into(),
+            format!("{:06x}", self.accents[0]),
+            format!("{:06x}", self.accents[1]),
             self.icon_size.to_string(),
             self.text_scale.to_string(),
         ]
@@ -330,9 +357,9 @@ fn palette_settings_round_trip_and_validate() {
                 next.style.dark = dark;
                 next.style.gradient = gradient;
                 if dark {
-                    next.style.dark_palette = p;
+                    next.style.dark_palette = *p;
                 } else {
-                    next.style.light_palette = p;
+                    next.style.light_palette = *p;
                 }
                 assert_eq!(next.style.colors(), if dark { p.dark } else { p.light });
                 assert_eq!(original.edited(&next.wire()), Some(next.clone()));
@@ -373,4 +400,34 @@ fn migrate_scheduled_appearance() {
     d.write(&file);
     assert_eq!(file.string("Appearance", "Mode").unwrap(), "dark");
     assert!(!file.has_key("Appearance", "SettingsMode").unwrap());
+}
+
+#[test]
+fn custom_palette_modes_and_pins() {
+    let file = KeyFile::new();
+    for (key, value) in [
+        ("DarkPalette", "custom"),
+        ("LightPalette", "custom"),
+        ("DarkAccent", "FFEC44"),
+        ("LightAccent", "220044"),
+        ("LightPinPalette", "custom"),
+    ] {
+        file.set_string("Appearance", key, value);
+    }
+    let mut design = Design::load(&file).unwrap();
+    assert_eq!(design.style.custom_ink(), Some(0));
+    assert_eq!(design.style.pin_colors(), palette::tile_colors(true));
+    design.style.dark = false;
+    assert_eq!(design.style.custom_ink(), Some(0xffffff));
+    assert_eq!(
+        design.style.pin_colors(),
+        palette::custom([0xffec44, 0x220044]).pin_colors(false)
+    );
+    assert_eq!(design.edited(&design.wire()), Some(design.clone()));
+    design.write(&file);
+    assert_eq!(Design::load(&file).unwrap(), design);
+    for invalid in ["123", "+12345", "12345g", "ff000000", "１２３"] {
+        file.set_string("Appearance", "DarkAccent", invalid);
+        assert!(Design::load(&file).is_err());
+    }
 }

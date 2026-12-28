@@ -2,9 +2,25 @@
 
 [English](#english) · [導入と削除](gdm.md) · [設定の復元対象](session.md#設定の退避と復元)
 
-この手順は 0.1.0 の `scripts/session-update.py` を使用します。公開済みの beta.1 にこのスクリプトはありません。新旧両方のソースを別々の場所に展開してください。**同じ場所で再ビルドすると旧版の deb が上書きされます。**
+この手順は 0.1.0 以降の `scripts/session-update.py` を使用します。公開済みの beta.1 にこのスクリプトはありません。新旧両方のソースを別々の場所に展開してください。**同じ場所で再ビルドすると旧版の deb が上書きされます。**
 
 ## 更新前
+
+0.2.0 の配布用 deb を使う場合、下記の新版ビルドに代えて[6点の確認](install-0.2.0.md)を行い、そのフォルダーで以下を実行してください。以降は展開した LaterStep フォルダー内で進めます。旧版の退避は同じです。
+
+For the 0.2.0 distribution deb, [verify all six files](install-0.2.0.md#english) first. Run the following in that directory instead of building the new package. Continue from the extracted LaterStep directory and keep your old package.
+
+```bash
+(
+  set -eu
+  test ! -e LaterStep
+  tar -xf LaterStep.tar.gz
+  mkdir LaterStep/target
+  cp laterstep-session_0.2.0_amd64.deb LaterStep/target/laterstep-session.deb
+  cd LaterStep/target
+  sha256sum laterstep-session.deb >laterstep-session.deb.sha256
+)
+```
 
 1. 導入時に自分で作った旧版の `target` を保存します。`laterstep-session.deb` と `laterstep-session.deb.sha256` の両方が必要です。例では旧版のソースを `~/LaterStep-old` とします。旧版がなければ、この手順では元のパッケージに戻せません。
 2. 新版の[署名を確認](signing.md)し、別の場所で[ビルド](gdm.md#導入)します。以降は新版のソースの最上位で操作します。保存先には自分だけが使う新しいディレクトリを指定してください。取得元の分からない deb や設定を使わないでください。
@@ -54,7 +70,7 @@ python3 -I scripts/session-update.py restore "$HOME/LaterStep-rollback" --confir
 
 ## English
 
-Use the commands above in order from the newer source tree. The helper is included in 0.1.0. Keep the original locally built deb and its checksum in a separate directory (here, `~/LaterStep-old/target`) before building a new package. Verify the [source](signing.md) and [build](gdm.en.md) separately.
+Use the commands above in order from the newer source tree. The helper is included from 0.1.0 onward. Keep the original locally built deb and its checksum in a separate directory (here, `~/LaterStep-old/target`) before building a new package. Verify the [source](signing.md) and [build](gdm.en.md) separately.
 
 Save your work, finish or cancel pending restores, sign out of LaterStep and sign into Ubuntu as the same user. Run **prepare** without sudo. Choose a fresh private destination. It saves the previous package and eight settings files, including pin layout, appearance, workspaces and input. Per-pin commands, display modes, image files and documents are excluded. Back up each user's settings separately. Only proceed if preparation succeeds.
 

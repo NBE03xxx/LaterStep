@@ -96,12 +96,37 @@ def exercise():
         view.design.gradient.set_active(False)
         view.themes.load()
         assert view.design.values() == view.saved_design
+        d = view.design
+        d.hex.set_text("#F9Dc52")
+        d.inputs[0].set_active_id("light")
+        d.swatch.set_rgba(color("220044"))
+        d.swatch.emit("color-set")
+        assert d.style()[7:9] == ("custom", "custom")
+        assert d.style()[13:15] == ("f9dc52", "220044")
+        d.pin_choices["dark"].set_active_id("custom")
+        view.themes.name.set_text("配色")
+        view.themes.store()
+        d.select(view.saved_design)
+        view.themes.load()
+        assert d.style()[7:9] == ("custom", "custom")
+        assert d.style()[10] == "custom"
+        assert d.style()[13:15] == ("f9dc52", "220044")
+        view.themes.choices.set_active_id("試験")
+        view.themes.load()
+        assert view.design.values() == view.saved_design
+        print("PASS custom color theme and restoration", file=sys.stderr)
         # Older themes must preserve the current pin settings and missing text scale.
         path = view.themes.folder / "試験.json"
         original = list(view.saved_design)
         view.design.pin_choices["dark"].set_active_id("forest")
         view.design.pin_fill.set_active_id("horizontal")
         previous = original.copy()
+        path.write_text(json.dumps(original[:13]+original[15:]), encoding="utf-8")
+        view.design.hex.set_text("#02a1bc")
+        view.themes.load()
+        assert view.design.style()[13] == "02a1bc" and view.design.style()[7] == "teal"
+        view.design.select(original)
+        del previous[13:15]
         previous.insert(13, "auto")
         previous[0] = "auto"
         path.write_text(json.dumps(previous), encoding="utf-8")
@@ -113,7 +138,7 @@ def exercise():
             legacy = original.copy()
             if omit_scale:
                 del legacy[len(STYLE_DEFAULT)-1]
-            del legacy[10:13]
+            del legacy[10:15]
             path.write_text(json.dumps(legacy), encoding="utf-8")
             view.design.gradient.set_active(False)
             view.themes.load()
@@ -123,7 +148,7 @@ def exercise():
         view.themes.load()
         assert view.design.values() == view.saved_design
         view.tabs[0].set_active(True)
-        assert view.values() == ("overlap", "pressure", "none", "true")
+        assert view.values() == ("overlap", "pressure", "none", "true", "false", "modern")
         view.tabs[6].set_active(True)
         view.positions[0][0].set_active_id("left")
         view.positions[0][1].set_value(25)
@@ -134,9 +159,9 @@ def exercise():
         view.tabs[0].set_active(True)
         view.buttons["always"].set_active(True)
     elif step == "auto":
-        assert view.saved == ("always", "pressure", "none", "true")
+        assert view.saved == ("always", "pressure", "none", "true", "false", "modern")
         view.buttons["clip"].set_active(False)
-        assert view.values() == ("overlap", "pressure", "dock,running", "true")
+        assert view.values() == ("overlap", "pressure", "dock,running", "true", "false", "modern")
         view.revert.emit("clicked")
         assert view.checked() == set(PANELS)
         view.buttons["auto"].set_active(True)
@@ -144,8 +169,15 @@ def exercise():
         view.buttons["dwell"].set_active(True)
         view.corner.set_active(False)
     elif step == "maximized":
-        assert view.saved == ("auto", "dwell", "none", "false")
+        assert view.saved == ("auto", "dwell", "none", "false", "false", "modern")
         view.tabs[0].set_active(True)
+        view.menu_style.set_active_id("classic")
+        view.group_minimized.set_active(True)
+        view.revert.emit("clicked")
+        assert view.menu_style.get_active_id() == "modern"
+        assert not view.group_minimized.get_active()
+        view.menu_style.set_active_id("classic")
+        view.group_minimized.set_active(True)
         view.buttons["maximized"].set_active(True)
     elif step in PANELS:
         view.tabs[2].set_active(True)
@@ -179,6 +211,9 @@ def exercise():
         page.apps["Nextcloud"].set_active(True)
     elif step == "style":
         view.tabs[4].set_active(True)
+        appearance = view.stack.get_child_by_name("外観")
+        assert view.menu_style.get_parent() == appearance.get_first_child().get_next_sibling()
+        assert not view.menu_style.is_ancestor(view.stack.get_child_by_name("背景"))
         d = view.design
         english = bool(os.environ.get("LATERSTEP_MESSAGES"))
         assert view.win.get_title() == ("Desktop Settings" if english else "デスクトップ設定")
@@ -189,7 +224,11 @@ def exercise():
         assert d.choices["teal"].get_label() == ("Teal" if english else "ティール")
         assert view.indicators.controls["Volume"][1].get_label() == ("Volume" if english else "音量")
         assert d.inputs[0].get_selected_item().get_string() == ("Dark" if english else "ダーク")
-        assert d.style() == STYLE_DEFAULT and len(d.choices) == 5
+        assert d.style() == STYLE_DEFAULT and len(d.choices) == 6
+        d.hex.set_text("#xyz")
+        assert not view.save.get_sensitive() and view.revert.get_sensitive()
+        view.revert.emit("clicked")
+        assert not d.invalid_accent
         assert d.icon_size.set_active_id("48") and view.save.get_sensitive()
         view.revert.emit("clicked")
         assert d.style() == STYLE_DEFAULT and not view.save.get_sensitive()
@@ -217,12 +256,22 @@ def exercise():
         for mode, key in (("dark", "graphite"), ("light", "bordeaux")):
             d.inputs[0].set_active_id(mode)
             assert d.choices[key].get_active() and not d.gradient.get_active()
+        d.inputs[0].set_active_id("dark")
+        d.hex.set_text("ffec44")
+        d.inputs[0].set_active_id("light")
+        d.hex.set_text("#220044")
+        d.pin_choices["light"].set_active_id("custom")
         view.design.inputs[3].set_value(12)
         view.design.inputs[6].set_value(32)
         d.text_scale.set_text("127")
         assert view.save.get_sensitive() and d.style()[-1] == "127"
     elif step == "wall":
-        assert view.saved_design[10:13] == ("navy", "forest", "diagonal")
+        assert view.saved_design[10:13] == ("navy", "custom", "diagonal")
+        assert view.design.ink == {"dark": (0,0,0), "light": (1,1,1)}
+        assert view.saved_design[13:15] == ("ffec44", "220044")
+        view.tabs[14].set_active(True)
+        assert view.extra["窓の装飾"].sample.get_child_by_name("maker").get_paintable() is not None
+        print("PASS custom palette preview and save", file=sys.stderr)
         assert view.saved_design[0] == "light" and view.saved_design[len(STYLE_DEFAULT)-2:len(STYLE_DEFAULT)] == ("80", "127")
         view.tabs[5].set_active(True)
         d = view.design
@@ -235,6 +284,26 @@ def exercise():
         d.path = os.path.abspath("docs/preferences.png")
         d.mode.set_active_id("fit")
         assert d.pix and d.walls[1].startswith("fit|")
+        prior = d.values()
+        colors = wallpaper_colors(d.pix)
+        assert 1 < len(colors) <= 5
+        for line in d.suggestions:
+            assert line.get_first_child().get_tooltip_text() == "#" + colors[0].upper()
+        d.suggestions[1].get_first_child().emit("clicked")
+        assert view.tabs[4].get_active() and d.choices["custom"].get_active()
+        assert d.accents == {"dark": "ffec44", "light": colors[0]}
+        assert d.values()[15:] == prior[15:]
+        d.suggestions[0].get_last_child().emit("clicked")
+        assert d.accents["light"] == colors[-1]
+        d.hex.set_text("#220044")
+        assert d.values() == prior
+        d.scope.set_active(0)
+        assert d.sampled_pix is None
+        d.suggestions[0].get_first_child().emit("clicked")
+        assert view.tabs[5].get_active()
+        d.scope.set_active(1)
+        assert d.sampled_pix is d.pix
+        print("PASS wallpaper color suggestions", file=sys.stderr)
     elif step == "override":
         d = view.design
         assert view.saved_design[len(STYLE_DEFAULT)+1].startswith("fit|")
@@ -351,10 +420,10 @@ def exercise():
     else:
         assert view.saved_layout == "bottom,17,0,left,0,0,right,0,0,0"
         assert view.saved_design[len(STYLE_DEFAULT)+1] == "" and view.saved_design[len(STYLE_DEFAULT)+2].startswith("solid|ac7621|")
-        assert view.saved == ("maximized", "dwell", "running", "false")
+        assert view.saved == ("maximized", "dwell", "running", "false", "true", "classic")
         view.reset.emit("clicked")
         assert view.design.style() == STYLE_DEFAULT
-        assert view.values() == ("overlap", "pressure", "none", "true")
+        assert view.values() == ("overlap", "pressure", "none", "true", "false", "modern")
         view.revert.emit("clicked")
         assert view.values() == view.saved
         assert view.design.values() == view.saved_design

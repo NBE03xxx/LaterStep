@@ -46,6 +46,16 @@ else:
     print("Additional notices include bundled subcomponents and protocol XML credits.")
     print("MPL-2.0: option-ext source is included below with its original manifest.\n")
 
+# These fixed source files carry additional notices outside LICENSE files.
+# Check the identifying line instead of silently truncating an updated notice.
+headers = {
+    ("cursor-icon", "src/lib.rs"): (34, 101, "END OF W3C SHORT NOTICE"),
+    ("winit", "src/keyboard.rs"): (3, 70, "END OF W3C SHORT NOTICE"),
+    ("futures-channel", "src/mpsc/queue.rs"): (1, 26, "*/"),
+    ("xkbcommon", "src/xkb/keysyms.rs"): (1, 47, "*/"),
+    ("xkeysym", "src/lib.rs"): (1203, 1227, "*/"),
+}
+
 for key, package in sorted(packages.items()):
     name, version = key
     label = f"{name} {version}"
@@ -79,6 +89,15 @@ for key, package in sorted(packages.items()):
         print("Supplement only: later upstream LICENSE, not present at the pinned revision")
         print("https://github.com/danielzfranklin/drm-fourcc-rs/blob/bb1b81f184650e1418e1dce512e34071675206d7/LICENSE")
         files["later upstream LICENSE (supplement only)"] = extra / "drm-fourcc-later.txt"
+    if name == "khronos_api":
+        files["api_angle / upstream LICENSE"] = Path("third_party/ANGLE-BSD.txt")
+    for (crate, path), (start, end, marker) in headers.items():
+        if crate != name:
+            continue
+        lines = (directory / path).read_text().splitlines()[start - 1:end]
+        if not lines or marker not in lines[-1] or not any("Copyright" in line for line in lines):
+            sys.exit(f"Review embedded notice: {name}/{path}")
+        texts.setdefault("\n".join(lines), []).append(f"{label} / {path}")
     # Nested notices supplement the crate license, never replace it.
     for f in directory.rglob("*"):
         if f.is_symlink() or not f.is_file():
@@ -87,6 +106,11 @@ for key, package in sorted(packages.items()):
         if (f.parent.name == "LICENSES" or f.name.startswith(("LICENSE", "COPYING", "NOTICE"))
                 or (name == "option-ext" and (path == "Cargo.toml.orig" or path.startswith("src/")))):
             files[path] = f
+        if name in ("input-sys", "gbm-sys") and path.startswith("include/") and path.endswith(".h"):
+            header, sep, _ = f.read_text().partition("*/")
+            if not sep or "Permission is hereby granted" not in header:
+                sys.exit(f"Review embedded notice: {name}/{path}")
+            texts.setdefault(header + sep, []).append(f"{label} / {path}")
         if name.startswith("wayland-") and f.suffix == ".xml":
             credit = ElementTree.parse(f).findtext("copyright")
             if credit:

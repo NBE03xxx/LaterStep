@@ -129,7 +129,10 @@ class DesktopPage:
             for key in list(BUTTON_STYLES)[1:]:
                 if root:
                     path = Path(root) / f"{mode}-{palette}-{key}.png"
-                    self.sample.get_child_by_name(key).set_filename(str(path))
+                    sample = self.sample.get_child_by_name(key)
+                    if palette == "custom":
+                        sample.set_filename(None)
+                    sample.set_filename(str(path))
         if not self.menu or self.apps:
             return
         for app in sorted(Gio.AppInfo.get_all(), key=lambda a: a.get_name().casefold()):
@@ -248,19 +251,23 @@ class ThemePage:
             if path.is_symlink() or not path.is_file() or path.stat().st_size > 131072:
                 raise ValueError
             data = json.loads(path.read_text(encoding="utf-8"))
-            # Drop the obsolete settings-window mode from scheduled themes.
-            if isinstance(data, list) and len(data) == len(old) + 1 and data[13] in ("follow", "auto"):
-                del data[13]
-                if data[0] == "auto":
-                    data[0] = STYLE_DEFAULT[0]
-            # Older themes omitted pin backgrounds and, before that, text scale.
-            if isinstance(data, list) and len(data) in (len(old) - 4, len(old) - 3):
-                data[10:10] = old[10:13]
-                if len(data) == len(old) - 1:
-                    data.insert(len(STYLE_DEFAULT) - 1, old[len(STYLE_DEFAULT) - 1])
+            # Historical records have 15 style fields, before the two accents.
+            previous = len(old) - 2
+            if isinstance(data, list):
+                if len(data) == previous + 1 and data[13] in ("follow", "auto"):
+                    del data[13]
+                    if data[0] == "auto":
+                        data[0] = STYLE_DEFAULT[0]
+                if len(data) in (previous - 4, previous - 3):
+                    data[10:10] = old[10:13]
+                    if len(data) == previous - 1:
+                        data.insert(14, old[16])
+                if len(data) == previous:
+                    data[13:13] = old[13:15]
             if (not isinstance(data, list) or len(data) != len(old)
                     or not all(isinstance(v, str) and all(c.isprintable() for c in v) for v in data)
                     or not all(map(valid_name, data[:len(STYLE_DEFAULT)]))
+                    or not all(re.fullmatch("[0-9a-fA-F]{6}", v) for v in data[13:15])
                     or data[7] not in design.catalog or data[8] not in design.catalog
                     or data[10] not in design.pin_catalog or data[11] not in design.pin_catalog
                     or data[12] not in design.pin_fill.keys):

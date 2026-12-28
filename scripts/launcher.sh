@@ -11,6 +11,9 @@ unset WAYLAND_DISPLAY WAYLAND_SOCKET LATERSTEP_SESSION IBUS_ADDRESS IBUS_ADDRESS
 mkdir -m700 "$work/run"
 mkdir -p "$work/config/laterstep" "$work/config/mozc" "$work/data/applications"
 printf '[Input]\nMethod=mozc\n[Desktop]\nFirst=ls-test-a;ls-test-b;\n[Appearance]\nTextScale=120\n' >"$work/config/laterstep/appearance.ini"
+if [[ ${1:-} == classic ]]; then
+    printf 'MenuStyle=classic\n' >>"$work/config/laterstep/appearance.ini"
+fi
 for id in a b; do
     name=Terminal
     if [[ $id == a ]]; then name=日本語; fi
@@ -23,6 +26,11 @@ if [[ -z ${LATERSTEP_LAUNCHER_BENCH:-} ]]; then
         printf '[Desktop Entry]\nType=Application\nName=Excluded\n%s\nExec=/usr/bin/true\n' "$field" >"$work/data/applications/ls-excluded-${field%%=*}.desktop"
     done
     printf 'OnlyShowIn=LaterStep;\nComment=LaterStepSearchProbe\n' >>"$work/data/applications/ls-test-a.desktop"
+fi
+if [[ ${1:-} == catalog ]]; then
+    export LATERSTEP_TEST_ENTRY="$work/data/applications/ls-test-catalog.desktop"
+else
+    unset LATERSTEP_TEST_ENTRY
 fi
 export LATERSTEP_SMOKE=1 LATERSTEP_LAUNCHER_TEST=1
 xvfb-run -a -s '-screen 0 1600x1000x24' dbus-run-session -- timeout 18s target/laterstep-smoke

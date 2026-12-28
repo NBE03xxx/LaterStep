@@ -1,4 +1,5 @@
 //! One 24-unit drawing for compositor decorations, GTK and the settings preview.
+use crate::design::palette::blend;
 use cairo::Context;
 use std::{fs, path::Path};
 
@@ -35,14 +36,6 @@ const BUTTONS: [(Button, &str); 4] = [
     (Button::Close, "close"),
 ];
 
-fn blend(a: u32, b: u32, percent: u32) -> u32 {
-    [0, 8, 16].into_iter().fold(0, |rgb, shift| {
-        let x = (a >> shift) & 255u32;
-        let y = (b >> shift) & 255u32;
-        rgb | (((x * (100 - percent) + y * percent + 50) / 100) << shift)
-    })
-}
-
 #[derive(Clone, Copy)]
 pub struct Finish {
     face: u32,
@@ -62,7 +55,11 @@ impl Finish {
             face,
             edge: blend(face, light, if dark { 58 } else { 85 }),
             shadow: blend(base, shadow, 80),
-            ink: if dark { 0xffffff } else { blend(shadow, 0, 70) },
+            ink: if dark || crate::design::palette::luminance(face) < 0.22 {
+                crate::design::palette::ink(face)
+            } else {
+                blend(shadow, 0, 70)
+            },
         }
     }
 }
@@ -162,19 +159,23 @@ fn png(path: &Path, style: Style, buttons: &[Button], finish: Finish) -> Result<
 pub fn previews() -> Result<tempfile::TempDir> {
     let dir = tempfile::tempdir()?;
     for palette in crate::design::palette::ALL {
-        for (mode, colors) in [("dark", palette.dark), ("light", palette.light)] {
-            let finish = Finish::new(colors, mode == "dark", true);
-            for key in ["maker", "next", "flat", "color"] {
-                png(
-                    &dir.path().join(format!("{mode}-{}-{key}.png", palette.id)),
-                    Style::parse(key),
-                    &BUTTONS.map(|(b, _)| b),
-                    finish,
-                )?;
-            }
-        }
+        preview(dir.path(), palette)?;
     }
     Ok(dir)
+}
+pub fn preview(dir: &Path, palette: &crate::design::palette::Palette) -> Result<()> {
+    for (mode, colors) in [("dark", palette.dark), ("light", palette.light)] {
+        let finish = Finish::new(colors, mode == "dark", true);
+        for key in ["maker", "next", "flat", "color"] {
+            png(
+                &dir.join(format!("{mode}-{}-{key}.png", palette.id)),
+                Style::parse(key),
+                &BUTTONS.map(|(b, _)| b),
+                finish,
+            )?;
+        }
+    }
+    Ok(())
 }
 
 // GTK 4 paints the symbolic glyph on the image child. Keep the actual
@@ -340,18 +341,10 @@ mod tests {
 
     #[test]
     fn glyphs_contrast_with_active_and_inactive_faces() {
-        fn luminance(rgb: u32) -> f64 {
-            let [r, g, b] = [16, 8, 0].map(|s| {
-                let x = ((rgb >> s) & 255u32) as f64 / 255.;
-                if x <= 0.04045 {
-                    x / 12.92
-                } else {
-                    ((x + 0.055) / 1.055).powf(2.4)
-                }
-            });
-            0.2126 * r + 0.7152 * g + 0.0722 * b
-        }
-        for palette in crate::design::palette::ALL {
+        use crate::design::palette::luminance;
+        let custom = [0, 0xffffff, 0x777777, 0x110033, 0xffff00]
+            .map(|base| crate::design::palette::custom([base, base]));
+        for palette in crate::design::palette::ALL.iter().chain(&custom) {
             for (dark, colors) in [(true, palette.dark), (false, palette.light)] {
                 let active = Finish::new(colors, dark, true);
                 let inactive = Finish::new(colors, dark, false);

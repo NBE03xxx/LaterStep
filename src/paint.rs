@@ -326,6 +326,7 @@ impl Label {
                 cr.rectangle(2.5, 2.5, (w - 6) as f64, (h - 6) as f64);
                 cr.stroke().unwrap();
             }
+            let pin_width = w;
             let ratio = if square { w as f64 / SIDE as f64 } else { 1. };
             cr.scale(ratio, ratio);
             let w = if square { SIDE } else { w };
@@ -359,6 +360,8 @@ impl Label {
                         true,
                     );
                 }
+            } else if let Some(face) = self.instrument {
+                hardware::instrument(&cr, face, pin_width);
             } else if let Some(item) = self.status {
                 hardware::indicator(style, &cr, item, &self.text);
             } else if let Some((n, folded)) = self.clip {
@@ -415,13 +418,35 @@ impl Label {
                     rect(3, 3, 16, 16);
                     cr.set_source_rgb(0.98, 0.99, 1.);
                     text(style, &cr, &badge.to_string(), 22, 3, 16, true);
+                    if self.group_count > 1 {
+                        let count = if self.group_count > 999 {
+                            "999+".into()
+                        } else {
+                            self.group_count.to_string()
+                        };
+                        let width = 12 + count.len() as i32 * 8;
+                        cr.save().unwrap();
+                        cr.translate((w - width - 3) as f64, 3.);
+                        cr.set_source_rgb(0.12, 0.08, 0.04);
+                        rect(0, 0, width, 18);
+                        cr.set_source_rgb(1., 0.75, 0.32);
+                        rect(1, 1, width - 2, 16);
+                        cr.set_source_rgb(0.12, 0.08, 0.04);
+                        text(style, &cr, &count, width, 0, 18, true);
+                        cr.restore().unwrap();
+                    }
                 } else {
                     cr.set_source_rgb(1., 0.75, 0.32);
                     cr.arc(9., 9., 4., 0., std::f64::consts::TAU);
                     cr.fill().unwrap();
                 }
             } else {
-                if self.active || style.dark {
+                if let Some(ink) = style
+                    .custom_ink()
+                    .filter(|_| self.active && (self.menu || self.use_palette))
+                {
+                    solid(&cr, ink);
+                } else if self.active || style.dark {
                     cr.set_source_rgb(0.98, 0.99, 1.);
                 } else {
                     cr.set_source_rgb(0.08, 0.12, 0.17);
@@ -599,6 +624,8 @@ fn profile_menu() {
             .iter()
             .take(12)
             .map(|app| Label {
+                instrument: None,
+                group_count: 0,
                 button: None,
                 use_palette: false,
                 pin_background: false,
@@ -696,7 +723,7 @@ fn pin_fill_directions_and_scope() {
     };
     let original = pixels(&running, &style);
     assert!(original == pixels(&pin, &style));
-    style.dark_pin = design::palette::find("forest");
+    style.dark_pin = design::palette::find("forest").copied();
     for (fill, across, down) in [
         ("solid", false, false),
         ("vertical", false, true),
@@ -723,9 +750,10 @@ fn text_hints_follow_the_palette_without_menu_transparency() {
         .style;
     let ghost = Tile::icon(Control::Hint, String::new(), 0, String::new(), true);
     assert!(!ghost.label.use_palette);
-    for palette in design::palette::ALL {
-        style.dark_palette = palette;
-        style.light_palette = palette;
+    let custom = design::palette::custom([0xffec44, 0x220044]);
+    for palette in design::palette::ALL.iter().chain([&custom]) {
+        style.dark_palette = *palette;
+        style.light_palette = *palette;
         for dark in [false, true] {
             style.dark = dark;
             for gradient in [false, true] {
@@ -775,4 +803,79 @@ fn icon_pixels_and_clip_hit_regions_share_the_selected_size() {
         file.set_integer("Appearance", "IconSize", n);
         assert!(design::Design::load(&file).is_err());
     }
+}
+
+// Keep a single miniature of the layout for the duration of the selection.
+pub(super) fn column_panel(
+    size: Size<i32, Logical>,
+    selected: i32,
+    scale: i32,
+    style: &design::Style,
+) -> MemoryRenderBuffer {
+    let mut image =
+        cairo::ImageSurface::create(cairo::Format::ARgb32, size.w * scale, size.h * scale).unwrap();
+    let cr = cairo::Context::new(&image).unwrap();
+    cr.scale(scale as f64, scale as f64);
+    let [a, b, c, d, light, shadow] = style.colors();
+    let w = size.w / 3;
+    let h = size.h;
+    let rect = |x: i32, y: i32, width: i32, height: i32, color| {
+        solid(&cr, color);
+        cr.rectangle(x as f64, y as f64, width as f64, height as f64);
+        cr.fill().unwrap();
+    };
+    rect(0, 0, size.w, h, shadow);
+    rect(1, 1, size.w - 3, h - 3, light);
+    rect(2, 2, size.w - 4, h - 4, 0x202830);
+    for i in 0..3 {
+        let x = i * w;
+        let active = i == selected;
+        if active {
+            rect(x + 3, 5, w - 6, h - 10, 0xffca47);
+        }
+        rect(x + 6, 8, w - 12, h - 16, shadow);
+        let (top, bottom) = if active { (a, b) } else { (c, d) };
+        fill_source(
+            &cr,
+            w,
+            h,
+            top,
+            bottom,
+            if style.gradient { "vertical" } else { "solid" },
+        );
+        cr.rectangle((x + 7) as f64, 9., (w - 14) as f64, (h - 18) as f64);
+        cr.fill().unwrap();
+        rect(
+            x + 7,
+            21,
+            w - 14,
+            h - 30,
+            if style.dark { 0x36404a } else { 0xe4e8ed },
+        );
+        rect(x + 7, 20, w - 14, 1, shadow);
+        // A tiny window with a title strip and column number.
+        solid(&cr, if active { 0xffca47 } else { 0x9daaba });
+        if !style.dark {
+            solid(&cr, if active { 0x182430 } else { 0x657381 });
+        }
+        cr.select_font_face("Sans", cairo::FontSlant::Normal, cairo::FontWeight::Bold);
+        cr.set_font_size(24.);
+        let text = (i + 1).to_string();
+        let ext = cr.text_extents(&text).unwrap();
+        cr.move_to(
+            (x + w / 2) as f64 - ext.width() / 2. - ext.x_bearing(),
+            (h / 2 + 6) as f64 - ext.height() / 2. - ext.y_bearing(),
+        );
+        cr.show_text(&text).unwrap();
+    }
+    drop(cr);
+    let pixels = image.data().unwrap();
+    MemoryRenderBuffer::from_slice(
+        &pixels,
+        Fourcc::Argb8888,
+        (size.w * scale, size.h * scale),
+        scale,
+        Transform::Normal,
+        None,
+    )
 }
