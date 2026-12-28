@@ -53,3 +53,11 @@ class GuideLanguages(unittest.TestCase):
                     return re.findall(r"^```(.+?)^```", text, re.M | re.S)
 
                 self.assertEqual(blocks(ja), blocks(en))
+
+    def test_update_accepts_release_package(self):
+        for path in (ROOT / "docs/update.md", ROOT / "docs/update.en.md"):
+            pattern = re.search(r"deb=\$\(awk '\$2 ~ /([^/]+)/", path.read_text())[1]
+            for guide in (ROOT / "docs").glob("install-0.2.*.md"):
+                name = re.search(r"`(laterstep-session_[0-9.]+_amd64\.deb)`", guide.read_text())[1]
+                self.assertRegex(name, pattern)
+            self.assertNotRegex("laterstep-session_0.2.2~local_amd64.deb", pattern)

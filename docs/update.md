@@ -20,7 +20,7 @@
   test ! -e LaterStep
   tar -xf LaterStep.tar.gz
   mkdir LaterStep/target
-  deb=$(awk '$2 ~ /^laterstep-session_0[.]2[.][01]_amd64[.]deb$/ {print $2}' SHA256SUMS)
+  deb=$(awk '$2 ~ /^laterstep-session_0[.]2[.][0-9]+_amd64[.]deb$/ {print $2}' SHA256SUMS)
   test -f "$deb"
   sha256sum --strict -c SHA256SUMS
   cp "$deb" LaterStep/target/laterstep-session.deb
