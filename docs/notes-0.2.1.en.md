@@ -14,4 +14,4 @@ The pin shows the selected color. Hover over a small pin to see the code. Upgrad
 
 ## Installation and upgrades
 
-LaterStep targets Ubuntu 26.04 LTS (amd64) with GDM. Once the release is available, [verify and install the files](install-0.2.1.en.md). Before upgrading, [back up your previous package and settings](update.en.md).
+LaterStep targets Ubuntu 26.04 LTS (amd64) with GDM. [Verify and install the files](install-0.2.1.en.md). Before upgrading, [back up your previous package and settings](update.en.md).

@@ -2,9 +2,9 @@
 
 [日本語](CHANGELOG.md)
 
-## 0.2.1 (unreleased)
+## [0.2.1](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.1) (2026-12-28)
 
-[Release notes](docs/notes-0.2.1.en.md)
+[Release notes](docs/notes-0.2.1.en.md) · [Verify the download](docs/install-0.2.1.en.md)
 
 - Added a built-in Color Picker DockApp. Select a pixel on the screen to copy its color as `#RRGGBB`.
 
@@ -17,7 +17,7 @@
 - Refresh installed applications automatically or press F5.
 - Swap pins, undo the last move or swap, and optionally group, restore and cycle through windows.
 - Choose a classic menu, custom colors or a palette derived from the wallpaper. Snap windows into three columns.
-- Added a clock, calendar, timer, CPU meter, color picker and an external DockApp API.
+- Added four built-in DockApps (clock, calendar, timer and CPU meter) and an external DockApp API with a color picker example you can install manually.
 - Expanded the signature manifest to cover the Ubuntu 26.04 amd64 deb, rebuild kit and corresponding authentication agent sources.
 
 ## [0.1.0](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0) (2026-12-27)

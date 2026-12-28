@@ -11,7 +11,7 @@ For Ubuntu 26.04 LTS (amd64) with GDM.
 - Optionally group windows by application. Click to restore one window at a time, then cycle through open windows.
 - Choose a modern or classic desktop menu and custom colors, or generate suggestions locally from your wallpaper.
 - Drag a window against the top center to choose a column in a three-column layout. Ctrl-drag remains available.
-- Add an analog clock, calendar, timer, CPU meter or color picker. Only install trusted [external DockApps](dockapp-api.en.md), which run with your user privileges.
+- The four built-in DockApps are an analog clock, calendar, timer and CPU meter. You can manually add the color picker as an external example from the source archive. Only install trusted [external DockApps](dockapp-api.en.md), which run with your user privileges.
 
 ## Installation and upgrades
 
