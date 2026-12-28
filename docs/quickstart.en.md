@@ -60,6 +60,6 @@ Choose optional packages according to the features you use. Japanese input uses 
 
 ## Update or remove LaterStep
 
-To update, run `sudo apt install ./laterstep-session.deb` from the folder containing the new package. Sign out and back in.
+Follow the [update instructions](update.md#english) to back up your package and settings, install the new version and sign in again.
 
 To remove LaterStep, return to Ubuntu and run `sudo apt remove laterstep-session`. Your settings normally remain in `~/.config/laterstep`.

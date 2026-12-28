@@ -23,7 +23,7 @@ For the 0.2.0 distribution deb, [verify all six files](install-0.2.0.md#english)
 ```
 
 1. 導入時に自分で作った旧版の `target` を保存します。`laterstep-session.deb` と `laterstep-session.deb.sha256` の両方が必要です。例では旧版のソースを `~/LaterStep-old` とします。旧版がなければ、この手順では元のパッケージに戻せません。
-2. 新版の[署名を確認](signing.md)し、別の場所で[ビルド](gdm.md#導入)します。以降は新版のソースの最上位で操作します。保存先には自分だけが使う新しいディレクトリを指定してください。取得元の分からない deb や設定を使わないでください。
+2. ソースから作る場合は[署名を確認](install-0.2.0.md)し、別の場所で[ビルド](gdm.md#020-をソースからビルドする)まで進め、インストール前にここへ戻ります。以降は新版のソースの最上位で操作します。保存先には自分だけが使う新しいディレクトリを指定してください。取得元の分からない deb や設定を使わないでください。
 3. 作業と設定を保存し、復元予約が残っていないことを確認します。LaterStep からログアウトし、同じユーザーで Ubuntu にログインします。設定を使う各ユーザーで退避し、パッケージの更新は PC ごとに1回行います。
 
 ```bash
@@ -70,7 +70,7 @@ python3 -I scripts/session-update.py restore "$HOME/LaterStep-rollback" --confir
 
 ## English
 
-Use the commands above in order from the newer source tree. The helper is included from 0.1.0 onward. Keep the original locally built deb and its checksum in a separate directory (here, `~/LaterStep-old/target`) before building a new package. Verify the [source](signing.md) and [build](gdm.en.md) separately.
+Use the commands above in order from the newer source tree. The helper is included from 0.1.0 onward. Keep the original locally built deb and its checksum in a separate directory (here, `~/LaterStep-old/target`) before building a new package. For a local build, [verify the files](install-0.2.0.md#english), [build the deb](gdm.en.md#build-020-from-source) in a separate directory and return here before installing it.
 
 Save your work, finish or cancel pending restores, sign out of LaterStep and sign into Ubuntu as the same user. Run **prepare** without sudo. Choose a fresh private destination. It saves the previous package and eight settings files, including pin layout, appearance, workspaces and input. Per-pin commands, display modes, image files and documents are excluded. Back up each user's settings separately. Only proceed if preparation succeeds.
 

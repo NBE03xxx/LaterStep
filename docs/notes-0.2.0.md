@@ -2,7 +2,7 @@
 
 [English](#english) · [変更履歴 / Changelog](../CHANGELOG.md)
 
-**未公開の配布候補です。** Ubuntu 26.04 LTS（amd64）と GDM を対象にしています。
+Ubuntu 26.04 LTS（amd64）と GDM を対象にしています。
 
 ## 使い方の変更点
 
@@ -19,7 +19,7 @@
 
 ## English
 
-**Unreleased candidate for Ubuntu 26.04 LTS (amd64) with GDM.**
+For Ubuntu 26.04 LTS (amd64) with GDM.
 
 - Open the app list after installing an application, or press F5 to refresh an open list.
 - Swap two Dock or Clip pins and undo the last layout change.

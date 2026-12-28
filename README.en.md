@@ -18,8 +18,6 @@ Right-click the desktop and choose **Help** to read the offline guide. In Deskto
 
 ## Get started
 
-[Install and verify the 0.2.0 candidate](docs/install-0.2.0.md#english) (unreleased)
-
-On Ubuntu 26.04 (amd64), [build a deb package from source and install it with APT](docs/gdm.en.md#installation). At the GDM login screen, select your account and choose **LaterStep** from the gear menu.
+On Ubuntu 26.04 LTS (amd64), [verify and install the 0.2.0 deb or build from source](docs/install-0.2.0.md#english). At the GDM login screen, select your account and choose **LaterStep** from the gear menu.
 
 [MIT license](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [Release notes](docs/notes-0.2.0.md#english) · [Changelog](CHANGELOG.md) · [Image credits](docs/images/README.md) · [Developer documentation](docs/development.md)

@@ -2,13 +2,17 @@
 
 [English](#english) · [リリースノート](notes-0.2.0.md)
 
-Ubuntu 26.04 LTS（amd64）用の配布候補です。公開前のためダウンロード先は掲載していません。更新の場合は旧版と設定を[退避](update.md)してください。
+Ubuntu 26.04 LTS（amd64）と GDM が対象です。通常はビルド済みの **deb** をお勧めします。どの方法でも、まず以下の検証を行います。
+
+## English
+
+For Ubuntu 26.04 LTS (amd64) with GDM, we recommend the **prebuilt deb**. Verify the files below before choosing an installation method.
 
 ## 署名とファイルの確認 / Verification
 
-新しいフォルダーに以下の9点をそろえます。GitHub の自動生成アーカイブは使いません。
+[GitHub Releases](https://github.com/NBE03xxx/LaterStep/releases) で **LaterStep 0.2.0** の Assets を開き、以下の9点を新しいフォルダーに保存します。0.2.0 が見つからない場合は、別の版のファイルを使わずにお待ちください。GitHub の自動生成アーカイブは使いません。
 
-Place these nine files in a new directory. Do not substitute GitHub's automatic source archives.
+Save these nine files from **LaterStep 0.2.0 → Assets** on [GitHub Releases](https://github.com/NBE03xxx/LaterStep/releases) in a new directory. If 0.2.0 is missing, wait until it appears. Do not substitute GitHub's automatic source archives.
 
 - `LaterStep.tar.gz`
 - `laterstep-session_0.2.0_amd64.deb`
@@ -46,20 +50,44 @@ After matching the fingerprint, verify the signature and all six payloads. Proce
 
 ## インストール
 
-初めて導入する場合は、検証したフォルダーで次を実行します。APT の変更内容を確認してから進めてください。
+更新する場合は[旧版の退避と更新](update.md)に進みます。初めて導入する場合は、次のどちらかを選んでください。
+
+### deb からインストール（推奨）
+
+検証したフォルダーで次を実行し、APT が表示する変更内容を確認します。
 
 ```bash
 sudo apt install ./laterstep-session_0.2.0_amd64.deb && laterstep-check
 ```
 
-ログアウトし、ログイン画面で自分の名前を選び、歯車から LaterStep を選びます。[Ubuntu に戻る方法](gdm.md#ubuntu-に戻る)も確認できます。
+必須項目が正常ならログアウトし、[ログイン画面で LaterStep を選びます](gdm.md#ログイン画面で-laterstep-を選ぶ)。
 
-ソースから作る場合は検証済みの `LaterStep.tar.gz` を展開し、[ビルド手順](gdm.md#導入)の開発パッケージの準備から進めます。配布版と同じ入力から本体を作る場合は[再構築手順](rebuild.md)を参照してください。Plasma のぼかし通信規約と生成部分には LGPL 2.1 以降を適用します。[権利表示](../packaging/plasma-notice.txt)と[許諾全文](../third_party/LGPL-2.1.txt)を同梱しています。
+### ソースからインストール
 
-## English
+[0.2.0 のビルド手順](gdm.md#020-をソースからビルドする)に沿って `LaterStep.tar.gz` を展開し、手元で作成した `target/laterstep-session.deb` をインストールします。
 
-This candidate for Ubuntu 26.04 LTS (amd64) is not public yet. For upgrades, [back up your previous package and settings](update.md#english). Complete the fingerprint and signature checks above before extracting or installing anything.
+### 配布版の再構築（開発者向け）
 
-For a new installation, run `sudo apt install ./laterstep-session_0.2.0_amd64.deb && laterstep-check` in the verified directory. Review APT's proposed changes. Sign out, select your account, then choose LaterStep from the gear menu. You can [return to Ubuntu](gdm.en.md#return-to-ubuntu) at sign-in.
+配布版と同じ入力で本体を作るには、[再構築手順](rebuild.md)に沿って `LaterStep-rebuild.tar.xz` を使います。Plasma のぼかし通信規約と生成部分には LGPL 2.1 以降を適用します。[権利表示](../packaging/plasma-notice.txt)と[許諾全文](../third_party/LGPL-2.1.txt)を同梱しています。
 
-To build locally, extract the verified LaterStep.tar.gz and follow the [build instructions](gdm.en.md#installation) starting with the development packages. The [rebuild kit](rebuild.md) supplies the distribution build inputs. The Plasma blur protocol and its bindings are covered by LGPL 2.1 or later. See the [notice](../packaging/plasma-notice.txt) and [license](../third_party/LGPL-2.1.txt).
+## Installation
+
+For upgrades, follow the [backup and update instructions](update.md#english). For a new installation, choose one of the two methods below.
+
+### Install the prebuilt deb (recommended)
+
+In the verified directory, run the following command and review the changes proposed by APT.
+
+```bash
+sudo apt install ./laterstep-session_0.2.0_amd64.deb && laterstep-check
+```
+
+Once all required checks pass, sign out and [choose LaterStep at sign-in](gdm.en.md#choose-laterstep-at-sign-in).
+
+### Install from source
+
+Follow the [0.2.0 build instructions](gdm.en.md#build-020-from-source) to extract `LaterStep.tar.gz` and install your locally built `target/laterstep-session.deb`.
+
+### Rebuild the distributed executable (developers)
+
+Use `LaterStep-rebuild.tar.xz` and the [rebuild instructions](rebuild.md) to reproduce the executable with the distribution build inputs. The Plasma blur protocol and its bindings are covered by LGPL 2.1 or later. See the [notice](../packaging/plasma-notice.txt) and [license](../third_party/LGPL-2.1.txt).

@@ -4,11 +4,19 @@ Ubuntu 26.04（amd64）のログイン画面に **LaterStep** を追加します
 
 ## 導入
 
-0.2.0 用の deb をお持ちの場合は[署名の確認と導入](install-0.2.0.md)へ進んでください。以下は 0.1.0 の手順です。
+**0.2.0** は[署名の確認とインストール](install-0.2.0.md)から始めます。通常はビルド済みの deb をお勧めします。自分で deb を作る場合は検証後に以下の手順へ進みます。配布版の実行ファイルを再現する場合は[再構築資料](rebuild.md)を使います。
 
-### 1. パッケージを作る
+0.1.0 を使う場合は[旧版の導入手順](https://github.com/NBE03xxx/LaterStep/blob/v0.1.0/docs/gdm.md#導入)をご覧ください。
 
-[v0.1.0 の配布ページ](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0)からソース一式と署名関連の3ファイルを入手し、[署名とチェックサムを確認](signing.md)してから展開します。手元で作成した deb とチェックサムがすでにある場合は、手順 2 に進めます。
+## 0.2.0 をソースからビルドする
+
+検証したフォルダーで `LaterStep.tar.gz` を新しいフォルダーに展開します。各コマンドが成功したことを確認してから次に進んでください。
+
+```bash
+mkdir build-0.2.0 && tar -xzf LaterStep.tar.gz -C build-0.2.0 && cd build-0.2.0/LaterStep
+```
+
+### 開発パッケージの準備
 
 Ubuntu の端末で `sudo apt update` を実行し、パッケージの一覧を更新します。Rust と Cargo が未導入なら `sudo apt install rustc cargo` で導入します。続いて、ビルドに使うパッケージをインストールします。
 
@@ -27,7 +35,7 @@ LaterStep のソースにある `Cargo.toml` と同じフォルダーで、次�
 bash scripts/build-session.sh
 ```
 
-### 2. ファイルを確認してインストールする
+### 作成した deb の導入
 
 同じ場所で次のコマンドを実行します。
 
@@ -44,7 +52,7 @@ laterstep-check
 
 必須項目が「正常」と表示されたら、ログインの準備は完了です。任意項目は[使いたい機能に合わせて選べます](distribution.md#ubuntu-2604-への導入)。
 
-### 3. ログイン画面で LaterStep を選ぶ
+## ログイン画面で LaterStep を選ぶ
 
 作業を保存して Ubuntu からログアウトします。ログアウトするとこのページも閉じるので、歯車の位置を図で確認しておきましょう。
 
@@ -72,13 +80,7 @@ laterstep-check
 
 ## 更新する
 
-再ビルド前に旧版の deb とチェックサムを別の場所に保存してください。[更新前の退避と旧版への復旧](update.md)で、設定も保管できます。
-
-**LaterStep を更新する**ときは、新しいソースで導入手順 1 と 2 を繰り返し、ログインし直します。推奨パッケージを導入済みの場合は、手順 2 のインストールに次のコマンドも使えます。
-
-```bash
-sudo apt install --no-install-recommends ./target/laterstep-session.deb
-```
+作業を保存し、[更新と復旧の手順](update.md)に沿って旧版の deb と設定を退避します。新版の署名を確認して更新し、ログインし直します。
 
 ### システム更新時の再起動
 

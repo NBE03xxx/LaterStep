@@ -4,11 +4,19 @@ On Ubuntu 26.04 (amd64), you can choose **LaterStep** or your usual Ubuntu deskt
 
 ## Installation
 
-For the 0.2.0 deb, [verify and install the package](install-0.2.0.md#english). The steps below describe 0.1.0.
+For **0.2.0**, start with [verification and installation](install-0.2.0.md#english). We recommend the prebuilt deb. To build your own package, follow the steps below after verification. To reproduce the distributed executable, use the [rebuild kit](rebuild.md).
 
-### 1. Build the package
+For 0.1.0, follow the [archived instructions](https://github.com/NBE03xxx/LaterStep/blob/v0.1.0/docs/gdm.en.md#installation).
 
-Download the source archive and the three verification files from the [v0.1.0 release](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0). [Verify the signature and checksum](signing.md) before extracting the archive. If you have already built the deb and generated its checksum locally, skip to step 2.
+## Build 0.2.0 from source
+
+In the verified download directory, extract `LaterStep.tar.gz` into a new folder. Run the following commands only if each preceding command succeeds.
+
+```bash
+mkdir build-0.2.0 && tar -xzf LaterStep.tar.gz -C build-0.2.0 && cd build-0.2.0/LaterStep
+```
+
+### Build dependencies
 
 Open an Ubuntu terminal and run `sudo apt update` to refresh the package list. If you need Rust and Cargo, run `sudo apt install rustc cargo`. Then install the build dependencies.
 
@@ -27,7 +35,7 @@ Run the build script in the LaterStep source folder containing `Cargo.toml`.
 bash scripts/build-session.sh
 ```
 
-### 2. Check and install the package
+### Install the locally built deb
 
 From the same folder, verify the checksum.
 
@@ -44,7 +52,7 @@ laterstep-check
 
 Look for **OK** next to each required item. You can add optional packages later.
 
-### 3. Choose LaterStep at sign-in
+## Choose LaterStep at sign-in
 
 Save your work. Signing out of Ubuntu closes this page, so take a look at the gear menu below first.
 
@@ -72,13 +80,7 @@ Save your work and choose **Power → Sign Out** in Control Center. Confirm **Si
 
 ## Update
 
-Keep the previous deb and checksum elsewhere before rebuilding. See [backup and rollback](update.md#english) to save your settings as well.
-
-To update LaterStep, repeat steps 1 and 2 with the new source, then sign out and back in. If you already have the recommended packages, you can use the following command for the installation in step 2.
-
-```bash
-sudo apt install --no-install-recommends ./target/laterstep-session.deb
-```
+Save your work. [Back up your current package and settings](update.md#english), verify the new files and follow the upgrade instructions there. Sign out and back in.
 
 ### Restart after a system update
 

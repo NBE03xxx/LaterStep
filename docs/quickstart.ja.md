@@ -60,6 +60,6 @@ Ubuntu にログインし、端末で `laterstep-check` を実行します。必
 
 ## 更新と削除
 
-更新するときは、新しいパッケージを置いたフォルダーで `sudo apt install ./laterstep-session.deb` を実行し、ログインし直します。
+[更新手順](update.md)に沿って旧版と設定を退避し、新版を導入してログインし直します。
 
 削除するときは Ubuntu に戻り、端末で `sudo apt remove laterstep-session` を実行します。個人設定は通常 `~/.config/laterstep` に残ります。

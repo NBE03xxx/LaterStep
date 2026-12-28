@@ -6,9 +6,9 @@ This kit rebuilds the LaterStep executable for Ubuntu 26.04 amd64. The independe
 
 ## 準備 / Preparation
 
-配布元と署名を確認したセットだけを使用します。[導入手順](gdm.md#導入)の Rust、Cargo と開発パッケージを用意します。使用した版は BUILD-TOOLS.txt にあります。再構築にはシステム側のコンパイラー、開発ライブラリと Python 3.12 以降が必要です。作業用に空のフォルダーを使い、一般ユーザーで実行します。
+配布元と署名を確認したセットだけを使用します。[導入手順](gdm.md#開発パッケージの準備)の Rust、Cargo と開発パッケージを用意します。使用した版は BUILD-TOOLS.txt にあります。再構築にはシステム側のコンパイラー、開発ライブラリと Python 3.12 以降が必要です。作業用に空のフォルダーを使い、一般ユーザーで実行します。
 
-Verify the bundle and its signature first. Install Rust, Cargo and the [Ubuntu development dependencies](gdm.en.md#installation). See BUILD-TOOLS.txt for the toolchain used. Use Python 3.12 or newer. Run in a clean directory as an ordinary user. No registry access is needed after installing the prerequisites.
+Verify the bundle and its signature first. Install Rust, Cargo and the [Ubuntu development dependencies](gdm.en.md#build-dependencies). See BUILD-TOOLS.txt for the toolchain used. Use Python 3.12 or newer. Run in a clean directory as an ordinary user. No registry access is needed after installing the prerequisites.
 
 ```bash
 tar -xf LaterStep-rebuild.tar.xz
