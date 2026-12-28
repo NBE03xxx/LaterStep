@@ -6,7 +6,7 @@ Ubuntu 26.04 LTS（amd64）と GDM が対象です。通常はビルド済みの
 
 ## 署名とファイルの確認
 
-[GitHub Releases](https://github.com/NBE03xxx/LaterStep/releases) で **LaterStep 0.2.0** の Assets を開き、以下の9点を新しいフォルダーに保存します。0.2.0 が見つからない場合は、別の版のファイルを使わずにお待ちください。GitHub の自動生成アーカイブは使いません。
+[LaterStep 0.2.0 の配布ページ](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.0)の **Assets** から、以下の9点を新しいフォルダーに保存します。GitHub が自動生成する「Source code」の2点は使いません。
 
 - `LaterStep.tar.gz`
 - `laterstep-session_0.2.0_amd64.deb`
