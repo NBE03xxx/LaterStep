@@ -2,7 +2,7 @@
 
 [日本語](rebuild.md)
 
-This kit rebuilds the LaterStep executable for Ubuntu 26.04 amd64. The independent MATE authentication agent has separate source files. [Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), or [0.2.2](install-0.2.2.en.md) first.
+This kit rebuilds the LaterStep executable for Ubuntu 26.04 amd64. The independent MATE authentication agent has separate source files. [Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), [0.2.2](install-0.2.2.en.md), or [0.2.3](install-0.2.3.en.md) first.
 
 ## Preparation
 

@@ -27,6 +27,8 @@ laterstep-update live ~/old ~/new --check-only &&
 
 The updater verifies both signatures and packages and checks that APT plans to change only LaterStep. It then backs up the previous package and supported settings in a private directory under your home directory. Substitute the printed directory for `LaterStep-rollback` in the recovery examples below. Wait until the upgrade finishes before saving settings. Keep the previous package and the snapshot of eight settings files private. Custom commands, display modes and wallpaper images are excluded. If APT requires changes to other packages, use the signed-out procedure below.
 
+APT may report `Download is performed unsandboxed as root` when `_apt` cannot read the verified local deb in the private temporary directory. APT then reads that file as root. Keep the directory permissions unchanged and check for the sign-in reminder at the end.
+
 After verification, look for the sign-in reminder in the terminal and on the desktop. You can keep working. The running compositor stays on the old version while newly launched helpers may use the new one. Sign out and back into LaterStep when convenient.
 
 ## Upgrade after signing out

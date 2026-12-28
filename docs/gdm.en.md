@@ -6,7 +6,7 @@ On Ubuntu 26.04 (amd64), you can choose **LaterStep** or your usual Ubuntu deskt
 
 ## Installation
 
-Start with [the 0.2.2 installation guide](install-0.2.2.en.md) to verify the signature and files. We recommend the prebuilt deb. To build your own package, follow the steps below after verification. To reproduce the distributed executable, use the [rebuild kit](rebuild.en.md).
+Start with [the 0.2.3 installation guide](install-0.2.3.en.md) to verify the signature and files. We recommend the prebuilt deb. To build your own package, follow the steps below after verification. To reproduce the distributed executable, use the [rebuild kit](rebuild.en.md).
 
 For earlier releases, use the guide for [0.2.1](install-0.2.1.en.md) or [0.2.0](install-0.2.0.en.md).
 
@@ -84,7 +84,7 @@ Save your work and choose **Power → Sign Out** in Control Center. Confirm **Si
 
 ## Update
 
-Save your work. [Back up your current package and settings](update.en.md), verify the new files and follow the upgrade instructions there. Sign out and back in.
+You can [upgrade while working](update.en.md) between signed 0.2.x distribution packages. The updater backs up the previous package and settings automatically. Sign out and back in when convenient.
 
 ### Restart after a system update
 
