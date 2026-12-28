@@ -8,6 +8,7 @@ pub enum Instrument {
     Calendar,
     Timer(u32),
     Cpu,
+    Picker,
 }
 impl Instrument {
     pub fn parse(command: &str) -> Option<Self> {
@@ -15,6 +16,7 @@ impl Instrument {
             "calendar" => Some(Self::Calendar),
             "clock" => Some(Self::Clock),
             "cpu" => Some(Self::Cpu),
+            "picker" => Some(Self::Picker),
             value => {
                 let seconds = value.strip_prefix("timer:")?.parse().ok()?;
                 (1..=5999)
@@ -29,6 +31,7 @@ impl Instrument {
             Self::Calendar => "日めくりカレンダー",
             Self::Timer(_) => "タイマー",
             Self::Cpu => "CPU メーター",
+            Self::Picker => "カラーピッカー",
         })
     }
 }
@@ -39,6 +42,7 @@ pub enum Face {
     Calendar(Option<(i32, i32, i32)>),
     Timer(u32, bool),
     Cpu(Option<u8>, bool),
+    Picker(Option<[u8; 3]>),
 }
 
 pub struct Widget {
@@ -54,6 +58,7 @@ impl Widget {
             Instrument::Clock => Face::Clock(None),
             Instrument::Calendar => Face::Calendar(None),
             Instrument::Cpu => Face::Cpu(None, false),
+            Instrument::Picker => Face::Picker(None),
             Instrument::Timer(s) => Face::Timer(s, false),
         };
         Self {
@@ -83,6 +88,7 @@ impl Widget {
     }
     pub fn hint(&self) -> &'static str {
         match self.face {
+            Face::Picker(_) => "色を選択",
             Face::Timer(_, true) => "一時停止",
             Face::Timer(_, false) if self.active => "再開する",
             _ if self.active => "動作中",

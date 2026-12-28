@@ -6,16 +6,16 @@ Ubuntu 26.04（amd64）のログイン画面に **LaterStep** を追加します
 
 ## 導入
 
-**0.2.0** は[署名の確認とインストール](install-0.2.0.md)から始めます。通常はビルド済みの deb をお勧めします。自分で deb を作る場合は検証後に以下の手順へ進みます。配布版の実行ファイルを再現する場合は[再構築資料](rebuild.md)を使います。
+お使いの版に合わせて[0.2.0 の署名確認](install-0.2.0.md) または [0.2.1 の署名確認](install-0.2.1.md)から始めます。通常はビルド済みの deb をお勧めします。自分で deb を作る場合は検証後に以下の手順へ進みます。配布版の実行ファイルを再現する場合は[再構築資料](rebuild.md)を使います。
 
 0.1.0 を使う場合は[旧版の導入手順](https://github.com/NBE03xxx/LaterStep/blob/v0.1.0/docs/gdm.md#導入)をご覧ください。
 
-## 0.2.0 をソースからビルドする
+## ソースからビルドする
 
 検証したフォルダーで `LaterStep.tar.gz` を新しいフォルダーに展開します。各コマンドが成功したことを確認してから次に進んでください。
 
 ```bash
-mkdir build-0.2.0 && tar -xzf LaterStep.tar.gz -C build-0.2.0 && cd build-0.2.0/LaterStep
+mkdir build-laterstep && tar -xzf LaterStep.tar.gz -C build-laterstep && cd build-laterstep/LaterStep
 ```
 
 ### 開発パッケージの準備

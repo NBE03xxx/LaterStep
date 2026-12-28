@@ -27,7 +27,8 @@ def open_editor(app):
     dedicated = sys.argv[1] == "dockapp"
     caption("DockApp" if dedicated else name).add_css_class("title-3")
     kinds = {"clock": tr("アナログ時計"), "timer": tr("タイマー"),
-             "cpu": tr("CPU メーター"), "calendar": tr("日めくりカレンダー"), "x11": "X11 DockApp"}
+             "cpu": tr("CPU メーター"), "calendar": tr("日めくりカレンダー"),
+             "picker": tr("カラーピッカー"), "x11": "X11 DockApp"}
     external = discover_dockapps() if dedicated else {}
     for token, (title, _, _, picker) in external.items():
         kinds[token] = tr("外部") + " · " + title + (" · " + tr("スポイト") if picker else "")
@@ -186,6 +187,7 @@ def open_editor(app):
                 "clock": "現在時刻を分単位で表示します。",
                 "timer": "左クリックで開始・一時停止・再開します。終了時に通知します。",
                 "calendar": "月・日・曜日を表示し、日付が変わると更新します。",
+                "picker": "ピンをクリックし、画面上の色を左クリックすると色コードをコピーします。",
                 "cpu": "CPU 全体の使用率を約1秒ごとに表示します。",
                 "x11": "専用のコマンドが必要です。左クリックで開始、右クリックから停止できます。",
             }[choice]))

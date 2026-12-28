@@ -56,7 +56,7 @@ sudo apt install ./laterstep-session_0.2.0_amd64.deb && laterstep-check
 
 ### ソースからインストール
 
-[0.2.0 のビルド手順](gdm.md#020-をソースからビルドする)に沿って `LaterStep.tar.gz` を展開し、手元で作成した `target/laterstep-session.deb` をインストールします。
+[0.2.0 のビルド手順](gdm.md#ソースからビルドする)に沿って `LaterStep.tar.gz` を展開し、手元で作成した `target/laterstep-session.deb` をインストールします。
 
 ### 配布版の再構築（開発者向け）
 

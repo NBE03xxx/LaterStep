@@ -11,7 +11,11 @@
         if dedicated:
             assert kind.get_active_id() == "clock" and not entry.get_visible()
             selected = os.environ.get("LATERSTEP_TEST_BUILTIN", "x11")
-            if os.environ.get("LATERSTEP_EXTERNAL_TEST"):
+            if os.environ.get("LATERSTEP_EXTERNAL_TEST") == "builtin":
+                assert not external
+                selected = "picker"
+                assert kinds[selected] == ("Color Picker" if os.environ.get("LATERSTEP_MESSAGES") else "カラーピッカー")
+            elif os.environ.get("LATERSTEP_EXTERNAL_TEST"):
                 selected, = external
                 assert selected.startswith("@external:eyedropper:1:")
             kind.set_active_id(selected)

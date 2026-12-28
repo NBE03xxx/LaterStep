@@ -2,6 +2,8 @@
 
 [日本語](dockapp-api.md)
 
+From 0.2.1, choose **Color Picker** in **Add DockApp…** to pick colors without copying the examples. Existing external pickers still work. The counter remains an external sample.
+
 Only add programs you trust. External DockApps run with your user privileges, including access to files and the network. The API does not sandbox them. Adding a pin and enabling automatic startup are separate choices.
 
 ## Try the samples

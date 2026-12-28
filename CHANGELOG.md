@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.2.1（未公開）
+
+[リリースノート](docs/notes-0.2.1.md)
+
+- 内蔵 DockApp にカラーピッカーを追加しました。画面上の色を選ぶと、色コードを `#RRGGBB` 形式でコピーできます。
+
 ## [0.2.0](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.0)（2026-12-28）
 
 [リリースノート](docs/notes-0.2.0.md) · [配布物の検証](docs/install-0.2.0.md)

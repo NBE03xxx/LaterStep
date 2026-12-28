@@ -510,7 +510,54 @@ pub(super) fn instrument(cr: &Context, face: crate::instruments::Face, width: i3
     };
     cr.save().unwrap();
     cr.set_line_cap(cairo::LineCap::Round);
-    if let Face::Calendar(date) = face {
+    if let Face::Picker(sample) = face {
+        let swatch = sample.map_or(0x829ca6, |[r, g, b]| u32::from_be_bytes([0, r, g, b]));
+        color(cr, 0x192229);
+        plate(cr, 4., 4., 60., 60., 3.);
+        color(cr, swatch);
+        plate(cr, 6., 6., 56., 56., 2.);
+        let show_code = !small && sample.is_some();
+        cr.save().unwrap();
+        if show_code {
+            cr.translate(7., 0.);
+            cr.scale(0.8, 0.8);
+        }
+        // Glass tube, metal collar and rubber bulb, lit from the upper left.
+        cr.translate(16., 48.);
+        cr.rotate(-PI / 4.);
+        line(1., 2., 31., 2., 8., 0x26313a);
+        line(0., 0., 32., 0., 5., 0xf0f9fb);
+        color(cr, 0x17212b);
+        plate(cr, 4., -6., 31., 13., 3.);
+        metal(cr, -5., 10., steel);
+        plate(cr, 5., -5., 29., 10., 2.);
+        line(0., 0., 17., 0., 2.5, 0x00789a);
+        for x in [19., 23., 27.] {
+            line(x, 1., x, 4., 1.2, 0x26323d);
+        }
+        metal(
+            cr,
+            -8.,
+            16.,
+            &[
+                (0., 0x121820),
+                (0.26, 0x647180),
+                (0.55, 0x303946),
+                (1., 0x0b1016),
+            ],
+        );
+        plate(cr, 30., -8., 23., 16., 8.);
+        color(cr, 0x121920);
+        plate(cr, 28., -11., 7., 22., 2.);
+        metal(cr, -10., 20., steel);
+        plate(cr, 29., -10., 5., 20., 1.);
+        cr.restore().unwrap();
+        if let Some(rgb) = sample.filter(|_| !small) {
+            color(cr, 0x12181c);
+            plate(cr, 5., 46., 58., 17., 2.);
+            text(&crate::picker::hex(rgb), 59., 12., 0xf7fafd);
+        }
+    } else if let Face::Calendar(date) = face {
         calendar(cr, date, small);
     } else if let Face::Clock(time) = face {
         cr.set_source_rgba(0., 0., 0., 0.48);

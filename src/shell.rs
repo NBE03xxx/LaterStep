@@ -1615,7 +1615,11 @@ impl App {
                             "起動"
                         };
                         let state = crate::i18n::tr(state);
-                        format!("{}  ·  {state} / {menu_hint}", t.label.text)
+                        if let Some(instruments::Face::Picker(Some(rgb))) = t.label.instrument {
+                            format!("{}  ·  {state} / {menu_hint}", picker::hex(rgb))
+                        } else {
+                            format!("{}  ·  {state} / {menu_hint}", t.label.text)
+                        }
                     }
                     _ => t.label.text.clone(),
                 };
@@ -2481,8 +2485,14 @@ impl App {
                 let owned = id.clone();
                 let id = &owned;
                 if let Control::Pin(scope, index) = c {
-                    if let Some((_, true)) =
-                        pin_options::external(&self.options.get(scope, id).command)
+                    if self
+                        .options
+                        .widget(scope, id)
+                        .is_some_and(|w| w.kind == instruments::Instrument::Picker)
+                        || matches!(
+                            pin_options::external(&self.options.get(scope, id).command),
+                            Some((_, true))
+                        )
                     {
                         self.pin_override(scope, id, time);
                         if let Some(serial) = self.options.picker_serial(scope, id) {

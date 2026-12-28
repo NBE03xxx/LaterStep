@@ -1,4 +1,4 @@
-# LaterStep 0.2.0 への更新と旧版への復旧
+# LaterStep 0.2.x への更新と旧版への復旧
 
 [English](update.en.md) · [導入と削除](gdm.md) · [設定の復元対象](session.md#設定の退避と復元)
 
@@ -8,7 +8,7 @@
 
 旧版の `target` にある `laterstep-session.deb` と `laterstep-session.deb.sha256` を残してください。例では旧版のソースを `~/LaterStep-old` とします。**同じ場所でビルドすると旧版を上書きします。** 旧版のファイルがなければ、この手順で元のパッケージに戻せません。
 
-[新版の署名とファイルを確認](install-0.2.0.md)し、次のどちらか一方で新版を用意します。
+更新先の版（[0.2.0](install-0.2.0.md) または [0.2.1](install-0.2.1.md)）の署名とファイルを確認し、次のどちらか一方で新版を用意します。
 
 ### 配布用 deb を使う場合
 
@@ -20,7 +20,10 @@
   test ! -e LaterStep
   tar -xf LaterStep.tar.gz
   mkdir LaterStep/target
-  cp laterstep-session_0.2.0_amd64.deb LaterStep/target/laterstep-session.deb
+  deb=$(awk '$2 ~ /^laterstep-session_0[.]2[.][01]_amd64[.]deb$/ {print $2}' SHA256SUMS)
+  test -f "$deb"
+  sha256sum --strict -c SHA256SUMS
+  cp "$deb" LaterStep/target/laterstep-session.deb
   cd LaterStep/target
   sha256sum laterstep-session.deb >laterstep-session.deb.sha256
 ) && cd LaterStep
@@ -28,7 +31,7 @@
 
 ### ソースから作る場合
 
-[別のフォルダーでビルド](gdm.md#020-をソースからビルドする)し、インストールする前にここへ戻ります。
+[別のフォルダーでビルド](gdm.md#ソースからビルドする)し、インストールする前にここへ戻ります。
 
 ## 旧版と設定を退避する
 

@@ -6,16 +6,16 @@ On Ubuntu 26.04 (amd64), you can choose **LaterStep** or your usual Ubuntu deskt
 
 ## Installation
 
-For **0.2.0**, start with [verification and installation](install-0.2.0.en.md). We recommend the prebuilt deb. To build your own package, follow the steps below after verification. To reproduce the distributed executable, use the [rebuild kit](rebuild.en.md).
+[Verify 0.2.0](install-0.2.0.en.md) or [verify 0.2.1](install-0.2.1.en.md). We recommend the prebuilt deb. To build your own package, follow the steps below after verification. To reproduce the distributed executable, use the [rebuild kit](rebuild.en.md).
 
 For 0.1.0, follow the [archived instructions](https://github.com/NBE03xxx/LaterStep/blob/v0.1.0/docs/gdm.en.md#installation).
 
-## Build 0.2.0 from source
+## Build from source
 
 In the verified download directory, extract `LaterStep.tar.gz` into a new folder. Run the following commands only if each preceding command succeeds.
 
 ```bash
-mkdir build-0.2.0 && tar -xzf LaterStep.tar.gz -C build-0.2.0 && cd build-0.2.0/LaterStep
+mkdir build-laterstep && tar -xzf LaterStep.tar.gz -C build-laterstep && cd build-laterstep/LaterStep
 ```
 
 ### Build dependencies

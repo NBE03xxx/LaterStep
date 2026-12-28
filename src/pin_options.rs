@@ -123,6 +123,10 @@ pub struct Store {
 impl Store {
     pub fn picker_serial(&self, n: usize, id: &str) -> Option<u64> {
         let key = (n, id.to_owned());
+        if let Some(w) = self.widgets.get(&key) {
+            return (w.active && w.kind == instruments::Instrument::Picker)
+                .then(|| self.versions[&key]);
+        }
         let (_, true) = external(&self.settings.get(&key)?.command)? else {
             return None;
         };
@@ -132,6 +136,13 @@ impl Store {
         let Some((key, _)) = self.versions.iter().find(|(_, v)| **v == serial) else {
             return false;
         };
+        if let Some(w) = self.widgets.get_mut(key) {
+            if !w.active || w.kind != instruments::Instrument::Picker {
+                return false;
+            }
+            w.face = instruments::Face::Picker(Some(rgb));
+            return true;
+        }
         self.live.get_mut(key).is_some_and(|pipe| {
             pipe.write(&[255, 0, rgb[0], rgb[1], rgb[2]])
                 .is_ok_and(|n| n == 5)
@@ -825,7 +836,14 @@ fn private_options() {
 
 #[test]
 fn builtin_options_never_become_commands() {
-    for kind in ["clock", "calendar", "timer:1", "timer:5999", "cpu"] {
+    for kind in [
+        "clock",
+        "calendar",
+        "timer:1",
+        "timer:5999",
+        "cpu",
+        "picker",
+    ] {
         let data = format!("@laterstep:{kind}\n0\n\ntrue\ntrue");
         assert_eq!(Options::parse(&data).unwrap().wire(), data);
     }
@@ -851,4 +869,28 @@ fn external_pin_options() {
     }
     assert!(external(&format!("@external:sample:2:{digest}")).is_none());
     assert!(Options::parse(&format!("{token}\n0\n\nfalse")).is_none());
+}
+
+#[test]
+fn builtin_picker_only_accepts_its_current_session() {
+    let mut store = Store::default();
+    let id = "org.laterstep.DockApp.test";
+    let key = (pins::GLOBAL, id.to_string());
+    let opt = Options::parse("@laterstep:picker\n0\n\ntrue").unwrap();
+    store.apply(key.clone(), opt.clone());
+    assert!(store.picker_serial(key.0, id).is_none());
+    assert!(store.activate_builtin(&key));
+    let serial = store.picker_serial(key.0, id).unwrap();
+    assert!(store.send_color(serial, [0x33, 0x66, 0x99]));
+    assert!(matches!(
+        store.widgets[&key].face,
+        instruments::Face::Picker(Some([0x33, 0x66, 0x99]))
+    ));
+    store.apply(key.clone(), opt);
+    assert!(!store.send_color(serial, [1, 2, 3]));
+    assert!(matches!(
+        store.widgets[&key].face,
+        instruments::Face::Picker(None)
+    ));
+    assert!(store.live.is_empty());
 }

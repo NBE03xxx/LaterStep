@@ -590,6 +590,9 @@ CPU 全体の使用率を約1秒ごとに表示します。	Displays overall CPU
 日めくりカレンダー	Daily Calendar
 月・日・曜日を表示し、日付が変わると更新します。	Shows the month, day and weekday. Updates at midnight.
 外部	External
+カラーピッカー	Color Picker
+色を選択	Pick a color
+ピンをクリックし、画面上の色を左クリックすると色コードをコピーします。	Click the pin, then left-click a color on screen to copy its hex code.
 スポイト	Eyedropper
 登録情報が変更または削除されました	Manifest changed or removed
 種類を選び直してください。	Select a type again.

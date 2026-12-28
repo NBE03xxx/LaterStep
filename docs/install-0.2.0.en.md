@@ -56,7 +56,7 @@ Once all required checks pass, sign out and [choose LaterStep at sign-in](gdm.en
 
 ### Install from source
 
-Follow the [0.2.0 build instructions](gdm.en.md#build-020-from-source) to extract `LaterStep.tar.gz` and install your locally built `target/laterstep-session.deb`.
+Follow the [0.2.0 build instructions](gdm.en.md#build-from-source) to extract `LaterStep.tar.gz` and install your locally built `target/laterstep-session.deb`.
 
 ### Rebuild the distributed executable (developers)
 

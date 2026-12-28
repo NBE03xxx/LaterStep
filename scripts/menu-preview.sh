@@ -54,6 +54,10 @@ with (cfg / "pins").open("w") as pins, (cfg / "pin-options.ini").open("w") as op
         print("4", pin, file=pins)
         print(f"[Dock {pin}]\nOptions={token}\\n0\\n{icon}\\ntrue",file=options)
 PYTHON
+elif [[ $mode == picker ]]; then
+    cfg="$XDG_CONFIG_HOME/laterstep"
+    printf '4 org.laterstep.ControlCenter\n' >"$cfg/pins"
+    printf '[Background]\nDefault=solid|336699|336699|\n' >"$cfg/appearance.ini"
 elif [[ $2 == dockapps ]]; then
     cfg="$XDG_CONFIG_HOME/laterstep"
     printf '4 org.laterstep.ControlCenter\n' >"$cfg/pins"
@@ -113,7 +117,9 @@ for pass in 1 2; do
         if ! kill -0 "$server" 2>/dev/null; then tail -10 "$work/log"; exit 1; fi
         sleep .05
     done
-    if [[ $2 == external ]]; then
+    if [[ $mode == picker ]]; then
+        echo "試験 $pass/2　ミキサーからカラーピッカーを追加し、背景の #336699 を確認します。端末の Enter で次へ進みます。"
+    elif [[ $2 == external ]]; then
         echo "試験 $pass/2　上からスポイトとカウンターです。端末の Enter で次へ進みます。"
     elif [[ $2 == dockapps ]]; then
         echo "試験 $pass/2　各ピンの中央をクリックして開始します。端末の Enter で次へ進みます。"

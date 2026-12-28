@@ -108,7 +108,7 @@ impl Picker {
         ))
     }
 }
-fn hex([r, g, b]: Pixel) -> String {
+pub(crate) fn hex([r, g, b]: Pixel) -> String {
     format!("#{r:02X}{g:02X}{b:02X}")
 }
 

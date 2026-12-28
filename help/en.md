@@ -58,11 +58,13 @@ Choose Save to apply, or Reset to Defaults and then Save to use the original app
 
 ## Run a small clock inside a pin
 
-Right-click the mixer and choose **Manage Dock** → **Add DockApp…**. Select Analog Clock, Timer, CPU Meter or Daily Calendar and save. To move it to the Clip, drag the pin to an empty cell there.
+Right-click the mixer and choose **Manage Dock** → **Add DockApp…**. Select Analog Clock, Timer, CPU Meter, Daily Calendar or Color Picker and save. To move it to the Clip, drag the pin to an empty cell there.
 
 Set the timer in minutes and seconds. Click to start, pause or resume. A notification appears when time is up. Right-click and choose **Stop DockApp** to reset. With Start at Login enabled, the countdown begins when you sign in.
 
-Locally installed DockApps are marked **External**. Check the command and only add programs you trust. For an **Eyedropper** pin, click the pin, aim the crosshair and left-click to copy the color code. Press Esc or right-click to cancel.
+Locally installed DockApps are marked **External**. Check the command and only add programs you trust.
+
+For the built-in **Color Picker** or an external **Eyedropper**, click the pin, aim the crosshair and left-click to copy the color code. Press Esc or right-click to cancel.
 
 For X11 tools, select **X11 DockApp**. Enter the command for a compatible X11 DockApp and enable in-pin display. Leave this off for ordinary apps. Click to start and use the right-click menu to stop it. Start at Login is shared with [Session](#settings-session).
 

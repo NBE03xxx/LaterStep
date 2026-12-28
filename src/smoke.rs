@@ -196,8 +196,8 @@ impl Check {
         if std::env::var_os("LATERSTEP_SETTINGS_BAR_TEST").is_some() {
             return self.settings_bar(app, time);
         }
-        if std::env::var_os("LATERSTEP_EXTERNAL_TEST").is_some() {
-            return self.external_picker(app, time);
+        if let Ok(mode) = std::env::var("LATERSTEP_EXTERNAL_TEST") {
+            return self.check_picker(app, time, mode == "builtin");
         }
         if std::env::var_os("LATERSTEP_INSTRUMENT_TEST").is_some() {
             return self.instruments(app, time);
@@ -4130,7 +4130,7 @@ impl Check {
 }
 
 impl Check {
-    fn external_picker(&mut self, app: &mut App, time: u32) -> bool {
+    fn check_picker(&mut self, app: &mut App, time: u32, builtin: bool) -> bool {
         use shell::Control::*;
         let n = pins::GLOBAL;
         let p = Pos::from((app.shell.size.w - 34, 34));
@@ -4153,7 +4153,12 @@ impl Check {
             }
             2 => {
                 let id = &app.shell.pins.0[n][1];
-                if !app
+                if builtin {
+                    assert!(matches!(
+                        app.options.widget(n, id).unwrap().face,
+                        instruments::Face::Picker(None)
+                    ));
+                } else if !app
                     .options
                     .image(n, id)
                     .is_some_and(|image| image.format() == cairo::Format::Rgb24)
@@ -4176,13 +4181,21 @@ impl Check {
                     return false;
                 }
                 assert!(app.picker.is_none());
+                if builtin {
+                    let id = &app.shell.pins.0[n][1];
+                    assert!(matches!(
+                        app.options.widget(n, id).unwrap().face,
+                        instruments::Face::Picker(Some([0x33, 0x66, 0x99]))
+                    ));
+                }
                 app.activate(PinMenu(n, 1), p, time);
                 app.activate(StopDockApp, p, time);
                 assert!(!app.options.running(n, &app.shell.pins.0[n][1]));
                 app.activate(PinMenu(n, 1), p, time);
                 app.activate(Unpin, p, time);
                 println!(
-                    "PASS external DockApp discovery, explicit launch, cancel, color copy and stop"
+                    "PASS {} DockApp discovery, explicit launch, cancel, color copy and stop",
+                    if builtin { "builtin" } else { "external" }
                 );
                 return true;
             }
