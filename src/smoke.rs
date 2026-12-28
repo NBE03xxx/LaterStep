@@ -1863,7 +1863,11 @@ impl Check {
                     let list = Pos::from((point.x, point.y + 75));
                     assert_eq!(app.control(list), Some(shell::Control::PinWindows(0)));
                     app.activate(shell::Control::PinWindows(0), list, time);
-                    let top = Pos::from((point.x, point.y + 45));
+                    let top = Pos::from((list.x, list.y + 45));
+                    assert_eq!(app.control(top), Some(shell::Control::PickWindow(0)));
+                    app.menu_key(113, time);
+                    assert_eq!(app.control(list), Some(shell::Control::PinWindows(0)));
+                    app.activate(shell::Control::PinWindows(0), list, time);
                     assert_eq!(app.control(top), Some(shell::Control::PickWindow(0)));
                     app.activate(shell::Control::PickWindow(0), top, time);
                     assert_eq!(app.views.last().unwrap().window, first);
@@ -2690,14 +2694,39 @@ impl Check {
             click(app, pos.x, pos.y);
         };
         open(app);
-        assert_eq!(app.control((x, 65).into()), Some(Control::AskPower(Logout)));
-        assert_eq!(app.control((x, 95).into()), Some(Control::Dismiss));
+        let power = app.menu_target(Control::PowerMenu);
+        let logout = app.menu_target(Control::AskPower(Logout));
+        assert_eq!(app.control(logout), Some(Control::AskPower(Logout)));
+        assert_eq!(
+            app.control(logout + Pos::from((0, shell::H))),
+            Some(Control::Dismiss)
+        );
+        for key in [9, 113] {
+            app.menu_key(key, time);
+            app.menu_target(Control::Devices);
+            assert_eq!(app.menu_target(Control::PowerMenu), power);
+            click(app, power.x, power.y);
+        }
+        click(app, power.x, power.y);
+        app.menu_target(Control::Devices);
+        for item in [shell::status::Item::Network, shell::status::Item::Bluetooth] {
+            let pos = app.menu_target(Control::Status(item));
+            click(app, pos.x, pos.y);
+            assert_eq!(app.menu_target(Control::Dismiss).y, pos.y + shell::H / 2);
+            app.menu_key(113, time);
+            assert_eq!(app.menu_target(Control::Status(item)), pos);
+        }
         click(app, 4, 4);
         app.power.direct = true;
         for (row, action) in [Suspend, Logout, Reboot, PowerOff].into_iter().enumerate() {
-            let y = 65 + row as i32 * shell::H;
+            let y = power.y - (3 - row as i32) * shell::H;
             for cancel in 0..4 {
                 open(app);
+                assert_eq!(app.menu_target(Control::PowerMenu), power);
+                let pos = app.menu_target(Control::AskPower(action));
+                assert_eq!(pos.y, y);
+                assert!(pos.x > power.x);
+                let x = pos.x;
                 assert_eq!(app.control((x, y).into()), Some(Control::AskPower(action)));
                 click(app, x, y);
                 assert_eq!(
@@ -2749,14 +2778,18 @@ impl Check {
         if mode == "logout" {
             app.power.direct = false;
             open(app);
-            click(app, x, 65);
-            click(app, x, 170);
+            let pos = app.menu_target(Control::AskPower(Logout));
+            click(app, pos.x, pos.y);
+            let pos = app.menu_target(Control::ConfirmPower(Logout));
+            click(app, pos.x, pos.y);
         } else {
-            for y in [125, 155, 65] {
+            for action in [Reboot, PowerOff, Suspend] {
                 open(app);
-                click(app, x, y);
-                click(app, x, y + 105);
-                if y != 65 {
+                let pos = app.menu_target(Control::AskPower(action));
+                click(app, pos.x, pos.y);
+                let pos = app.menu_target(Control::ConfirmPower(action));
+                click(app, pos.x, pos.y);
+                if action != Suspend {
                     assert!(!app.process_power());
                 }
             }
@@ -2813,32 +2846,37 @@ impl Check {
         if mode == "status" {
             use shell::status::Item;
             if self.stage == 0 {
-                if app.control((x, 155).into()) != Some(Control::Status(Item::Battery))
-                    || app.control((x, 185).into()) != Some(Control::Status(Item::Bluetooth))
-                {
+                let Some(radio) = app.indicator_target(Item::Bluetooth) else {
+                    return false;
+                };
+                if app.indicator_target(Item::Battery).is_none() {
                     return false;
                 }
-                click(app, x, 185);
+                let x = radio.x;
+                click(app, x, radio.y);
                 assert_eq!(app.menu_highlights().len(), 3);
                 assert_eq!(
-                    app.control((x, 260).into()),
+                    app.control((x, radio.y + 75).into()),
                     Some(Control::BluetoothSettings)
                 );
-                match app.control((x, 230).into()) {
+                match app.control((x, radio.y + 45).into()) {
                     Some(Control::AskBluetoothOff) => {
-                        click(app, x, 230);
-                        assert_eq!(app.control((x, 305).into()), Some(Control::Cancel));
-                        click(app, x, 305);
-                        assert!(app.shell.menu.is_none());
-                        click(app, x, 185);
-                        click(app, x, 230);
+                        click(app, x, radio.y + 45);
                         assert_eq!(
-                            app.control((x, 335).into()),
+                            app.control((x, radio.y + 120).into()),
+                            Some(Control::Cancel)
+                        );
+                        click(app, x, radio.y + 120);
+                        assert!(app.shell.menu.is_none());
+                        click(app, x, radio.y);
+                        click(app, x, radio.y + 45);
+                        assert_eq!(
+                            app.control((x, radio.y + 150).into()),
                             Some(Control::Device(Action::Bluetooth(false)))
                         );
-                        click(app, x, 335);
+                        click(app, x, radio.y + 150);
                     }
-                    Some(Control::Device(Action::Bluetooth(true))) => click(app, x, 230),
+                    Some(Control::Device(Action::Bluetooth(true))) => click(app, x, radio.y + 45),
                     other => panic!("unexpected Bluetooth control: {other:?}"),
                 }
                 // The smoke build rejects writes. The error must stay in the quick menu.
@@ -2851,10 +2889,12 @@ impl Check {
             assert!(app.device_timeout().is_none());
             click(app, 4, 4);
             assert!(app.shell.menu.is_none());
-            click(app, x, 155);
+            let battery = app.indicator_target(Item::Battery).unwrap();
+            click(app, battery.x, battery.y);
             if std::env::var_os("LATERSTEP_TEST_PROFILES").is_some() {
                 assert!((4..=5).contains(&app.menu_highlights().len()));
-                let choices = [200, 230, 260].map(|y| app.control((x, y).into()).unwrap());
+                let choices = [45, 75, 105]
+                    .map(|dy| app.control((battery.x, battery.y + dy).into()).unwrap());
                 assert_eq!(
                     choices
                         .iter()
@@ -2885,11 +2925,19 @@ impl Check {
                 click(app, x, 20);
                 let pos = app.menu_target(Control::Devices);
                 click(app, pos.x, pos.y);
+                assert_eq!(app.menu_target(Control::Center).y, pos.y + shell::H / 2);
+                app.menu_key(113, time);
+                assert_eq!(app.menu_target(Control::Devices), pos);
+                click(app, pos.x, pos.y);
             }
             1 if app.device_timeout().is_some() => {
+                let header = app.menu_target(Control::Center);
+                let top = header.y - shell::H / 2;
+                let right = header.x + 336 / 2;
+                let x = header.x;
                 for (dy, make) in [
-                    (65, Action::Volume as fn(bool) -> Action),
-                    (125, Action::Brightness),
+                    (top + 45, Action::Volume as fn(bool) -> Action),
+                    (top + 105, Action::Brightness),
                 ] {
                     assert_eq!(
                         app.control((right - 45, dy).into()),
@@ -2901,15 +2949,15 @@ impl Check {
                     );
                 }
                 assert_eq!(
-                    app.control((x, 95).into()),
+                    app.control((x, top + 75).into()),
                     Some(Control::Device(Action::Mute))
                 );
-                assert_eq!(app.control((x, 155).into()), Some(Control::Readout));
+                assert_eq!(app.control((x, top + 135).into()), Some(Control::Readout));
                 assert_eq!(
-                    app.control((right - 160, 65).into()),
+                    app.control((right - 160, top + 45).into()),
                     Some(Control::EditVolume)
                 );
-                click(app, right - 160, 65);
+                click(app, right - 160, top + 45);
                 let key = |app: &mut App, code: u32| {
                     for state in [KeyState::Pressed, KeyState::Released] {
                         app.key(code.into(), state, time);
@@ -2922,7 +2970,7 @@ impl Check {
                 key(app, 9);
                 assert!(!app.volume_key(36));
                 assert!(app.shell.menu.is_some());
-                click(app, right - 160, 65);
+                click(app, right - 160, top + 45);
                 for code in [12, 79, 104] {
                     key(app, code);
                 } // 37, keypad Enter
@@ -2931,21 +2979,21 @@ impl Check {
                 println!("PASS volume entry, cancel, mute, backlight and battery controls");
                 if mode == "manager" {
                     assert_eq!(
-                        app.control((x, 215).into()),
+                        app.control((x, top + 195).into()),
                         Some(Control::BluetoothSettings)
                     );
-                    click(app, x, 215);
+                    click(app, x, top + 195);
                     self.next = time + 2200;
                 } else {
-                    if app.control((x, 185).into()) == Some(Control::AskBluetoothOff) {
-                        click(app, x, 185);
-                        assert_eq!(app.control((x, 185).into()), Some(Control::Dismiss));
+                    if app.control((x, top + 165).into()) == Some(Control::AskBluetoothOff) {
+                        click(app, x, top + 165);
+                        assert_eq!(app.control((x, top + 165).into()), Some(Control::Dismiss));
                         assert_eq!(
-                            app.control((x, 290).into()),
+                            app.control((x, top + 270).into()),
                             Some(Control::Device(Action::Bluetooth(false)))
                         );
-                        assert_eq!(app.control((x, 260).into()), Some(Control::Cancel));
-                        click(app, x, 260);
+                        assert_eq!(app.control((x, top + 240).into()), Some(Control::Cancel));
+                        click(app, x, top + 240);
                         assert!(app.shell.menu.is_none() && app.device_timeout().is_none());
                         println!("PASS Bluetooth cancel closes all menus");
                     } else {

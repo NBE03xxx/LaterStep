@@ -370,7 +370,7 @@ impl Inbox {
         };
         let x = p.x.clamp(area.loc.x, area.loc.x + area.size.w - width);
         let top =
-            p.y.min((area.size.h - rows.len() as i32 * row_height()).max(0));
+            p.y.min((area.loc.y + area.size.h - rows.len() as i32 * row_height()).max(area.loc.y));
         for (i, (s, c)) in rows.into_iter().enumerate() {
             tiles.push(Tile::new(
                 x,

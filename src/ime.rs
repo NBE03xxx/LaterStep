@@ -296,7 +296,8 @@ impl Ime {
     pub(super) fn menu(&self, rows: &mut Vec<Tile>, p: Pos, area: outputs::Area) {
         let w = scaled_menu_width(216, area.size.w);
         let x = p.x.min(area.loc.x + area.size.w - w);
-        let y = p.y.min((area.size.h - 8 * row_height()).max(0));
+        let y =
+            p.y.min((area.loc.y + area.size.h - 8 * row_height()).max(area.loc.y));
         rows.push(Tile::new(
             x,
             y,

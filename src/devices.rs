@@ -159,6 +159,10 @@ impl Battery {
     }
 }
 pub(super) fn read_bluetooth() -> Option<bool> {
+    #[cfg(feature = "smoke-test")]
+    if std::env::var_os("LATERSTEP_MOCK_BLUETOOTH").is_some() {
+        return Some(true);
+    }
     adapter().and_then(|path| bluetooth(&path))
 }
 pub(super) fn read_battery() -> Option<Battery> {
@@ -527,7 +531,8 @@ impl Devices {
         } else {
             8
         };
-        let top = p.y.min((area.size.h - rows * row_height()).max(0));
+        let top =
+            p.y.min((area.loc.y + area.size.h - rows * row_height()).max(area.loc.y));
         let data = self.data.as_ref();
         let fallback = if !quick && data.is_none() && !self.failed {
             tr("取得中…")

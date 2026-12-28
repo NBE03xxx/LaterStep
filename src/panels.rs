@@ -189,6 +189,7 @@ impl App {
         let right = w - left;
         let s = &self.shell.status;
         let section = self.shell.nav.section;
+        let power_open = self.shell.nav.power_open;
         let dev = &self.shell.devices;
         let unavailable = tr("利用不可");
         let mut items = Vec::new();
@@ -335,7 +336,7 @@ impl App {
                 y,
                 left,
                 tr(name).into(),
-                tab == section,
+                !power_open && tab == section,
                 SelectSection(tab),
             );
             tile.label.symbol = Some(match tab {
@@ -372,23 +373,46 @@ impl App {
         );
         battery.label.symbol = Some(Symbol::Battery);
         rows.push(battery);
-        for (i, (name, c, v, detail)) in items.into_iter().enumerate() {
-            let mut t = Tile::new(x + left, p.y + (1 + i as i32) * h, right, name, false, c);
-            t.label.detail = detail;
-            t.label.status = None;
-            t.label.height = h;
-            t.rect.size.h = h;
-            t.label.slider = v;
-            rows.push(t);
+        if !power_open {
+            for (i, (name, c, v, detail)) in items.into_iter().enumerate() {
+                let mut t = Tile::new(x + left, p.y + (1 + i as i32) * h, right, name, false, c);
+                t.label.detail = detail;
+                t.label.status = None;
+                t.label.height = h;
+                t.rect.size.h = h;
+                t.label.slider = v;
+                rows.push(t);
+            }
         }
         let y = p.y + n as i32 * h;
         for (start, end, name, c, symbol) in [
             (x, x + left / 2, "ロック", LockScreen, Symbol::Lock),
             (x + left / 2, x + left, "電源", PowerMenu, Symbol::Power),
         ] {
-            let mut tile = Tile::new(start, y, end - start, tr(name).into(), false, c);
+            let mut tile = Tile::new(
+                start,
+                y,
+                end - start,
+                tr(name).into(),
+                power_open && c == PowerMenu,
+                c,
+            );
             tile.label.symbol = Some(symbol);
             rows.push(tile);
+        }
+        if power_open {
+            let actions = self.power_rows();
+            let top = y - (actions.len() as i32 - 1) * h;
+            for (i, (label, action)) in actions.into_iter().enumerate() {
+                rows.push(Tile::new(
+                    x + left,
+                    top + i as i32 * h,
+                    right,
+                    label.into(),
+                    false,
+                    action,
+                ));
+            }
         }
     }
 }

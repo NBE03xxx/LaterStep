@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.2.2（未公開）
+
+[リリースノート](docs/notes-0.2.2.md) · [配布物の検証](docs/install-0.2.2.md)
+
+- コントロールセンターの「電源」の横に4つの操作を表示し、実行前の確認を維持しました。
+- 通信や機器の詳細と Dock・Clip の窓一覧を、選んだ項目の近くに表示するようにしました。
+
 ## [0.2.1](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.1)（2026-12-28）
 
 [リリースノート](docs/notes-0.2.1.md) · [配布物の検証](docs/install-0.2.1.md)

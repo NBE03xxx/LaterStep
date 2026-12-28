@@ -17,6 +17,9 @@ elif [[ -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
     echo 'Run this script in a desktop terminal.' >&2
     exit 1
 fi
+if [[ $mode == power ]]; then
+    features=(--features power-preview)
+fi
 if [[ ${1:-} != isolated ]]; then
     cargo build --locked --quiet "${features[@]}"
     exec dbus-run-session -- bash scripts/menu-preview.sh isolated "${1:-menu}"
@@ -108,6 +111,10 @@ if [[ $mode == external-drm ]]; then
     exit 0
 fi
 for pass in 1 2; do
+    if [[ $mode == power ]]; then
+        scale=$((75 + pass * 25))
+        printf '[Appearance]\nTextScale=%s\n' "$scale" >"$XDG_CONFIG_HOME/laterstep/appearance.ini"
+    fi
     : >"$work/log"
     target/debug/laterstep >"$work/log" 2>&1 &
     # The process writes the socket name when it is ready.
@@ -117,7 +124,9 @@ for pass in 1 2; do
         if ! kill -0 "$server" 2>/dev/null; then tail -10 "$work/log"; exit 1; fi
         sleep .05
     done
-    if [[ $mode == picker ]]; then
+    if [[ $mode == power ]]; then
+        echo "試験 $pass/2　文字 $scale%　ミキサー → 電源 → 各項目 → キャンセル。端末の Enter で次へ進みます。"
+    elif [[ $mode == picker ]]; then
         echo "試験 $pass/2　ミキサーからカラーピッカーを追加し、背景の #336699 を確認します。端末の Enter で次へ進みます。"
     elif [[ $2 == external ]]; then
         echo "試験 $pass/2　上からスポイトとカウンターです。端末の Enter で次へ進みます。"

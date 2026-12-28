@@ -858,6 +858,13 @@ impl App {
             .map(|t| t.label.text)
     }
     #[cfg(feature = "smoke-test")]
+    pub fn indicator_target(&self, item: status::Item) -> Option<Pos> {
+        self.panels()
+            .into_iter()
+            .find(|t| t.action == Control::Status(item) && !t.in_menu)
+            .map(|t| t.rect.loc + t.rect.size.to_point().downscale(2))
+    }
+    #[cfg(feature = "smoke-test")]
     pub fn menu_highlights(&self) -> Vec<bool> {
         self.panels()
             .iter()
@@ -865,10 +872,30 @@ impl App {
             .map(|tile| tile.label.active)
             .collect()
     }
+    fn preview_power(&self) -> bool {
+        cfg!(feature = "power-preview") && !self.power.direct
+    }
+    fn power_rows(&self) -> Vec<(&'static str, Control)> {
+        use power::Action::*;
+        let mut rows = Vec::new();
+        if self.power.direct || self.preview_power() {
+            for action in [Suspend, Logout, Reboot, PowerOff] {
+                rows.push((action.title(), Control::AskPower(action)));
+            }
+        } else {
+            rows.push((Logout.title(), Control::AskPower(Logout)));
+            rows.push((
+                crate::i18n::tr("電源操作は直接出力時のみ"),
+                Control::Dismiss,
+            ));
+        }
+        rows
+    }
     fn menu_rows(&self) -> Vec<Tile> {
         let mut tiles = vec![];
         if let Some(p) = self.shell.menu {
             let area = self.menu_area(p);
+            let p = self.shell.nav.detail_anchor.unwrap_or(p);
             let size = area.size;
             let menu_x = |width: i32| p.x.clamp(area.loc.x, area.loc.x + (size.w - width).max(0));
             if let Some(Control::Month(offset)) = self.shell.nav.page {
@@ -896,7 +923,6 @@ impl App {
             } else if matches!(self.shell.center, Some(CenterPage::Tray)) {
                 self.shell.tray.menu(&mut tiles, p, area);
             } else if let Some(page) = self.shell.center {
-                use power::Action::*;
                 let network;
                 let (width, rows) = match page {
                     CenterPage::Notices(_)
@@ -955,17 +981,7 @@ impl App {
                             Some(Control::SystemMenu) => ("‹  LaterStep", Control::SystemMenu),
                             _ => (crate::i18n::tr("‹  コントロールセンター"), Control::Center),
                         }];
-                        for a in [Suspend, Logout, Reboot, PowerOff] {
-                            if self.power.direct || a == Logout {
-                                rows.push((a.title(), Control::AskPower(a)));
-                            }
-                        }
-                        if !self.power.direct {
-                            rows.push((
-                                crate::i18n::tr("電源操作は直接出力時のみ"),
-                                Control::Dismiss,
-                            ));
-                        }
+                        rows.extend(self.power_rows());
                         (260, rows)
                     }
                     CenterPage::Confirm(a) => {
@@ -985,11 +1001,11 @@ impl App {
                 let top = if matches!(
                     page,
                     CenterPage::Confirm(_) | CenterPage::BluetoothOff { .. }
-                ) && p.y + height > size.h
+                ) && p.y + height > area.loc.y + size.h
                 {
-                    (p.y - height - row_height()).max(0)
+                    (p.y - height - row_height()).max(area.loc.y)
                 } else {
-                    p.y.min((size.h - height).max(0))
+                    p.y
                 };
                 for (i, (title, action)) in rows.into_iter().enumerate() {
                     tiles.push(Tile::new(
@@ -1110,8 +1126,9 @@ impl App {
                 let width = scaled_menu_width(224, size.w);
                 let x = menu_x(width);
                 let y = p.y.clamp(
-                    0,
-                    (size.h - row_height() * (workspace::count() as i32 + 2)).max(0),
+                    area.loc.y,
+                    (area.loc.y + size.h - row_height() * (workspace::count() as i32 + 2))
+                        .max(area.loc.y),
                 );
                 for n in 0..workspace::count() {
                     let count = self.stack(n).len() + self.minimized[n].len();
@@ -1208,8 +1225,8 @@ impl App {
         let page = page % pages;
         let x = p.x.clamp(area.loc.x, area.loc.x + size.w - width);
         let y = p.y.clamp(
-            0,
-            (size.h - row_height() * (rows as i32 + 2 + extra)).max(0),
+            area.loc.y,
+            (area.loc.y + size.h - row_height() * (rows as i32 + 2 + extra)).max(area.loc.y),
         );
         tiles.push(Tile::new(
             x,
@@ -2035,6 +2052,25 @@ impl App {
         } else {
             self.shell.nav.category_page
         };
+        let main = matches!(self.shell.center, Some(CenterPage::Main));
+        if main && c == Control::PowerMenu {
+            self.shell.nav.power_open = !self.shell.nav.power_open;
+            self.shell.hover = None;
+            self.dirty = true;
+            return;
+        }
+        let detail = if main
+            || (matches!(c, Control::PinWindows(_))
+                && self
+                    .shell
+                    .pin_menu
+                    .as_ref()
+                    .is_some_and(|menu| menu.page.is_none()))
+        {
+            Some(p)
+        } else {
+            self.shell.nav.detail_anchor
+        };
         let section = self.shell.nav.section;
         let mut parents = std::mem::take(&mut self.shell.nav.parents);
         // A click in an earlier column replaces all descendants.
@@ -2067,6 +2103,25 @@ impl App {
         self.shell.hover = None;
         self.dispatch_menu(c, p, time);
         if self.shell.menu.is_some() {
+            if matches!(
+                self.shell.center,
+                Some(
+                    CenterPage::Network
+                        | CenterPage::Bluetooth { .. }
+                        | CenterPage::Profiles
+                        | CenterPage::Devices
+                        | CenterPage::Volume
+                        | CenterPage::Ime
+                        | CenterPage::Notices(_)
+                )
+            ) || self
+                .shell
+                .pin_menu
+                .as_ref()
+                .is_some_and(|menu| menu.page.is_some())
+            {
+                self.shell.nav.detail_anchor = detail;
+            }
             self.shell.nav.parents = parents;
             if classic {
                 self.shell.nav.category_page = category_page;
@@ -2092,6 +2147,7 @@ impl App {
         if matches!(self.shell.center, Some(CenterPage::Main)) {
             match c {
                 Control::SelectSection(tab) => {
+                    self.shell.nav.power_open = false;
                     self.shell.nav.section = tab;
                     self.shell.nav.offset = 0;
                     self.dirty = true;
@@ -2128,6 +2184,7 @@ impl App {
         let anchor = self.shell.menu.unwrap_or(p);
         let was_list = self.shell.app_page.is_some();
         let page = self.shell.center;
+        let inline_power = self.shell.nav.power_open && matches!(page, Some(CenterPage::Main));
         let reboot_reply = self.shell.reboot_reply.take();
         let pending = self.shell.pin_menu.take();
         let target = self.shell.window_target.take();
@@ -2180,15 +2237,17 @@ impl App {
                 self.shell.menu = Some(anchor);
             }
             Control::AskPower(a) => {
-                if matches!(page, Some(CenterPage::Power))
-                    && (self.power.direct || a == power::Action::Logout)
+                if (inline_power || matches!(page, Some(CenterPage::Power)))
+                    && (self.power.direct || self.preview_power() || a == power::Action::Logout)
                 {
                     self.shell.center = Some(CenterPage::Confirm(a));
                     self.shell.menu = Some(p);
                 }
             }
             Control::ConfirmPower(a) => {
-                if matches!(page,Some(CenterPage::Confirm(expected)) if expected==a) {
+                if !self.preview_power()
+                    && matches!(page,Some(CenterPage::Confirm(expected)) if expected==a)
+                {
                     if self.power.request(a) && a == power::Action::Reboot {
                         self.power.reboot_reply = reboot_reply;
                     }

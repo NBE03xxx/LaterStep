@@ -2,6 +2,13 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.2.2 (Unreleased)
+
+[Release notes](docs/notes-0.2.2.en.md) · [Verify the download](docs/install-0.2.2.en.md)
+
+- Show power actions next to the Power button in Control Center and keep confirmation prompts.
+- Open device and network details and Dock and Clip window lists closer to the selected item.
+
 ## [0.2.1](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.1) (2026-12-28)
 
 [Release notes](docs/notes-0.2.1.en.md) · [Verify the download](docs/install-0.2.1.en.md)

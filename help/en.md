@@ -270,7 +270,7 @@ Click a text field and press the half-width/full-width key on a Japanese keyboar
 
 Choose Lock in Control Center before leaving. After waking, check for the lock screen before typing your password. If the authentication screen disappears, press `Alt+Shift+L` to bring it back.
 
-Save your work. Choose Power, select suspend, sign out, restart or shut down, then confirm. Restart and shutdown affect the entire computer. Choose Cancel to go back.
+Save your work. Choose Power at the bottom of Control Center. In the lower right, select suspend, sign out, restart or shut down, then confirm. Restart and shutdown affect the entire computer. Choose Cancel to go back.
 
 See [Session](#settings-session) for startup apps and [Power Management](#settings-power) for automatic actions.
 

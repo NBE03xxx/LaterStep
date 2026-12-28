@@ -5,6 +5,9 @@ use Control::*;
 
 #[derive(Default)]
 pub(super) struct Navigation {
+    pub power_open: bool,
+    // Keep the original menu anchor for Back, even while a detail page is open.
+    pub detail_anchor: Option<Pos>,
     pub section: panels::Section,
     pub drag: Option<panels::Adjustment>,
     pub page: Option<Control>,
@@ -88,6 +91,11 @@ impl App {
             return;
         }
         if self.lock.active {
+            return;
+        }
+        if matches!(key, 9 | 113) && self.shell.nav.power_open {
+            self.activate(PowerMenu, anchor, time);
+            self.shell.nav.selected = Some(PowerMenu);
             return;
         }
         if key == 71 && self.shell.app_page.is_some() {

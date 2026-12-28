@@ -8,7 +8,7 @@ Save your work and complete or cancel pending restores. Sign out of LaterStep an
 
 Keep `laterstep-session.deb` and `laterstep-session.deb.sha256` in the previous build’s `target` directory. This guide assumes the old source is in `~/LaterStep-old`. **Building in the same directory overwrites the old package.** Without these files you cannot roll back using this procedure.
 
-[Verify 0.2.0](install-0.2.0.en.md) or [verify 0.2.1](install-0.2.1.en.md), then choose **one** of the following methods.
+[Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), or [0.2.2](install-0.2.2.en.md), then choose **one** of the following methods.
 
 ### Use the prebuilt deb
 
