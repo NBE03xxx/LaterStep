@@ -48,6 +48,7 @@ for option in ("--ctrl-tarfile", "--fsys-tarfile"):
                 "usr/libexec/laterstep/polkit-mate-authentication-agent-1",
                 "usr/bin/laterstep-help", "usr/share/applications/org.laterstep.Help.desktop",
                 "usr/bin/laterstep-check", "usr/libexec/laterstep/laterstep",
+                "usr/bin/laterstep-update", "usr/libexec/laterstep/backup.py",
                 "usr/libexec/laterstep/session", "usr/lib/systemd/user/laterstep-session.target",
                 "usr/share/wayland-sessions/laterstep.desktop",
                 "usr/share/xdg-desktop-portal/portals/laterstep.portal",
@@ -111,6 +112,9 @@ if [[ -n $old ]]; then
     echo "PASS previous version"
 fi
 run_dpkg --install "$deb"
+"$root/usr/bin/laterstep-update" --help | grep -q live
+cmp scripts/session-update.py "$root/usr/bin/laterstep-update"
+cmp src/backup.py "$root/usr/libexec/laterstep/backup.py"
 agent=$root/usr/libexec/laterstep/polkit-mate-authentication-agent-1
 test -x "$agent"
 test ! -e "$root/etc/xdg/autostart"

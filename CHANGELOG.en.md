@@ -2,6 +2,12 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.2.3 (unreleased)
+
+[Release notes](docs/notes-0.2.3.en.md) · [Upgrade guide](docs/update.en.md)
+
+- Upgrade signed 0.2.x packages while working, with an automatic backup and a reminder to sign in again.
+
 ## [0.2.2](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.2) (2026-12-28)
 
 [Release notes](docs/notes-0.2.2.en.md) · [Verify the download](docs/install-0.2.2.en.md)

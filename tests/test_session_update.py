@@ -85,3 +85,100 @@ class UpdateTest(unittest.TestCase):
                 self.prepare()
         self.assertFalse(self.dest.exists())
         self.assertTrue((self.old / update["DEB"]).is_file())
+
+    def test_live_plan(self):
+        plan = "Inst laterstep-session [1] (2 local-deb [amd64])\nConf laterstep-session (2 local-deb [amd64])"
+        update["check_plan"](plan, "1", "2")
+        for extra in ("Inst other", "Remv other", "Conf other", "Purg other"):
+            with self.assertRaises(ValueError):
+                update["check_plan"](plan + "\n" + extra, "1", "2")
+        with self.assertRaises(ValueError):
+            update["check_plan"](plan, "1", "3")
+
+    def test_signed_stage(self):
+        key = self.root / "key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key], check=True)
+        pub = key.with_suffix(".pub").read_text()
+        (self.old / "laterstep-release.pub").write_text(pub)
+        name = "laterstep-session_0.2.1_amd64.deb"
+        package = self.old / name
+        (self.old / "DEBIAN/control").write_text(
+            "Package: laterstep-session\nVersion: 0.2.1\nArchitecture: amd64\n"
+            "Description: fixture\nMaintainer: Test <test@example.org>\n")
+        subprocess.run(["dpkg-deb", "--root-owner-group", "--build", ".", name], cwd=self.old, check=True)
+        sums = self.old / "SHA256SUMS"
+        sums.write_bytes(subprocess.check_output(["sha256sum", name], cwd=self.old))
+        subprocess.run(["ssh-keygen", "-Y", "sign", "-f", key, "-n", "laterstep-release", sums], check=True)
+        stage = update["stage"]
+        with self.assertRaisesRegex(ValueError, "key"):
+            stage(self.old, self.root / "wrong", "amd64")
+        with patch.dict(stage.__globals__, RELEASE_KEY=" ".join(pub.split()[:2])):
+            self.assertEqual(stage(self.old, self.root / "valid", "amd64"), "0.2.1")
+            package.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Checksum"):
+                stage(self.old, self.root / "changed", "amd64")
+            sums.write_text("changed")
+            with self.assertRaises(subprocess.CalledProcessError):
+                stage(self.old, self.root / "invalid", "amd64")
+
+    def test_live_update_order(self):
+        from argparse import Namespace
+        from unittest.mock import Mock
+        live = update["live"]
+        args = Namespace(old=self.old, new=self.new, check_only=False)
+        calls = []
+        def stage(source, target, arch):
+            shutil.copytree(source, target)
+            return "1" if source == self.old else "2"
+
+        def invoke(command, **kwargs):
+            calls.append(command[0])
+            return subprocess.CompletedProcess(command, 0)
+
+        def run(*command):
+            if command[0] == "/usr/bin/apt-get":
+                return "Inst laterstep-session [1] (2 local)\nConf laterstep-session (2 local)"
+            return ""
+
+        notify = Mock()
+        def save(root, old, new, dest, installed, arch):
+            dest.mkdir()
+            (dest / "settings.json").write_text(update["backup"]["snapshot"](root))
+            if change:
+                (root / "pins").write_text("updated")
+
+        with patch.dict(live.__globals__, stage=stage, prepare=save, run=run,
+                        installed_version=lambda: "2", notify=notify), \
+                patch.object(Path, "home", return_value=self.root), patch.object(subprocess, "run") as process:
+            change = True
+            with self.assertRaisesRegex(ValueError, "Settings changed"):
+                live(self.cfg, args, "1", self.arch)
+            process.assert_not_called()
+            change = False
+            args.check_only = True
+            live(self.cfg, args, "1", self.arch)
+            process.assert_not_called()
+            args.check_only = False
+            process.side_effect = subprocess.CalledProcessError(1, "apt")
+            with self.assertRaises(subprocess.CalledProcessError):
+                live(self.cfg, args, "1", self.arch)
+            notify.assert_not_called()
+            process.side_effect = invoke
+            live(self.cfg, args, "1", self.arch)
+            self.assertEqual(calls, ["/usr/bin/sudo", "/usr/bin/laterstep-check"])
+            notify.assert_called_once_with("2")
+
+    def test_notification_fallback(self):
+        with patch.object(subprocess, "run", side_effect=FileNotFoundError), \
+                patch("builtins.print") as printed:
+            update["notify"]("0.2.2")
+        self.assertIn("0.2.2", printed.call_args_list[0].args[0])
+        self.assertIn("unavailable", printed.call_args_list[-1].args[0])
+
+    def test_pending_restore_blocks_upgrade(self):
+        for name in ("restore.pending", "restore.in-progress"):
+            flag = self.cfg / name
+            flag.touch()
+            with self.assertRaisesRegex(ValueError, "pending restore"):
+                update["check_root"](self.cfg)
+            flag.unlink()

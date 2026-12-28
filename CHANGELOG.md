@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.2.3（未公開）
+
+[リリースノート](docs/notes-0.2.3.md) · [更新手順](docs/update.md)
+
+- LaterStep を使いながら署名済みの 0.2.x に更新できるようにしました。旧版と対象設定を自動退避し、再ログインを案内します。
+
 ## [0.2.2](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.2)（2026-12-28）
 
 [リリースノート](docs/notes-0.2.2.md) · [配布物の検証](docs/install-0.2.2.md)
