@@ -1,0 +1,39 @@
+# Changelog
+
+[日本語](CHANGELOG.md)
+
+## 0.2.0 (Unreleased)
+
+[Release notes](docs/notes-0.2.0.en.md) · [Verify the download](docs/install-0.2.0.en.md)
+
+### Changes since 0.1.0
+
+- Refresh installed applications automatically or press F5.
+- Swap pins, undo the last move or swap, and optionally group, restore and cycle through windows.
+- Choose a classic menu, custom colors or a palette derived from the wallpaper. Snap windows into three columns.
+- Added a clock, calendar, timer, CPU meter, color picker and an external DockApp API.
+- Expanded the signature manifest to cover the Ubuntu 26.04 amd64 deb, rebuild kit and corresponding authentication agent sources.
+
+## [0.1.0](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0) (2026-12-27)
+
+### Changes since the first beta
+
+- Reduced memory growth when repeatedly opening and closing applications.
+- Improved initial placement of large XWayland windows to keep controls on screen and fixed stale maximization indicators after restoring a window.
+- Added [backup and rollback](docs/update.en.md). An interrupted settings restore now preserves the original backup.
+- Corrected local package version ordering so upgrades proceed from beta to RC to stable.
+- Added `laterstep-check --report` to print a local summary for bug reports. Nothing is sent automatically.
+- Expanded tests for saving Japanese documents and images, repeatedly launching applications and resuming virtual machines.
+
+## [0.1.0-beta.1](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0-beta.1) (2026-12-26)
+
+The first source beta targets Ubuntu 26.04 (amd64) with GDM. Build the session package locally from source.
+
+- Launch apps with Super, search in Japanese or English, and pin apps to the shared Dock or a workspace’s Clip. Dragging a pin moves its settings with it. If the destination already has the app, both registrations are preserved.
+- Snap and restore windows, adjust display and text scaling independently, and choose colors and backgrounds in Desktop Settings.
+- Use IBus and Mozc with Wayland and XWayland apps. LaterStep prefers UTF-8 when you paste text from Ptyxis into XWayland apps.
+- Manage volume, network connections and power from Control Center. LaterStep starts a dedicated MATE authentication agent when you sign in.
+- Share your screen, lock the desktop and resume from sleep. See [known issues](docs/known-issues.en.md) for precautions.
+- Press F1 in settings to open the relevant topic in the searchable offline guide. Illustrated guides cover installation, everyday use and removal.
+
+[Verify older releases](docs/signing.en.md)

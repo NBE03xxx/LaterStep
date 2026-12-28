@@ -1,6 +1,6 @@
 # LaterStep 0.2.0
 
-[English](#english) · [変更履歴 / Changelog](../CHANGELOG.md)
+[English](notes-0.2.0.en.md) · [変更履歴](../CHANGELOG.md)
 
 Ubuntu 26.04 LTS（amd64）と GDM を対象にしています。
 
@@ -16,16 +16,3 @@ Ubuntu 26.04 LTS（amd64）と GDM を対象にしています。
 ## 導入と更新
 
 [配布物の確認と導入](install-0.2.0.md)では、ビルド済み deb とソースからの導入を選べます。更新前に作業を保存し、旧版の deb と設定を[退避](update.md)してください。[既知の問題](known-issues.md)もご覧ください。
-
-## English
-
-For Ubuntu 26.04 LTS (amd64) with GDM.
-
-- Open the app list after installing an application, or press F5 to refresh an open list.
-- Swap two Dock or Clip pins and undo the last layout change.
-- Optionally group windows by application. Click to restore one window at a time, then cycle through open windows.
-- Choose a modern or classic desktop menu and custom colors, or generate suggestions locally from your wallpaper.
-- Drag a window against the top center to choose a column in a three-column layout. Ctrl-drag remains available.
-- Add an analog clock, calendar, timer, CPU meter or color picker. Only install trusted [external DockApps](dockapp-api.md), which run with your user privileges.
-
-[Verify and install the deb or source](install-0.2.0.md#english). Save your work and [back up your previous package and settings](update.md#english) before upgrading. See [known issues](known-issues.md#english).

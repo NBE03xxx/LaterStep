@@ -1,5 +1,7 @@
 # Ubuntu に LaterStep を追加する
 
+[English](gdm.en.md)
+
 Ubuntu 26.04（amd64）のログイン画面に **LaterStep** を追加します。いつもの Ubuntu もそのまま選べます。
 
 ## 導入
@@ -96,4 +98,4 @@ sudo apt remove laterstep-session
 
 ログイン画面から LaterStep が消え、個人設定とログは残ります。
 
-[旧版に戻す手順](distribution.md) · [GDM の仕組みと検証記録](gdm-validation.md)
+[旧版に戻す手順](update.md#旧版に戻す) · [GDM の仕組みと検証記録](gdm-validation.md)

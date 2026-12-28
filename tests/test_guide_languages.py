@@ -1,0 +1,53 @@
+"""Check navigation and command parity in the installation guides."""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+GUIDES = (
+    "README", "CHANGELOG", "docs/images/README", "docs/gdm", "docs/quickstart",
+    "docs/install-0.2.0", "docs/update", "docs/rebuild", "docs/signing",
+    "docs/known-issues", "docs/notes-0.2.0", "docs/dockapp-api",
+)
+PAIRS = {
+    ROOT / (stem + (".ja.md" if stem == "docs/quickstart" else ".md")):
+    ROOT / (stem + ".en.md") for stem in GUIDES
+}
+
+
+class GuideLanguages(unittest.TestCase):
+    def test_navigation(self):
+        for ja, en in PAIRS.items():
+            for page, other, switch in [(ja, en, "English"), (en, ja, "日本語")]:
+                with self.subTest(page=page.name):
+                    body = page.read_text()
+                    self.assertIn(f"[{switch}]({other.name})", body)
+                    if page == en:
+                        self.assertNotRegex(body.replace("[日本語]", ""), r"[ぁ-んァ-ン一-龥]")
+                    links = re.findall(r"\[([^\]]*)\]\(([^)]+)\)", body)
+                    for label, url in links:
+                        if "://" in url:
+                            continue
+                        name, _, fragment = url.partition("#")
+                        target = (page.parent / name).resolve() if name else page
+                        self.assertTrue(target.is_file(), url)
+                        if label == switch:
+                            self.assertEqual(target, other)
+                        elif page == en and target.suffix == ".md":
+                            self.assertIn(target, PAIRS.values(), url)
+                        elif page == ja:
+                            self.assertNotIn(target, PAIRS.values(), url)
+                        if fragment:
+                            titles = re.findall(r"^#+ (.+)$", target.read_text(), re.M)
+                            anchors = [re.sub(r"[^\w -]", "", t.lower()).replace(" ", "-")
+                                       for t in titles]
+                            self.assertIn(fragment, anchors, url)
+
+    def test_same_commands(self):
+        for ja, en in PAIRS.items():
+            with self.subTest(page=ja.name):
+                def blocks(page):
+                    text = page.read_text().split("## 配布者の手順")[0]
+                    return re.findall(r"^```(.+?)^```", text, re.M | re.S)
+
+                self.assertEqual(blocks(ja), blocks(en))

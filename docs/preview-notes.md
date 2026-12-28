@@ -39,9 +39,9 @@ Ubuntu 26.04 LTS（amd64）と GDM を対象に、署名付きソースを配布
 ### Before updating
 
 1. Keep the old deb and checksum in the original `target` directory. Extract the new source elsewhere. You need both old files to roll back.
-2. [Verify the signature](signing.md) and [build the package](gdm.en.md). Before installing the update, sign out of LaterStep and [prepare the backup](update.md#english) in Ubuntu.
+2. [Verify the signature](signing.md) and [build the package](gdm.en.md). Before installing the update, sign out of LaterStep and [prepare the backup](update.en.md) in Ubuntu.
 3. Save documents, wallpaper files, display modes and custom pin commands separately. They are outside the settings backup.
 
-Some virtual machines have trouble resuming from suspend. Do not enter a password unless the lock screen is visible. Physical external monitors and touchpads still need testing. See [known issues](known-issues.md#english).
+Some virtual machines have trouble resuming from suspend. Do not enter a password unless the lock screen is visible. Physical external monitors and touchpads still need testing. See [known issues](known-issues.en.md).
 
 [不具合の報告 / Report a bug](https://github.com/NBE03xxx/LaterStep/issues/new/choose) · [脆弱性の非公開報告 / Report a vulnerability privately](../SECURITY.md)

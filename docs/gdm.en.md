@@ -1,10 +1,12 @@
 # Add LaterStep to Ubuntu
 
+[日本語](gdm.md)
+
 On Ubuntu 26.04 (amd64), you can choose **LaterStep** or your usual Ubuntu desktop each time you sign in.
 
 ## Installation
 
-For **0.2.0**, start with [verification and installation](install-0.2.0.md#english). We recommend the prebuilt deb. To build your own package, follow the steps below after verification. To reproduce the distributed executable, use the [rebuild kit](rebuild.md).
+For **0.2.0**, start with [verification and installation](install-0.2.0.en.md). We recommend the prebuilt deb. To build your own package, follow the steps below after verification. To reproduce the distributed executable, use the [rebuild kit](rebuild.en.md).
 
 For 0.1.0, follow the [archived instructions](https://github.com/NBE03xxx/LaterStep/blob/v0.1.0/docs/gdm.en.md#installation).
 
@@ -72,7 +74,7 @@ Tap **Super** to open the launcher. Click the search box or press `/`, then star
 
 Click the mixer at the top right to adjust the volume or brightness. You can also right-click the desktop and choose **Control Center**.
 
-[Learn about pins and windows](quickstart.en.md) · [Image credits](images/README.md)
+[Learn about pins and windows](quickstart.en.md) · [Image credits](images/README.en.md)
 
 ## Return to Ubuntu
 
@@ -80,7 +82,7 @@ Save your work and choose **Power → Sign Out** in Control Center. Confirm **Si
 
 ## Update
 
-Save your work. [Back up your current package and settings](update.md#english), verify the new files and follow the upgrade instructions there. Sign out and back in.
+Save your work. [Back up your current package and settings](update.en.md), verify the new files and follow the upgrade instructions there. Sign out and back in.
 
 ### Restart after a system update
 

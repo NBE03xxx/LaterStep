@@ -1,6 +1,6 @@
-# LaterStep 0.1.0-beta.1 と 0.1.0 の既知の問題
+# LaterStep の既知の問題と注意事項
 
-[English](#english) · [初回ベータ版](beta-notes.md) · [0.1.0](preview-notes.md) · [導入と削除](gdm.md)
+[English](known-issues.en.md) · [導入と削除](gdm.md)
 
 対象は Ubuntu 26.04（amd64）と GDM です。
 
@@ -16,18 +16,4 @@
 
 - 画面全体を共有すると、ワークスペースを切り替えても共有が続きます。非公開の内容を開く前に共有を停止してください。
 - 外部モニターとタッチパッドは実機未検証です。Firefox の GPU 動画デコードは試験構成でのみ確認しています。
-- [通常の不具合](https://github.com/NBE03xxx/LaterStep/issues/new/choose)には再現手順と環境を添えてください。[脆弱性は非公開で報告](../SECURITY.md)してください。
-
-## English
-
-The first beta and [0.1.0](preview-notes.md#english) target Ubuntu 26.04 (amd64) with GDM. See [installation and removal](gdm.en.md).
-
-| Symptom | What to do |
-|---|---|
-| LaterStep is missing from the login screen after installation | Select your account and check the gear menu. If it is missing, run `laterstep-check` in Ubuntu. If required checks pass, save your work and reboot. |
-| Some virtual machines (including q35 configurations) lose video after resume | Do not type your password until you see the lock screen. Avoid suspend on affected VMs. Save your work and shut down instead. |
-| The screen may blank during Firefox playback | Results vary with the audio track and idle inhibition method. If needed, temporarily adjust the display timeout in power settings and restore it afterwards. |
-
-- Full-screen sharing continues across workspaces. Stop sharing before opening private content.
-- Physical external monitors and touchpads still need testing. Firefox GPU video decoding has only been verified in a test configuration.
-- Include steps and setup in [bug reports](https://github.com/NBE03xxx/LaterStep/issues/new/choose). [Report vulnerabilities privately](../SECURITY.md).
+- [通常の不具合](https://github.com/NBE03xxx/LaterStep/issues/new/choose)には再現手順と環境を添えてください。[脆弱性は非公開で報告](https://github.com/NBE03xxx/LaterStep/security/advisories/new)してください。

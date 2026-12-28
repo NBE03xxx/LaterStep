@@ -1,5 +1,7 @@
 # Getting started with LaterStep
 
+[日本語](quickstart.ja.md)
+
 On the Ubuntu 26.04 login screen, select your account. Click the gear in the bottom right, choose **LaterStep** and sign in.
 
 Right-click the desktop and choose **Help** to read the offline guide. In Desktop Settings, press **F1** for help with the current page. You can also press **F1** in Pin Properties. Search the guide or switch languages at the top of the page.
@@ -60,6 +62,6 @@ Choose optional packages according to the features you use. Japanese input uses 
 
 ## Update or remove LaterStep
 
-Follow the [update instructions](update.md#english) to back up your package and settings, install the new version and sign in again.
+Follow the [update instructions](update.en.md) to back up your package and settings, install the new version and sign in again.
 
 To remove LaterStep, return to Ubuntu and run `sudo apt remove laterstep-session`. Your settings normally remain in `~/.config/laterstep`.

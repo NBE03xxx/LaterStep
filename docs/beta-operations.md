@@ -26,7 +26,7 @@ laterstep-check --report
 
 ## English
 
-Check [known issues](known-issues.md#english) and existing issues, then choose [a bug report or feature request](https://github.com/NBE03xxx/LaterStep/issues/new/choose). Report security concerns [privately](../SECURITY.md). Include the version, app, display scale, direct or nested session, frequency, steps, expected and actual results.
+Check [known issues](known-issues.en.md) and existing issues, then choose [a bug report or feature request](https://github.com/NBE03xxx/LaterStep/issues/new/choose). Report security concerns [privately](../SECURITY.md). Include the version, app, display scale, direct or nested session, frequency, steps, expected and actual results.
 
 For beta.1, describe your setup manually. For development builds, use the first command above in the development source tree or the second after installation. The report shows Ubuntu, architecture, session type and selected installed package versions. It does not identify the running compositor or save, copy or upload the report. Review and share only the relevant lines. Remove private data from screenshots and logs.
 

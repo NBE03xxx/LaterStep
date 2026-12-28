@@ -1,5 +1,7 @@
 # 外部 DockApp の開発ガイド
 
+[English](dockapp-api.en.md)
+
 ## 第45段階の追加計画
 
 1. API 1 の登録ファイルとプロセス間通信を定める。

@@ -1,8 +1,10 @@
-# 変更履歴 / Changelog
+# 変更履歴
 
-## 0.2.0（未公開 / Unreleased）
+[English](CHANGELOG.en.md)
 
-[リリースノート / Release notes](docs/notes-0.2.0.md) · [配布物の検証 / Verification](docs/install-0.2.0.md)
+## 0.2.0（未公開）
+
+[リリースノート](docs/notes-0.2.0.md) · [配布物の検証](docs/install-0.2.0.md)
 
 ### 0.1.0 からの変更
 
@@ -12,17 +14,9 @@
 - 時計、日めくり、タイマー、CPU メーター、スポイトと外部 DockApp 用の API を追加しました。
 - Ubuntu 26.04 amd64 用の deb、再構築資料、認証エージェントの対応ソースを署名対象に加えました。
 
-### Changes since 0.1.0
-
-- Refresh installed applications automatically or press F5.
-- Swap pins, undo the last move or swap, and optionally group, restore and cycle through windows.
-- Choose a classic menu, custom colors or a palette derived from the wallpaper. Snap windows into three columns.
-- Added a clock, calendar, timer, CPU meter, color picker and an external DockApp API.
-- Expanded the signature manifest to cover the Ubuntu 26.04 amd64 deb, rebuild kit and corresponding authentication agent sources.
-
 ## [0.1.0](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0)（2026-12-27）
 
-[リリースノート / Release notes](docs/preview-notes.md) · [署名の検証 / Verify the source](docs/signing.md)
+[旧版のリリースノート（日英併記）](docs/preview-notes.md) · [署名の検証](docs/signing.md)
 
 ### 初回ベータ版からの変更
 
@@ -33,20 +27,11 @@
 - `laterstep-check --report` で不具合報告用の概要を端末に表示できます。自動送信はありません。
 - 日本語文書と画像の保存、アプリの反復起動、仮想環境でのスリープ復帰の試験を拡充しました。
 
-### Changes since the first beta
-
-- Reduced memory growth when repeatedly opening and closing applications.
-- Improved initial placement of large XWayland windows to keep controls on screen and fixed stale maximization indicators after restoring a window.
-- Added [backup and rollback](docs/update.md#english). An interrupted settings restore now preserves the original backup.
-- Corrected local package version ordering so upgrades proceed from beta to RC to stable.
-- Added `laterstep-check --report` to print a local summary for bug reports. Nothing is sent automatically.
-- Expanded tests for saving Japanese documents and images, repeatedly launching applications and resuming virtual machines.
-
 ## [0.1.0-beta.1](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.1.0-beta.1)（2026-12-26）
 
 初回ベータ版。Ubuntu 26.04（amd64）と GDM を対象に、ソースからローカルパッケージを作成します。
 
-[リリースノート / Release notes](docs/beta-notes.md) · [署名の検証 / Verify the source](docs/signing.md)
+[旧版のリリースノート（日英併記）](docs/beta-notes.md) · [署名の検証](docs/signing.md)
 
 ### デスクトップ
 
@@ -73,14 +58,3 @@
 - Dock と Clip の両方に同じアプリがある場合は、移動先の登録を示し、両方の設定を保持する。
 - 標準テーマで「配置」と「視覚効果」のアイコンが欠ける場合に代替を表示する。
 - 日英の導入・操作ガイドに図を追加し、設定画面の画像9枚を更新。
-
-### English
-
-The first source beta targets Ubuntu 26.04 (amd64) with GDM. Build the session package locally from source.
-
-- Launch apps with Super, search in Japanese or English, and pin apps to the shared Dock or a workspace’s Clip. Dragging a pin moves its settings with it. If the destination already has the app, both registrations are preserved.
-- Snap and restore windows, adjust display and text scaling independently, and choose colors and backgrounds in Desktop Settings.
-- Use IBus and Mozc with Wayland and XWayland apps. LaterStep prefers UTF-8 when you paste text from Ptyxis into XWayland apps.
-- Manage volume, network connections and power from Control Center. LaterStep starts a dedicated MATE authentication agent when you sign in.
-- Share your screen, lock the desktop and resume from sleep. See the [release notes](docs/beta-notes.md#before-testing) for precautions.
-- Press F1 in settings to open the relevant topic in the searchable offline guide. Illustrated guides cover installation, everyday use and removal.
