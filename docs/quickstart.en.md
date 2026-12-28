@@ -52,7 +52,7 @@ Right-click the mixer and choose **Manage Dock** to collapse the Dock, add a Doc
 
 Press **Alt+Shift+L** to lock. Enter your password only when the lock screen is visible. If the authentication screen disappears, try the shortcut again.
 
-Save your work, then choose **Power → Sign Out** in Control Center and confirm. To return to Ubuntu, choose **Ubuntu** from the gear menu on the login screen.
+Save your work and click the mixer to open Control Center. Choose **Power** at the bottom, select **Sign Out** in the lower right, then confirm. To return to Ubuntu, choose **Ubuntu** from the gear menu on the login screen.
 
 ## If you have trouble signing in
 

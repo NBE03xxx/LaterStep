@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.en.md)
 
-## 0.2.2（未公開）
+## [0.2.2](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.2)（2026-12-28）
 
 [リリースノート](docs/notes-0.2.2.md) · [配布物の検証](docs/install-0.2.2.md)
 
