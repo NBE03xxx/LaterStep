@@ -103,6 +103,7 @@ struct PinMenu {
 pub struct Shell {
     pub(crate) launcher: Option<launcher::Launcher>,
     pub(crate) super_tap: Option<u32>,
+    discovery: launcher::Discovery,
     launcher_epoch: u64,
     #[cfg(feature = "smoke-test")]
     pub(crate) menu_started: Option<std::time::Instant>,
@@ -262,7 +263,11 @@ impl Shell {
                 .filter_map(|(i, a)| (a.groups & (1 << g) != 0).then_some(i))
                 .collect()
         });
+        if self.catalog_ready {
+            self.discovery.update(&self.apps, &entries);
+        }
         if let Some(l) = &mut self.launcher {
+            l.sync(&self.discovery);
             l.repopulate(&self.apps, &entries);
         }
         self.apps = entries;
@@ -1552,15 +1557,6 @@ impl App {
                 self.add_status(&mut tiles, grid.track, grid.extent());
             }
         }
-        if !self.lock.active
-            && !self.cast.asking()
-            && self.shell.menu.is_none()
-            && self.shell.ime.popup_timeout().is_some()
-        {
-            self.shell
-                .ime
-                .mode_popup(&mut tiles, &self.areas, self.layout().get(Dock).edge);
-        }
         if self.placement.editing || self.placement.drag.is_some_and(|d| d.click.is_none()) {
             for panel in placement::GROUPS {
                 let t = self.group_track(panel);
@@ -1779,6 +1775,22 @@ impl App {
             if let Some(view) = self.views.last() {
                 self.shell.ime.overlay(&mut tiles, &self.areas, view);
             }
+        }
+        if !self.lock.active
+            && !self.cast.asking()
+            && self.shell.menu.is_none()
+            && self.shell.ime.popup_timeout().is_some()
+        {
+            self.shell.ime.mode_popup(
+                &mut tiles,
+                self.menu_area(
+                    self.seat
+                        .get_pointer()
+                        .unwrap()
+                        .current_location()
+                        .to_i32_floor(),
+                ),
+            );
         }
         if !self.lock.active
             && !self.cast.active
@@ -2171,15 +2183,24 @@ impl App {
             self.dirty = true;
         }
     }
-    fn launch_app_id(&mut self, id: &str, p: Pos) {
+    fn launch_app_id(&mut self, id: &str, p: Pos) -> bool {
         if id == "com.nextcloud.desktopclient.nextcloud" {
             if let Some(item) = self.shell.tray.nextcloud() {
                 self.shell.tray.open(item, true, p);
-                return;
+                return true;
             }
         }
         if !pins::try_launch(id, &self.shell.socket, self.x11.display.as_ref()) {
             self.local_notice("アプリケーション", "アプリを起動できませんでした");
+            return false;
+        }
+        true
+    }
+    fn launch_from_launcher(&mut self, id: &str, p: Pos) {
+        if self.launch_app_id(id, p) {
+            self.shell
+                .discovery
+                .used(id, appearance::desktop().remember_apps);
         }
     }
     pub fn activate(&mut self, c: Control, p: Pos, time: u32) {
@@ -2726,6 +2747,26 @@ impl App {
                     if self
                         .options
                         .widget(scope, id)
+                        .is_some_and(|w| w.kind == instruments::Instrument::Trash)
+                    {
+                        let mut cmd = std::process::Command::new("gio");
+                        cmd.args(["open", "trash:///"])
+                            .env_remove("WAYLAND_SOCKET")
+                            .env("WAYLAND_DISPLAY", &self.shell.socket)
+                            .envs(appearance::get().vars());
+                        match cmd.spawn() {
+                            Ok(mut child) => {
+                                std::thread::spawn(move || {
+                                    let _ = child.wait();
+                                });
+                            }
+                            Err(_) => self.local_notice("ゴミ箱", "アプリを起動できませんでした"),
+                        }
+                        return;
+                    }
+                    if self
+                        .options
+                        .widget(scope, id)
                         .is_some_and(|w| w.kind == instruments::Instrument::Picker)
                         || matches!(
                             pin_options::external(&self.options.get(scope, id).command),
@@ -2761,7 +2802,7 @@ impl App {
                 } else if id == pins::EDITOR {
                     self.activate(Control::Editor, p, time)
                 } else {
-                    self.launch_app_id(id, p)
+                    self.launch_app_id(id, p);
                 }
             }
             Control::Cycle => self.perform(Action::Cycle, time),
@@ -3328,7 +3369,7 @@ impl App {
                 let launch = !d.moved && self.control(p) == Some(d.action);
                 self.close_launcher(true);
                 if launch {
-                    self.launch_app_id(&d.icon.0, p);
+                    self.launch_from_launcher(&d.icon.0, p);
                 }
                 if !d.moved {
                     return;

@@ -184,6 +184,7 @@ class DesignPages:
         options = [{"dark": "ダーク", "light": "ライト"}, themes, fonts, (8, 16),
                    installed("icons", ["index.theme"]), installed("icons", ["cursors"]), (12, 96)]
         titles = ["モード", "GTK テーマ", "フォント", "文字サイズ", "アイコン", "カーソル", "サイズ"]
+        self.available = {i: set(options[i]) for i in (1, 2, 4, 5)}
         self.inputs = []
         for title, choices, value, default in zip(titles, options, initial, STYLE_DEFAULT):
             if isinstance(choices, tuple):
@@ -233,7 +234,7 @@ class DesignPages:
         row(style_page, "共通の塗り方", self.pin_fill)
 
         wall_page.append(label(tr("デスクトップの背景"), "heading"))
-        self.scope = combo({"0": "すべてのワークスペース", **{str(i): tr("ワークスペース {number}").format(number=i) for i in range(1, len(initial)-len(STYLE_DEFAULT))}})
+        self.scope = combo(self.workspace_options(len(initial)-len(STYLE_DEFAULT)), max_chars=25)
         self.scope.set_active(0)
         row(wall_page, "設定対象", self.scope)
         self.scope.connect("changed", self.display_wall)
@@ -443,6 +444,18 @@ class DesignPages:
 
     def values(self):
         return (*self.style(), *self.walls)
+
+    @staticmethod
+    def workspace_options(count):
+        prefs = read_preferences(Path(sys.argv[17]) / "appearance.ini")
+        scopes = {"0": tr("すべてのワークスペース")}
+        for i in range(1, count):
+            try:
+                name = prefs.get_string("Desktop", f"Name{i}").strip()[:20]
+            except GLib.Error:
+                name = ""
+            scopes[str(i)] = f"{i}  {name}" if name else tr("ワークスペース {number}").format(number=i)
+        return scopes
 
     def display_wall(self, *_):
         self.loading = True

@@ -5,6 +5,33 @@ use smithay::input::keyboard::Keysym;
 use std::collections::VecDeque;
 
 pub(super) const CAPTION_Y: i32 = 52;
+const NEW: usize = usize::MAX - 1;
+const RECENT: usize = usize::MAX - 2;
+
+#[derive(Default, Clone)]
+pub(super) struct Discovery {
+    fresh: std::collections::HashSet<String>,
+    recent: VecDeque<String>,
+}
+impl Discovery {
+    pub(super) fn update(&mut self, old: &[apps::Entry], current: &[apps::Entry]) {
+        let old: std::collections::HashSet<_> = old.iter().map(|a| &a.id).collect();
+        self.fresh = current
+            .iter()
+            .filter(|a| !old.contains(&a.id) || self.fresh.contains(&a.id))
+            .map(|a| a.id.clone())
+            .collect();
+        self.recent.retain(|id| current.iter().any(|a| a.id == *id));
+    }
+    pub(super) fn used(&mut self, id: &str, remember: bool) {
+        self.fresh.remove(id);
+        if remember {
+            self.recent.retain(|s| s != id);
+            self.recent.push_front(id.to_owned());
+            self.recent.truncate(20);
+        }
+    }
+}
 const FAV: usize = usize::MAX;
 #[derive(Clone, Copy, Debug, Hash, Eq, PartialEq)]
 pub enum Button {
@@ -20,6 +47,7 @@ use Control::{Launch, Launcher as Item};
 
 #[derive(Default)]
 pub(crate) struct Launcher {
+    discovery: Discovery,
     anchor: Pos,
     groups: Vec<usize>,
     group: usize,
@@ -82,6 +110,9 @@ impl Launcher {
     pub(super) fn can_reload(&self) -> bool {
         self.context.is_none() && self.pending.is_empty() && self.preedit.is_empty()
     }
+    pub(super) fn sync(&mut self, d: &Discovery) {
+        self.discovery = d.clone();
+    }
     pub(super) fn repopulate(&mut self, old: &[apps::Entry], apps: &[apps::Entry]) {
         let selected = self.results.get(self.selected).map(|&i| &old[i].id);
         self.populate(apps);
@@ -97,6 +128,12 @@ impl Launcher {
         let group = self.groups.get(self.group).copied().unwrap_or(0);
         self.groups.clear();
         self.groups.extend([0, FAV]);
+        if !self.discovery.fresh.is_empty() {
+            self.groups.push(NEW);
+        }
+        if !self.discovery.recent.is_empty() {
+            self.groups.push(RECENT);
+        }
         self.groups.extend(
             (1..apps::GROUPS.len()).filter(|g| apps.iter().any(|a| a.groups & (1 << g) != 0)),
         );
@@ -110,7 +147,11 @@ impl Launcher {
             .iter()
             .enumerate()
             .filter(|(_, a)| {
-                (if group == FAV {
+                (if group == NEW {
+                    self.discovery.fresh.contains(&a.id)
+                } else if group == RECENT {
+                    self.discovery.recent.contains(&a.id)
+                } else if group == FAV {
                     appearance::desktop().first.contains(&a.id)
                 } else {
                     a.groups & (1 << group) != 0
@@ -118,6 +159,31 @@ impl Launcher {
             })
             .map(|(i, _)| i)
             .collect();
+        let key = key.trim();
+        if !key.is_empty() || group == RECENT {
+            self.results.sort_by_cached_key(|&i| {
+                let a = &apps[i];
+                let name = apps::search_key(&a.name);
+                let rank = if key.is_empty() || name == key {
+                    0
+                } else if name.starts_with(key) {
+                    1
+                } else if name.contains(key) {
+                    2
+                } else {
+                    3
+                };
+                (
+                    rank,
+                    group != RECENT && !appearance::desktop().first.contains(&a.id),
+                    self.discovery
+                        .recent
+                        .iter()
+                        .position(|s| s == &a.id)
+                        .unwrap_or(usize::MAX),
+                )
+            });
+        }
         self.selected = 0;
         self.context = None;
     }
@@ -226,7 +292,11 @@ impl Launcher {
         let count = ((bottom - top - h / 2) / h).max(1) as usize;
         let first = (self.group + 1).saturating_sub(count);
         for (j, &g) in self.groups.iter().enumerate().skip(first).take(count) {
-            let label = if g == FAV {
+            let label = if g == NEW {
+                "新着"
+            } else if g == RECENT {
+                "最近使ったアプリ"
+            } else if g == FAV {
                 "お気に入り"
             } else {
                 apps::GROUPS[g].1
@@ -373,6 +443,7 @@ impl App {
         let mut l = Launcher {
             #[cfg(feature = "smoke-test")]
             opened: Some(std::time::Instant::now()),
+            discovery: self.shell.discovery.clone(),
             anchor: ptr.current_location().to_i32_floor(),
             focus: kb.current_focus(),
             ..Default::default()
@@ -422,7 +493,7 @@ impl App {
     fn launcher_activate(&mut self, i: usize) {
         let id = self.shell.apps[i].id.clone();
         self.close_launcher(true);
-        self.launch_app_id(
+        self.launch_from_launcher(
             &id,
             self.seat
                 .get_pointer()
@@ -753,6 +824,7 @@ impl App {
                 4 if expected("CatalogThree") => {
                     let l = self.shell.launcher.as_ref().unwrap();
                     assert!(l.searching && l.query == "catalog");
+                    assert!(l.groups.contains(&NEW));
                     assert!(l
                         .results
                         .iter()
@@ -952,6 +1024,17 @@ impl App {
                     report(*stage);
                 }
                 if *stage == 21 {
+                    let mut launcher = Launcher::default();
+                    launcher.populate(&self.shell.apps);
+                    for sample in 22..=24 {
+                        for _ in 0..1000 {
+                            launcher.query.push('a');
+                            launcher.filter(&self.shell.apps);
+                            launcher.query.clear();
+                            launcher.filter(&self.shell.apps);
+                        }
+                        report(sample);
+                    }
                     return true;
                 }
                 tap(self, 133);
@@ -1083,4 +1166,42 @@ impl App {
         *stage += 1;
         false
     }
+}
+
+#[test]
+fn discovery_and_repeated_search() {
+    let entries: Vec<_> = ["Other", "Editor Pro", "Editor", "My Editor"]
+        .into_iter()
+        .map(|name| apps::Entry {
+            id: name.replace(' ', "-"),
+            name: name.into(),
+            groups: 1,
+            search: format!("{} editor", apps::search_key(name)),
+        })
+        .collect();
+    let mut l = Launcher::default();
+    l.discovery.update(&entries[..2], &entries);
+    assert_eq!(l.discovery.fresh.len(), 2);
+    l.discovery.used("Editor", false);
+    assert!(l.discovery.recent.is_empty());
+    for i in 0..50 {
+        l.discovery.used(&i.to_string(), true);
+    }
+    l.discovery.used("My-Editor", true);
+    l.discovery.used("My-Editor", true);
+    assert_eq!(l.discovery.recent.len(), 20);
+    l.discovery.update(&entries, &entries);
+    assert_eq!(l.discovery.recent.len(), 1);
+    l.populate(&entries);
+    assert!(l.groups.contains(&RECENT));
+    for _ in 0..1000 {
+        l.query = "editor".into();
+        l.filter(&entries);
+        assert_eq!(l.results, [2, 1, 3, 0]);
+        assert!(l.results.capacity() <= entries.len() * 2);
+        l.query.clear();
+        l.filter(&entries);
+    }
+    l.discovery.update(&entries, &entries[..1]);
+    assert!(l.discovery.recent.is_empty() && l.discovery.fresh.is_empty());
 }

@@ -650,6 +650,7 @@ class Preferences:
 
     def restore_page(self):
         if self.theme_page:
+            self.themes.button = None
             self.design.select(self.saved_design)
             return self.refresh()
         if self.current_extra:
@@ -661,10 +662,12 @@ class Preferences:
         if self.input_page:
             self.hardware.load_input(self.hardware.saved)
         else:
+            self.themes.button = None
             self.select(self.saved, self.saved_status, self.saved_design)
 
     def defaults(self):
         if self.theme_page:
+            self.themes.button = None
             self.design.select((*STYLE_DEFAULT, WALL_DEFAULT, *([""]*(len(self.design.walls)-1))))
             return self.refresh()
         if self.current_extra:
@@ -676,6 +679,7 @@ class Preferences:
         if self.input_page:
             self.hardware.load_input(sys.argv[13])
             return
+        self.themes.button = None
         self.select(("overlap", "pressure", "none", "true", "false", "modern"),
                     ("1", ",".join(INDICATORS), "1"*len(INDICATORS), "x"),
                     (*STYLE_DEFAULT, WALL_DEFAULT, *([""]*(len(self.design.walls)-1))))
@@ -714,7 +718,7 @@ class Preferences:
             return
         self.angle.set_sensitive(self.corner.get_active())
         dirty = (self.layout() != self.saved_layout or self.values() != self.saved or self.indicators.values() != self.saved_status
-                 or self.design.values() != self.saved_design or self.design.invalid_accent)
+                 or self.design.values() != self.saved_design or self.design.invalid_accent or self.themes.button is not None)
         error = self.design.error(self.saved_design)
         if self.current_extra:
             dirty, error = self.current_extra.values() != self.current_extra.saved, None
@@ -753,6 +757,8 @@ class Preferences:
         self.busy = True
         self.win.get_child().set_sensitive(False)
         encoded = base64.b64encode("\n".join(self.design.values()).encode()).decode()
+        if self.themes.button:
+            encoded = self.themes.button + ":" + encoded
         print(*self.values(), self.layout(), *self.indicators.values(), encoded, flush=True)
 
     def reply(self, _, condition):
@@ -791,6 +797,11 @@ class Preferences:
         self.busy = False
         self.win.get_child().set_sensitive(True)
         if line == "ok":
+            if self.themes.button:
+                page = self.extra["窓の装飾"]
+                page.saved["ButtonStyle"] = self.themes.button
+                page.controls["ButtonStyle"].set_active_id(self.themes.button)
+                self.themes.button = None
             self.saved_design = self.design.values()
             self.saved_status = self.indicators.values()
             self.saved_layout = self.layout()

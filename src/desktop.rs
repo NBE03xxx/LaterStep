@@ -9,6 +9,7 @@ pub struct Desktop {
     names: [String; COUNT],
     pub hidden: HashSet<String>,
     pub first: HashSet<String>,
+    pub remember_apps: bool,
     pub left: bool,
     pub buttons: crate::buttons::Style,
     pub minimize: bool,
@@ -48,6 +49,7 @@ impl Desktop {
             }),
             hidden: ids("Hidden"),
             first: ids("First"),
+            remember_apps: flag("RememberApps", false),
             left: flag("Left", false),
             buttons: crate::buttons::Style::parse(
                 file.string("Desktop", "ButtonStyle")

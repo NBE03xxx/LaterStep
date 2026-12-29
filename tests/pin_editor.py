@@ -27,8 +27,8 @@
                 submit()
                 assert message.get_text()
                 seconds.set_value(3)
-            assert login.get_visible()
-            login.set_active(not os.environ.get("LATERSTEP_EXTERNAL_TEST"))
+            assert login.get_visible() == (selected != "trash")
+            login.set_active(selected != "trash" and not os.environ.get("LATERSTEP_EXTERNAL_TEST"))
         else:
             assert not login.get_visible()
             entry.set_text("/bin/true")

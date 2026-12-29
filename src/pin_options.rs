@@ -402,6 +402,7 @@ pub fn start(handle: LoopHandle<'static, App>, app: &mut App) -> outputs::Result
                         Some(
                             instruments::Instrument::Clock
                                 | instruments::Instrument::Calendar
+                                | instruments::Instrument::Memory
                                 | instruments::Instrument::Cpu
                         )
                     );
@@ -459,7 +460,12 @@ impl App {
         for n in std::iter::once(pins::GLOBAL).chain(0..workspace::COUNT) {
             for id in &self.shell.pins.0[n] {
                 let key = (n, id.clone());
-                if self.options.settings.get(&key).is_some_and(|o| o.dockapp) {
+                if self
+                    .options
+                    .settings
+                    .get(&key)
+                    .is_some_and(|o| o.dockapp && o.command != "@laterstep:trash")
+                {
                     result.push(key);
                 }
             }
@@ -612,7 +618,15 @@ impl App {
             if add && std::env::var_os("LATERSTEP_INSTRUMENT_TEST").is_some() {
                 cmd.env(
                     "LATERSTEP_TEST_BUILTIN",
-                    ["clock", "timer", "cpu", "calendar"][self.options.widgets.len()],
+                    [
+                        "clock",
+                        "timer",
+                        "cpu",
+                        "calendar",
+                        "memory",
+                        "trash",
+                        "keep-awake",
+                    ][self.options.widgets.len()],
                 );
             }
             script.replace("    win.present()", include_str!("../tests/pin_editor.py"))
@@ -842,6 +856,9 @@ fn builtin_options_never_become_commands() {
         "timer:1",
         "timer:5999",
         "cpu",
+        "memory",
+        "trash",
+        "keep-awake",
         "picker",
     ] {
         let data = format!("@laterstep:{kind}\n0\n\ntrue\ntrue");

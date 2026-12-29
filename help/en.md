@@ -24,6 +24,8 @@ When you install or remove an app, reopen the list to see the change. To keep yo
 
 ![The launcher has a search field. Right-click an app to see pinning options.](launcher)
 
+Look under **New** for apps added since sign-in. Launching an app here clears its new status. To see **Recent apps**, enable launcher history in Desktop Settings under Application Menu and sign in again. The list holds up to 20 apps and clears at sign-out.
+
 ## Browse by category
 
 Right-click the desktop and choose **Applications**. If windows cover the desktop, press `Super+F10` instead. Use the up and down arrows to choose an item. Right opens a submenu and Left goes back.
@@ -60,9 +62,13 @@ Right-click an app pin in the Dock or Clip, then select **Properties**. Changes 
 
 Choose Save to apply, or Reset to Defaults and then Save to use the original app registration.
 
-## Run a small clock inside a pin
+## Add a DockApp to a pin
 
-Right-click the mixer and choose **Manage Dock** → **Add DockApp…**. Select Analog Clock, Timer, CPU Meter, Daily Calendar or Color Picker and save. To move it to the Clip, drag the pin to an empty cell there.
+Right-click the mixer and choose **Manage Dock** → **Add DockApp…**. Select a tool and save. To move it to the Clip, drag the pin to an empty cell there.
+
+Use Analog Clock and Daily Calendar for time and date, or CPU Meter and Memory meter to check system usage. Click a stopped tool to start it. Click Trash to view the contents.
+
+Click **Keep screen on** to light up the sun and prevent automatic blanking. Click again to turn it off. Your lock and sleep timers stay active.
 
 Set the timer in minutes and seconds. Click to start, pause or resume. A notification appears when time is up. Right-click and choose **Stop DockApp** to reset. With Start at Login enabled, the countdown begins when you sign in.
 
@@ -234,6 +240,8 @@ Give the current appearance and background a name and choose Save New Theme. Use
 
 Select a saved theme and choose Load. Check the previews in Appearance and Background, then Save to apply. Wallpaper images still use their original files.
 
+To move a theme to another PC, choose **Export**. The `.laterstep` file includes your current appearance, window button design and wallpaper images for all workspaces. Check the images before sharing. On the other PC, choose **Import**, review the preview and any missing items, then choose **Import** and **Save**. Unavailable fonts and themes keep their local settings.
+
 # Display {#settings-display}
 
 Select a monitor, then choose its resolution, refresh rate, scale and orientation. For multiple displays, arrange them from left to right on the map.
@@ -260,7 +268,7 @@ Blanking alone leaves the session unlocked. Press `Alt+Shift+L` and check for th
 
 # Japanese input {#ime}
 
-Click a text field and press the half-width/full-width key on a Japanese keyboard, or choose Hiragana from the input indicator. LaterStep uses IBus and Mozc.
+Click a text field and press the half-width/full-width key on a Japanese keyboard, or choose Hiragana from the input indicator. LaterStep uses IBus and Mozc. When the mode changes, it appears in the center of the screen for about a second.
 
 - **Convert** by typing “nihongo” to get にほんご. Press `Space` to select 日本語 and `Enter` to confirm.
 - **Reconvert** by selecting text in an editable field and pressing the conversion key (変換). Support varies by app.

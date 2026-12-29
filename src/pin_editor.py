@@ -28,6 +28,8 @@ def open_editor(app):
     caption("DockApp" if dedicated else name).add_css_class("title-3")
     kinds = {"clock": tr("アナログ時計"), "timer": tr("タイマー"),
              "cpu": tr("CPU メーター"), "calendar": tr("日めくりカレンダー"),
+             "memory": tr("メモリメーター"), "trash": tr("ゴミ箱"),
+             "keep-awake": tr("消灯抑制"),
              "picker": tr("カラーピッカー"), "x11": "X11 DockApp"}
     external = discover_dockapps() if dedicated else {}
     for token, (title, _, _, picker) in external.items():
@@ -188,14 +190,17 @@ def open_editor(app):
                 "timer": "左クリックで開始・一時停止・再開します。終了時に通知します。",
                 "calendar": "月・日・曜日を表示し、日付が変わると更新します。",
                 "picker": "ピンをクリックし、画面上の色を左クリックすると色コードをコピーします。",
+                "memory": "メモリの使用率を約1秒ごとに表示します。",
+                "trash": "左クリックでゴミ箱を開きます。",
+                "keep-awake": "クリックで自動消灯だけを切り替えます。ロックとスリープは有効です。",
                 "cpu": "CPU 全体の使用率を約1秒ごとに表示します。",
                 "x11": "専用のコマンドが必要です。左クリックで開始、右クリックから停止できます。",
             }[choice]))
         message.set_text("")
         target.set_sensitive(not dock.get_active())
         hint.set_visible(dock.get_active())
-        login.set_visible(dock.get_active())
-        if not dock.get_active():
+        login.set_visible(dock.get_active() and choice != "trash")
+        if not login.get_visible():
             login.set_active(False)
     kind.connect("changed", update)
     dock.connect("toggled", update)

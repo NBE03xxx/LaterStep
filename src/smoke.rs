@@ -313,6 +313,7 @@ impl Check {
             assert_eq!(policy.name(6), "7  資料");
             assert!(policy.left && appearance::get().transparency);
             assert_eq!(policy.limit, 33);
+            assert!(policy.remember_apps);
             assert_eq!(policy.buttons, buttons::Style::Color);
             let apps = apps::entries();
             assert_eq!(apps[0].id, "probe-menu");
@@ -4112,15 +4113,15 @@ impl Check {
         let face =
             |app: &App, i: usize| app.options.widget(n, &app.shell.pins.0[n][i]).unwrap().face;
         match self.stage {
-            0..=3 => {
+            0..=6 => {
                 if app.options.widgets.len() != self.stage as usize || !app.views.is_empty() {
                     return false;
                 }
                 app.activate(PinMenu(n, 0), p, time);
                 app.activate(AddDockApp, p, time);
             }
-            4 => {
-                if app.options.widgets.len() != 4
+            7 => {
+                if app.options.widgets.len() != 7
                     || !app.views.is_empty()
                     || !matches!(face(app, 4), Face::Calendar(Some(_)))
                     || !matches!(face(app, 3), Face::Cpu(Some(_), true))
@@ -4129,20 +4130,26 @@ impl Check {
                 }
                 assert!(matches!(face(app, 1), Face::Clock(Some(_))));
                 assert!(matches!(face(app, 2), Face::Timer(3, false)));
+                assert!(matches!(face(app, 5), Face::Memory(Some(_), true)));
+                assert_eq!(face(app, 6), Face::Trash);
+                for state in [true, false] {
+                    app.activate(Pin(n, 7), p, time);
+                    assert_eq!(face(app, 7), Face::KeepAwake(state));
+                }
                 for ticking in [true, false, true] {
                     app.activate(Pin(n, 2), p, time);
                     assert!(matches!(face(app,2), Face::Timer(3,state) if state==ticking));
                 }
-                println!("PASS four built-in DockApps, CPU sample, timer start, pause and resume");
+                println!("PASS seven built-in DockApps, keep screen on, CPU and RAM samples, timer start, pause and resume");
                 app.activate(FoldDock, p, time);
                 self.next = time + 3400;
             }
-            5 => {
+            8 => {
                 let timeout = app.instrument_timeout().unwrap();
                 assert!(timeout > std::time::Duration::from_secs(1));
                 println!("PASS folded Dock wakes only for timer expiry");
             }
-            6 => {
+            9 => {
                 if time < self.next && !matches!(face(app, 2), Face::Timer(0, false)) {
                     return false;
                 }
@@ -4151,17 +4158,21 @@ impl Check {
                 assert!(app.notice_timeout().is_some());
                 app.activate(ExpandDock, p, time);
             }
-            7 => {
+            10 => {
                 assert!(app.instrument_timeout().is_some());
-                for i in 1..=4 {
+                for i in 1..=7 {
                     app.stop_dockapp(n, &app.shell.pins.0[n][i].clone());
                 }
                 assert!(app.options.widgets.values().all(|w| !w.active));
                 app.start_login_dockapps();
-                assert!(app.options.widgets.values().all(|w| w.active));
+                assert!(app
+                    .options
+                    .widgets
+                    .values()
+                    .all(|w| w.active == (w.face != Face::Trash)));
                 assert!(matches!(face(app, 2), Face::Timer(3, true)));
                 println!("PASS built-in DockApp login handler");
-                for i in (1..=4).rev() {
+                for i in (1..=7).rev() {
                     app.activate(PinMenu(n, i), p, time);
                     app.activate(Unpin, p, time);
                 }

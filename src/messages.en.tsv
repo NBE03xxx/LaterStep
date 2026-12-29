@@ -633,3 +633,21 @@ GitHub に接続し、新しい正式版があれば通知します。自動で�
 移動不可 · {panel} に登録済みです	Can't move · Already in {panel}
 {panel} に移動	Move to {panel}
 窓の数 {count}  ·  右クリックでウィンドウ一覧	Windows: {count} · Right-click for window list
+新着	New
+最近使ったアプリ	Recent apps
+ランチャーの使用履歴をログアウトまで保持（最大20件）	Keep up to 20 recent launcher apps until sign-out
+現在の配色、窓のボタン、全ワークスペースの壁紙画像を1ファイルにまとめます。	Export the current colors, window buttons and wallpaper images for all workspaces in one file.
+書き出す	Export
+取り込む	Import
+テーマを書き出しました。	Theme exported.
+テーマの形式、画像、ファイルのサイズを確認してください。	Check the theme format, images and file size.
+未導入のため現在の設定を使います。	Unavailable here. Your current settings will be kept for these items.
+取り込み後、「保存」で適用します。窓の装飾は次回ログイン時に反映されます。	Select Save after import. Window buttons change at next sign-in.
+ゴミ箱	Trash
+メモリメーター	Memory meter
+消灯抑制	Keep screen on
+ゴミ箱を開く	Open Trash
+左クリックでゴミ箱を開きます。	Click to open Trash.
+メモリの使用率を約1秒ごとに表示します。	Show memory usage every second.
+クリックで自動消灯だけを切り替えます。ロックとスリープは有効です。	Click to toggle automatic screen blanking. Lock and sleep timers stay active.
+消灯抑制を解除	Allow screen blanking

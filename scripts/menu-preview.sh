@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 mode=${1:-menu}
 if [[ $mode == isolated ]]; then mode=${2:-menu}; fi
 features=()
-if [[ $mode == external-drm ]]; then
+if [[ $mode == external-drm || $mode == v026-drm ]]; then
     [[ $(tty) =~ ^/dev/tty[0-9]+$ && -z ${DISPLAY-}${WAYLAND_DISPLAY-}${WAYLAND_SOCKET-} && $EUID != 0 ]] ||
         { echo 'Log in on a free text VT first.' >&2; exit 1; }
     lib="$PWD/target/kms-deps/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
@@ -65,10 +65,17 @@ elif [[ $mode == picker ]]; then
     cfg="$XDG_CONFIG_HOME/laterstep"
     printf '4 org.laterstep.ControlCenter\n' >"$cfg/pins"
     printf '[Background]\nDefault=solid|336699|336699|\n' >"$cfg/appearance.ini"
-elif [[ $2 == dockapps ]]; then
+elif [[ $mode == dockapps || $mode == v026 || $mode == v026-drm ]]; then
     cfg="$XDG_CONFIG_HOME/laterstep"
     printf '4 org.laterstep.ControlCenter\n' >"$cfg/pins"
-    for kind in clock timer:10 cpu calendar; do
+    kinds=(clock timer:10 cpu calendar)
+    if [[ $mode != dockapps ]]; then
+        export XKB_DEFAULT_LAYOUT=jp
+        mkdir -p "$XDG_DATA_HOME/applications"
+        printf '[Input]\nMethod=mozc\n[Desktop]\nRememberApps=true\nName1=Main\nName2=Work\n' >"$cfg/appearance.ini"
+        kinds=(memory keep-awake trash)
+    fi
+    for kind in "${kinds[@]}"; do
         id="org.laterstep.DockApp.${kind%%:*}"
         printf '4 %s\n' "$id" >>"$cfg/pins"
         printf '[Dock %s]\nOptions=@laterstep:%s\\n0\\n\\ntrue\n' "$id" "$kind" >>"$cfg/pin-options.ini"
@@ -91,6 +98,33 @@ EOF
     fi
 else
     printf '[Appearance]\nMenuStyle=classic\n' >"$XDG_CONFIG_HOME/laterstep/appearance.ini"
+fi
+add_demo() {
+    cat >"$XDG_DATA_HOME/applications/laterstep-preview.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=LaterStep Demo
+Icon=utilities-terminal
+Exec=/usr/bin/zenity --entry --text=LaterStep
+Categories=Utility;
+EOF
+}
+if [[ $mode == v026-drm ]]; then
+    add_demo
+    umask 077
+    mkdir -p target/physical
+    log=$(mktemp "target/physical/idle026.XXXXXXXX.log")
+    printf '1,0,0,1,0,0,0\n' >"$cfg/idle.conf"
+    echo "Click the monitor below RAM. Wait 70s. Click again and wait 70s. Ctrl+Alt+Esc exits. Timeout 300s."
+    echo "IME: Super -> LaterStep Demo. Log: $log"
+    status=0
+    timeout -k 5 300 target/debug/laterstep --drm >"$work/session.log" 2>&1 || status=$?
+    grep -E '^(idle=|idle display off:|output=.* renderer=)' "$work/session.log" >"$log" || true
+    echo "exit=$status" >>"$log"
+    cat "$log"
+    if [[ $status != 0 && $status != 124 ]]; then tail -12 "$work/session.log" >&2; fi
+    if [[ $status != 124 ]]; then exit "$status"; fi
+    exit 0
 fi
 if [[ $mode == external-drm ]]; then
     umask 077
@@ -133,7 +167,13 @@ for pass in 1 2; do
         if ! kill -0 "$server" 2>/dev/null; then tail -10 "$work/log"; exit 1; fi
         sleep .05
     done
-    if [[ $mode == updates ]]; then
+    if [[ $mode == v026 ]]; then
+        if [[ $pass == 1 ]]; then
+            sleep 2
+            add_demo
+        fi
+        echo "試験 $pass/2　新着・履歴、背景、テーマ、メモリ、消灯抑制、ゴミ箱を確認します。端末の Enter で次へ進みます。"
+    elif [[ $mode == updates ]]; then
         echo "試験 $pass/2　更新通知と確認画面の見本です。実際の導入は行いません。端末の Enter で進みます。"
     elif [[ $mode == power ]]; then
         echo "試験 $pass/2　文字 $scale%　ミキサー → 電源 → 各項目 → キャンセル。端末の Enter で次へ進みます。"

@@ -2,6 +2,15 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.2.6 (Unreleased)
+
+[Release notes](docs/notes-0.2.6.en.md) · [Installation guide](docs/install-0.2.6.en.md)
+
+- Find new apps in the launcher and see closer name matches first. Optionally show recent apps until sign-out.
+- Identify workspaces by name when choosing backgrounds. Transfer colors, window button styles and wallpapers to another PC in one file.
+- Added Trash, Memory meter and Keep screen on as built-in DockApps.
+- See the input mode in the center of the screen when switching with the Japanese half-width/full-width key.
+
 ## [0.2.5](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.5) (2026-12-29 JST)
 
 [Release notes](docs/notes-0.2.5.en.md) · [Upgrade guide](docs/update.en.md)

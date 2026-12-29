@@ -184,34 +184,14 @@ impl Ime {
         }
         false
     }
-    pub(super) fn mode_popup(
-        &self,
-        tiles: &mut Vec<Tile>,
-        areas: &[outputs::Area],
-        edge: placement::Edge,
-    ) {
+    pub(super) fn mode_popup(&self, tiles: &mut Vec<Tile>, area: outputs::Area) {
         if self.popup_until.is_none() || self.mode.is_none() {
             return;
         }
-        let Some(t) = tiles
-            .iter()
-            .find(|t| t.action == Control::Status(status::Item::Ime) && !t.in_menu)
-        else {
-            return;
-        };
-        let Some(area) = areas.iter().find(|a| a.contains(t.rect.loc)) else {
-            return;
-        };
         let h = row_height();
         let w = scaled_menu_width(164, area.size.w);
-        let pos = t.rect.loc;
-        let (x, y) = match edge {
-            placement::Edge::Left => (pos.x + t.rect.size.w + 5, pos.y),
-            placement::Edge::Right => (pos.x - w - 5, pos.y),
-            placement::Edge::Bottom => (pos.x + (t.rect.size.w - w) / 2, pos.y - h - 5),
-        };
-        let x = x.clamp(area.loc.x, area.loc.x + (area.size.w - w).max(0));
-        let y = y.clamp(area.loc.y, area.loc.y + (area.size.h - h).max(0));
+        let x = area.loc.x + (area.size.w - w).max(0) / 2;
+        let y = area.loc.y + (area.size.h - h).max(0) / 2;
         let mut hint = Tile::text_hint(x, y, w, self.mode_name().into(), true);
         hint.label.calendar_cell = true;
         tiles.insert(0, hint);
@@ -598,10 +578,14 @@ fn ime_popup_requires_a_recent_key_and_confirmed_mode() {
         Control::Status(status::Item::Ime),
     )];
     let a = outputs::Area::new((0, 0).into(), (800, 600).into());
-    ime.mode_popup(&mut tiles, &[a], placement::Edge::Right);
+    ime.mode_popup(&mut tiles, a);
     assert_eq!(tiles[0].action, Control::Hint);
     assert!(a.contains_rect(tiles[0].rect));
-    assert!(tiles[0].rect.loc.x + tiles[0].rect.size.w < 732);
+    assert_eq!(tiles[0].rect.loc.x, (800 - tiles[0].rect.size.w) / 2);
+    assert_eq!(tiles[0].rect.loc.y, (600 - tiles[0].rect.size.h) / 2);
+    tiles.clear();
+    ime.mode_popup(&mut tiles, outputs::Area::new((800, -60).into(), a.size));
+    assert_eq!(tiles[0].rect.loc.x, 800 + (800 - tiles[0].rect.size.w) / 2);
     ime.popup_until = Some(Instant::now());
     assert!(ime.expire_popup(false));
     assert!(ime.popup_timeout().is_none());

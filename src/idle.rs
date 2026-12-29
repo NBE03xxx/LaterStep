@@ -49,6 +49,7 @@ pub struct Idle {
     battery: Option<u8>,
     warned: bool,
     inhibited: bool,
+    keep_screen: bool,
     surfaces: Vec<WlSurface>,
 }
 impl Idle {
@@ -59,6 +60,7 @@ impl Idle {
             battery: None,
             warned: false,
             inhibited: false,
+            keep_screen: false,
             surfaces: vec![],
         }
     }
@@ -95,7 +97,7 @@ impl Idle {
         let row = policy.minutes[self.battery.is_some() as usize];
         std::array::from_fn(|i| {
             let n = row[i];
-            (n > 0 && !self.fired[i] && !self.inhibited)
+            (n > 0 && !self.fired[i] && !self.inhibited && !(i == 0 && self.keep_screen))
                 .then(|| Duration::from_secs(unit * u64::from(n)).saturating_sub(elapsed))
         })
     }
@@ -165,6 +167,12 @@ impl App {
             self.idle.activity();
             self.idle.inhibited = held;
         }
+        self.idle.keep_screen = !self.lock.active
+            && self
+                .options
+                .widgets
+                .values()
+                .any(|w| w.active && w.kind == instruments::Instrument::KeepAwake);
         let due = self
             .idle
             .remaining(policy, self.idle.last.elapsed())
@@ -202,6 +210,12 @@ fn deadlines_and_source_switch() {
             Some(Duration::from_secs(60))
         ]
     );
+    idle.keep_screen = true;
+    assert_eq!(
+        idle.remaining(p, t),
+        [None, Some(Duration::ZERO), Some(Duration::from_secs(60))]
+    );
+    idle.keep_screen = false;
     idle.fired = [true; 3];
     assert_eq!(idle.remaining(p, t), [None; 3]);
     idle.source(Some(15));

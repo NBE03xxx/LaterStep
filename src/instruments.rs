@@ -8,6 +8,9 @@ pub enum Instrument {
     Calendar,
     Timer(u32),
     Cpu,
+    Memory,
+    Trash,
+    KeepAwake,
     Picker,
 }
 impl Instrument {
@@ -15,6 +18,9 @@ impl Instrument {
         match command.strip_prefix("@laterstep:")? {
             "calendar" => Some(Self::Calendar),
             "clock" => Some(Self::Clock),
+            "memory" => Some(Self::Memory),
+            "trash" => Some(Self::Trash),
+            "keep-awake" => Some(Self::KeepAwake),
             "cpu" => Some(Self::Cpu),
             "picker" => Some(Self::Picker),
             value => {
@@ -30,18 +36,24 @@ impl Instrument {
             Self::Clock => "アナログ時計",
             Self::Calendar => "日めくりカレンダー",
             Self::Timer(_) => "タイマー",
+            Self::Memory => "メモリメーター",
+            Self::Trash => "ゴミ箱",
+            Self::KeepAwake => "消灯抑制",
             Self::Cpu => "CPU メーター",
             Self::Picker => "カラーピッカー",
         })
     }
 }
 
-#[derive(Clone, Copy, Hash, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Face {
     Clock(Option<i32>),
     Calendar(Option<(i32, i32, i32)>),
     Timer(u32, bool),
     Cpu(Option<u8>, bool),
+    Memory(Option<u8>, bool),
+    Trash,
+    KeepAwake(bool),
     Picker(Option<[u8; 3]>),
 }
 
@@ -58,6 +70,9 @@ impl Widget {
             Instrument::Clock => Face::Clock(None),
             Instrument::Calendar => Face::Calendar(None),
             Instrument::Cpu => Face::Cpu(None, false),
+            Instrument::Memory => Face::Memory(None, false),
+            Instrument::Trash => Face::Trash,
+            Instrument::KeepAwake => Face::KeepAwake(false),
             Instrument::Picker => Face::Picker(None),
             Instrument::Timer(s) => Face::Timer(s, false),
         };
@@ -71,6 +86,11 @@ impl Widget {
     }
     pub fn click(&mut self, now: Instant) {
         if self.deadline.is_some_and(|end| end <= now) {
+            return;
+        }
+        if self.kind == Instrument::KeepAwake {
+            self.active = !self.active;
+            self.face = Face::KeepAwake(self.active);
             return;
         }
         self.active = true;
@@ -88,6 +108,8 @@ impl Widget {
     }
     pub fn hint(&self) -> &'static str {
         match self.face {
+            Face::Trash => "ゴミ箱を開く",
+            Face::KeepAwake(true) => "消灯抑制を解除",
             Face::Picker(_) => "色を選択",
             Face::Timer(_, true) => "一時停止",
             Face::Timer(_, false) if self.active => "再開する",
@@ -155,18 +177,37 @@ impl Sample {
         (total != 0).then(|| (100. * busy as f64 / total as f64).round() as u8)
     }
 }
+fn memory_usage(info: &str) -> Option<u8> {
+    let field = |key: &str| -> Option<u64> {
+        info.lines()
+            .find_map(|line| line.strip_prefix(key))?
+            .split_whitespace()
+            .next()?
+            .parse()
+            .ok()
+    };
+    let total = field("MemTotal:")?;
+    let used = total.checked_sub(field("MemAvailable:")?)?;
+    (total != 0).then(|| (used as f64 * 100. / total as f64).round() as u8)
+}
 #[derive(Default)]
 pub struct Meter {
     previous: Option<Sample>,
     next: Option<Instant>,
     value: Option<u8>,
+    memory: Option<u8>,
 }
 impl Meter {
-    fn refresh(&mut self, now: Instant) {
+    fn refresh(&mut self, now: Instant, cpu: bool, memory: bool) {
         if self.next.is_some_and(|t| now < t) {
             return;
         }
-        let sample = Sample::read();
+        if memory {
+            self.memory = std::fs::read_to_string("/proc/meminfo")
+                .ok()
+                .and_then(|s| memory_usage(&s));
+        }
+        let sample = if cpu { Sample::read() } else { None };
         self.value = sample.zip(self.previous).and_then(|(s, p)| s.usage(p));
         self.previous = sample;
         self.next = Some(now + Duration::from_secs(1));
@@ -201,7 +242,7 @@ impl App {
                             .unwrap_or(now)
                             .saturating_duration_since(now),
                     ),
-                    Instrument::Cpu if visible => Some(
+                    Instrument::Cpu | Instrument::Memory if visible => Some(
                         self.options
                             .meter
                             .next
@@ -221,6 +262,7 @@ impl App {
         let mut notify = false;
         let mut redraw = Vec::new();
         let mut cpu = false;
+        let mut memory = false;
         let mut clock = false;
         let mut minute = None;
         let mut date = None;
@@ -231,11 +273,12 @@ impl App {
             match w.kind {
                 Instrument::Clock | Instrument::Calendar => clock = true,
                 Instrument::Cpu => cpu = true,
+                Instrument::Memory => memory = true,
                 _ => {}
             }
         }
-        if cpu {
-            self.options.meter.refresh(now);
+        if cpu || memory {
+            self.options.meter.refresh(now, cpu, memory);
         } else {
             self.options.meter = Meter::default();
         }
@@ -266,6 +309,9 @@ impl App {
                     if date.is_some() {
                         w.face = Face::Calendar(date);
                     }
+                }
+                Instrument::Memory if memory => {
+                    w.face = Face::Memory(self.options.meter.memory, true)
                 }
                 Instrument::Cpu if cpu => w.face = Face::Cpu(self.options.meter.value, true),
                 Instrument::Timer(_) => notify |= w.tick(now),
@@ -303,6 +349,21 @@ mod tests {
         assert!(!w.tick(resume + Duration::from_secs(2)));
         w.click(resume + Duration::from_secs(3));
         assert!(matches!(w.face, Face::Timer(3, true)));
+    }
+    #[test]
+    fn memory_and_screen_switch() {
+        assert_eq!(
+            memory_usage("MemTotal: 400 kB\nMemAvailable: 101 kB"),
+            Some(75)
+        );
+        assert_eq!(memory_usage("MemTotal: 0\nMemAvailable: 0"), None);
+        assert_eq!(memory_usage("MemTotal: 1\nMemAvailable: 2"), None);
+        let mut w = Widget::new(Instrument::KeepAwake);
+        for active in [true, false] {
+            w.click(Instant::now());
+            assert_eq!(w.active, active);
+            assert!(w.face == Face::KeepAwake(active));
+        }
     }
     #[test]
     fn cpu_aggregate_excludes_guest_and_iowait() {

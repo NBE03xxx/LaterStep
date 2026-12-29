@@ -72,6 +72,9 @@ def exercise():
                 page.controls[key].set_value(value)
                 page.controls["Name7"].set_text("資料")
             elif i == 13:
+                assert view.design.scope.get_model().get_string(7) == "7  資料"
+                assert not page.values()["RememberApps"]
+                page.controls["RememberApps"].set_active(True)
                 choice, line, _ = page.apps[key]
                 name = line.get_first_child()
                 assert name.get_label() == "000 probe-menu" and name.get_xalign() == 0
@@ -298,6 +301,43 @@ def exercise():
         d.mode.set_active_id("fit")
         assert d.pix and d.walls[1].startswith("fit|")
         prior = d.values()
+        theme = view.themes
+        packed = theme.pack()
+        assert d.path not in packed
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            path = root / "test.laterstep"
+            path.write_text(packed)
+            name, data, button, missing = theme.unpack(path, root)
+            assert button == "color" and data[18].startswith("fit|")
+            assert Path(data[18].split("|",3)[3]).exists()
+            obj = json.loads(packed)
+            obj["style"][2] = "LaterStep Missing Font"
+            path.write_text(json.dumps(obj))
+            assert obj["style"][2] in theme.unpack(path, root)[3]
+            theme.preview(path)
+            dialog = next(w for w in Gtk.Window.list_toplevels() if isinstance(w, Gtk.Dialog) and w.get_visible())
+            dialog.response(Gtk.ResponseType.CANCEL)
+            assert d.values() == prior and theme.button is None
+            obj["walls"][1] = "fit|111111|222222|../file"
+            path.write_text(json.dumps(obj))
+            try:
+                theme.unpack(path,root)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("unsafe image path accepted")
+            obj["walls"][1] = json.loads(packed)["walls"][1]
+            obj["button"] = "flat"
+            path.write_text(json.dumps(obj))
+            theme.preview(path)
+            dialog = next(w for w in Gtk.Window.list_toplevels() if isinstance(w, Gtk.Dialog) and w.get_visible())
+            dialog.response(Gtk.ResponseType.ACCEPT)
+            assert theme.button == "flat" and d.style()[2] == prior[2]
+            theme.accept(root, name, data, button)
+            assert Path(d.walls[1].split("|",3)[3]).exists()
+            d.select(prior)
+        print("PASS portable theme and invalid image reference",file=sys.stderr)
         colors = wallpaper_colors(d.pix)
         assert 1 < len(colors) <= 5
         for line in d.suggestions:

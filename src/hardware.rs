@@ -557,6 +557,47 @@ pub(super) fn instrument(cr: &Context, face: crate::instruments::Face, width: i3
             plate(cr, 5., 46., 58., 17., 2.);
             text(&crate::picker::hex(rgb), 59., 12., 0xf7fafd);
         }
+    } else if let Face::Trash = face {
+        // Brushed steel bin, recessed flutes and a raised lid.
+        cr.save().unwrap();
+        cr.translate(34., 0.);
+        cr.rotate(-PI / 2.);
+        metal(cr, -22., 44., steel);
+        plate(cr, -58., -20., 40., 40., 5.);
+        cr.restore().unwrap();
+        for x in [21., 29., 37., 45.] {
+            line(x, 25., x, 52., 3., 0x4c5661);
+            line(x + 1., 25., x + 1., 52., 1., 0xdbe1de);
+        }
+        line(15., 20., 53., 20., 3., 0x242933);
+        metal(cr, 7., 9., steel);
+        plate(cr, 25., 6., 18., 9., 3.);
+        metal(cr, 12., 9., steel);
+        plate(cr, 10., 12., 48., 8., 3.);
+    } else if let Face::KeepAwake(on) = face {
+        metal(cr, 8., 43., steel);
+        plate(cr, 5., 8., 58., 43., 4.);
+        color(cr, 0x151d26);
+        plate(cr, 8., 11., 52., 37., 2.);
+        color(cr, if on { 0x255779 } else { 0x343a41 });
+        plate(cr, 11., 14., 46., 31., 1.);
+        let glow = if on { 0xffcd58 } else { 0x929ca5 };
+        for i in 0..8 {
+            let (x, y) = (i as f64 * PI / 4.).sin_cos();
+            line(
+                34. + 10. * x,
+                29. + 10. * y,
+                34. + 13. * x,
+                29. + 13. * y,
+                2.,
+                glow,
+            );
+        }
+        color(cr, glow);
+        circle(34., 29., 7.);
+        metal(cr, 50., 10., steel);
+        plate(cr, 29., 51., 10., 8., 1.);
+        plate(cr, 18., 57., 32., 4., 1.);
     } else if let Face::Calendar(date) = face {
         calendar(cr, date, small);
     } else if let Face::Clock(time) = face {
@@ -635,6 +676,37 @@ pub(super) fn instrument(cr: &Context, face: crate::instruments::Face, width: i3
                     }
                 }
             }
+            Face::Memory(percent, _) => {
+                text(
+                    "RAM",
+                    if small { 28. } else { 22. },
+                    if small { 16. } else { 13. },
+                    0xc1d4d9,
+                );
+                if !small {
+                    for i in 0..10 {
+                        color(
+                            cr,
+                            if percent.is_some_and(|v| v > i * 10) {
+                                if i >= 8 {
+                                    0xff9f43
+                                } else {
+                                    0x78e1b4
+                                }
+                            } else {
+                                0x374349
+                            },
+                        );
+                        plate(cr, 10. + 5. * f64::from(i), 26., 3.5, 10., 0.5);
+                    }
+                }
+                text(
+                    &percent.map_or_else(|| "---".into(), |v| format!("{v}%")),
+                    53.,
+                    if small { 19. } else { 15. },
+                    0xa6eed7,
+                );
+            }
             Face::Cpu(percent, _) => {
                 if !small {
                     for i in 0..=16 {
@@ -666,7 +738,11 @@ pub(super) fn instrument(cr: &Context, face: crate::instruments::Face, width: i3
     }
     if matches!(
         face,
-        Face::Calendar(None) | Face::Clock(None) | Face::Cpu(_, false) | Face::Timer(_, false)
+        Face::Calendar(None)
+            | Face::Clock(None)
+            | Face::Cpu(_, false)
+            | Face::Memory(_, false)
+            | Face::Timer(_, false)
     ) {
         color(cr, 0x1e242a);
         circle(54., 54., 9.);

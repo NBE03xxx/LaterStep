@@ -96,7 +96,19 @@ impl Settings {
         status: Option<&status::Settings>,
         design: Option<&Design>,
     ) -> outputs::Result<()> {
+        self.save_theme(path, status, design, None)
+    }
+    fn save_theme(
+        self,
+        path: &Path,
+        status: Option<&status::Settings>,
+        design: Option<&Design>,
+        button: Option<&str>,
+    ) -> outputs::Result<()> {
         edit_file(path, |file| {
+            if let Some(style) = button {
+                file.set_string("Desktop", "ButtonStyle", style);
+            }
             let [panels, reveal] = self.keys();
             file.set_string("Display", "Panels", panels);
             file.set_string("Display", "Reveal", reveal);
@@ -499,7 +511,16 @@ fn dialog(
             }
             continue;
         }
-        let parts: Vec<_> = line.split_whitespace().collect();
+        let mut parts: Vec<_> = line.split_whitespace().collect();
+        let mut button = None;
+        if let Some(last) = parts.last_mut() {
+            if let Some((key, data)) = last.split_once(':') {
+                if matches!(key, "standard" | "maker" | "next" | "flat" | "color") {
+                    button = Some(key);
+                    *last = data;
+                }
+            }
+        }
         let parsed = match parts.as_slice() {
             [mode, reveal, visible, corner, group, menu, layout, rest @ .., visual] => {
                 Settings::parse(mode, reveal, visible)
@@ -526,10 +547,11 @@ fn dialog(
             }
             continue;
         };
-        let answer = match settings.save(
+        let answer = match settings.save_theme(
             &path,
             (status != next).then_some(&next),
             (design != new_design).then_some(&new_design),
+            button,
         ) {
             Ok(()) => {
                 status = next;

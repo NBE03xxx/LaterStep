@@ -325,6 +325,8 @@ fn appearance_and_wallpaper_round_trip() {
     changed.style.font = "Noto Sans CJK JP".into();
     changed.style.text_scale = 127;
     changed.common = Wall::parse("horizontal|012345|abcdef|").unwrap();
+    changed.spaces[1] = Wall::parse("fit|123456|789abc|/dev/null/missing.png");
+    assert!(original.edited(&changed.wire()).is_none());
     changed.spaces[1] = Wall::parse("solid|aabbcc|112233|").into();
     assert_eq!(original.edited(&changed.wire()), Some(changed.clone()));
     changed.write(&f);
