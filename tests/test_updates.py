@@ -1,0 +1,92 @@
+"""Release lookup, private state and the authenticated package handoff."""
+import io
+import json
+from pathlib import Path
+import runpy
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class UpdateChecks(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.base = Path(work.name)
+        self.cli = runpy.run_path(str(ROOT / "scripts/session-update.py"))
+        self.check = self.cli["updates"]["check"]
+        self.env = self.check.__globals__
+        self.env.update(STATE=self.base / "state", OFF=self.base / "off")
+
+    def test_stable(self):
+        newer = self.env["newer"]
+        self.assertTrue(newer("0.2.10", "0.2.9"))
+        for bad in ("0.2.2", "0.2.3", "0.2.4-rc.1", "0.3.1", "0.2.04", "../0.2.4"):
+            self.assertFalse(newer(bad, "0.2.3"))
+        self.assertFalse(newer("0.2.4", "0.2.3~stable~local"))
+        data = dict(tag_name="v0.2.4", draft=False, prerelease=False)
+        self.env["fetch"] = lambda *_: json.dumps(data)
+        self.assertEqual(self.env["latest"](), "0.2.4")
+        for flags in ({"draft": True}, {"prerelease": True}, {"tag_name": "v0.2.4-beta"}):
+            with patch.dict(data, flags), self.assertRaises(ValueError):
+                self.env["latest"]()
+
+    def test_once_private_and_opt_out(self):
+        request = self.env["latest"] = Mock(return_value="0.2.4")
+        self.env["OFF"].touch()
+        self.assertEqual(self.check("0.2.3", True), "")
+        request.assert_not_called()
+        self.assertEqual(self.check("0.2.3"), "0.2.4")
+        self.env["OFF"].unlink()
+        self.assertEqual(self.check("0.2.3", True), "0.2.4")
+        self.assertEqual(self.check("0.2.3", True), "")
+        self.assertEqual(self.check("0.2.4", True), "")
+        request.return_value = "0.2.5"
+        self.assertEqual(self.check("0.2.3", True), "0.2.5")
+        request.side_effect = OSError("offline")
+        with self.assertRaises(OSError):
+            self.check("0.2.3")
+        self.assertEqual(self.env["read_state"]("latest")["version"], "0.2.5")
+        for _ in range(22):
+            self.env["record"]("0.2.3", "0.2.4", self.base)
+        self.assertEqual(len(self.env["read_state"]("history")["entries"]), 20)
+        for name in ("latest", "history"):
+            self.assertEqual((self.env["STATE"]/name).stat().st_mode & 0o777, 0o600)
+
+    def test_transfer(self):
+        files = []
+        self.env["fetch"] = lambda url, limit: files.append(url) or b"file"
+        folder = self.base / "new"
+        self.env["download"]("0.2.4", folder)
+        self.assertEqual(len(files), 4)
+        self.assertTrue(all(url.startswith(self.env["RELEASES"]+"download/v0.2.4/") for url in files))
+        data = self.cli["payload"](folder, "0.2.4")
+        target = self.base / "received"
+        self.cli["receive"](io.BytesIO(data), target, "0.2.4")
+        self.assertEqual(self.cli["payload"](target, "0.2.4"), data)
+        for i, bad in enumerate((b"", data[:-1], data+b"x", b"\xff"*4)):
+            with self.assertRaises(ValueError):
+                self.cli["receive"](io.BytesIO(bad), self.base/str(i), "0.2.4")
+        with self.assertRaises(ValueError):
+            self.cli["receive"](io.BytesIO(data), self.base/"bad", "../../test")
+
+    def test_apt_permissions(self):
+        work = self.base/"work"
+        work.mkdir(mode=0o700)
+        old, new = work/"old", work/"new"
+        old.mkdir(mode=0o700)
+        new.mkdir(mode=0o700)
+        deb = new/self.cli["DEB"]
+        deb.touch(mode=0o600)
+        self.cli["expose_package"](new)
+        self.assertEqual([f.stat().st_mode & 0o777 for f in (old, work, new, deb)],
+                         [0o700, 0o711, 0o711, 0o644])
+
+    def test_version_change_stops_before_download(self):
+        mod = self.cli["updates"]
+        with patch.dict(mod, latest=lambda: "0.2.5", download=Mock()) as env:
+            with self.assertRaises(ValueError):
+                self.cli["online"](self.base, "0.2.3", "amd64", "0.2.4")
+            env["download"].assert_not_called()

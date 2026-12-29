@@ -112,7 +112,7 @@ LaterStep が描くタイトルバーを右クリックして「シェード」�
 右上のミキサーからコントロールセンターを開き、**デスクトップ設定** を選びます。左の項目を選び、右の内容を変更します。小さい画面では上の選択欄から項目を選べます。
 
 - **Dock と Clip**　[表示方法](#settings-visibility)・[呼び出し](#settings-reveal)・[常時表示](#settings-always)・[配置](#settings-placement)
-- **デスクトップ**　[ワークスペース](#settings-workspaces)・[アプリメニュー](#settings-apps)・[ステータス](#settings-status)・[通知](#settings-notices)・[セッション](#settings-session)
+- **デスクトップ**　[ワークスペース](#settings-workspaces)・[アプリメニュー](#settings-apps)・[ステータス](#settings-status)・[通知](#settings-notices)・[セッション](#settings-session)・[LaterStep について](#settings-updates)
 - **外観と背景**　[外観](#settings-appearance)・[背景](#settings-background)・[窓の装飾](#settings-decoration)・[視覚効果](#settings-effects)・[テーマ](#settings-themes)
 - **機器と電源**　[ディスプレイ](#settings-display)・[マウス](#settings-mouse)・[キーボード](#settings-keyboard)・[電源管理](#settings-power)
 
@@ -167,6 +167,12 @@ Dock・Clip・実行中アイコンに右、左、下の辺を1つずつ割り�
 バナーを読み終わる前に消えてしまうときは標準秒数を増やします。履歴に残す件数を決め、保存してログインし直します。
 
 特定のアプリのバナーを調整するには、ベルのメニューでアプリ別の設定を開きます。通知が来ないときはアプリ内の通知設定も確認してください。
+
+# LaterStep について {#settings-updates}
+
+「ログイン時に一度だけ更新を確認する」は初期状態でオンです。LaterStep にログインして約30秒後に GitHub へ接続します。変更はすぐに保存されます。オフでも「今すぐ確認」を使えます。
+
+新しい正式版の通知をクリックするか、デスクトップ設定の「デスクトップ」から開きます。「変更内容を見る」で内容を読み、作業を保存して「更新する…」を選びます。「取得して更新」を押すと署名の検証と退避が始まります。認証画面を確認してから認証してください。更新後にログインし直すと新しい版になります。退避先は「更新履歴と退避先」で確認できます。
 
 # セッション {#settings-session}
 

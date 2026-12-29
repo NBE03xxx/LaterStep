@@ -66,6 +66,7 @@ install -Dm644 third_party/Smithay-MIT.txt "$root/usr/share/doc/laterstep-sessio
 install -Dm755 packaging/laterstep-check "$root/usr/bin/laterstep-check"
 install -Dm755 scripts/session-update.py "$root/usr/bin/laterstep-update"
 install -Dm644 src/backup.py "$root/usr/libexec/laterstep/backup.py"
+install -Dm644 src/updates.py "$root/usr/libexec/laterstep/updates.py"
 doc="$root/usr/share/doc/laterstep-session"
 install -m644 packaging/plasma-notice.txt third_party/LGPL-2.1.txt "$doc/"
 printf '\n' >>"$doc/copyright"
@@ -112,7 +113,7 @@ Priority: optional
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Architecture: $(dpkg --print-architecture)
 Maintainer: LaterStep contributors <laterstep@localhost>
-Depends: ${depends#shlibs:Depends=}, xwayland, xkb-data, libegl1, libgles2, libwayland-client0, libwayland-egl1, systemd, swaylock, polkitd, accountsservice, dbus-bin, dbus-daemon, xdg-desktop-portal, xdg-desktop-portal-gtk, openssh-client, sudo, procps, libnotify-bin, python3, python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-gtk-3.0
+Depends: ${depends#shlibs:Depends=}, xwayland, xkb-data, libegl1, libgles2, libwayland-client0, libwayland-egl1, systemd, swaylock, polkitd, accountsservice, dbus-bin, dbus-daemon, xdg-desktop-portal, xdg-desktop-portal-gtk, openssh-client, sudo, pkexec, procps, libnotify-bin, python3, python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-gtk-3.0
 Recommends: pipewire-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-pipewire, ibus, ibus-gtk4, ibus-gtk3, ibus-mozc, mozc-utils-gui, gir1.2-ibus-1.0, fonts-noto-cjk, python3-dbus, gir1.2-gdkpixbuf-2.0
 Suggests: xvfb, xauth, python3-xlib, wmclock, wireplumber, pipewire, upower, power-profiles-daemon, bluez, blueman, network-manager, nm-connection-editor, gnome-text-editor
 Description: LaterStep Wayland desktop session for Ubuntu

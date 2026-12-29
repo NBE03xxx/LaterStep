@@ -600,3 +600,29 @@ CPU 全体の使用率を約1秒ごとに表示します。	Displays overall CPU
 クリックして選んだ色を渡します。	The DockApp receives the color you click.
 外部 DockApp を停止しました。個別設定と登録情報を確認してください。	External DockApp stopped. Check its properties and manifest.
 色を取得できませんでした。	Could not sample the color.
+LaterStep について	About LaterStep
+更新があります。クリックして確認	Update available. Click for details.
+ログイン時に一度だけ更新を確認する	Check for updates once at login
+GitHub に接続し、新しい正式版があれば通知します。自動ではインストールしません。	Connect to GitHub and notify me of new stable releases. Installation is always manual.
+変更内容を見る	View release notes
+今すぐ確認	Check now
+更新する…	Update…
+取得して更新	Download and update
+更新履歴と退避先	Update history and backup locations
+確認設定を保存できませんでした	Could not save update preferences.
+起動中	Running
+導入済み	Installed
+再ログインすると更新が反映されます。	Sign out and back in to use the update.
+最終確認	Last checked
+公開版	Published version
+手動更新は 0.2 系の正式版パッケージで利用できます。	Manual updates require a stable 0.2.x package.
+最新です	Up to date
+更新履歴はありません	No updates recorded.
+作業を保存してください。署名を確認し、旧版と設定を退避してから管理者認証を求めます。更新中は設定を変更しないでください。	Save your work. After verifying signatures and backing up the previous version and settings, LaterStep will ask for administrator authentication. Avoid changing settings during the update.
+更新を準備しています…	Preparing update…
+確認しています…	Checking…
+認証をキャンセルしました	Authentication canceled.
+更新を完了できませんでした。導入済みの版と通信状態を確認してください。	Update incomplete. Check the installed version and your connection.
+確認できませんでした。接続後にもう一度お試しください。	Check failed. Reconnect and try again.
+確認しました	Check complete.
+試験画面のためインストールは行いません。	Preview only. Nothing will be installed.

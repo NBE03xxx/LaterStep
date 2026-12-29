@@ -154,7 +154,10 @@ fn edit_file(path: &Path, change: impl FnOnce(&KeyFile)) -> outputs::Result<()> 
     Ok(())
 }
 
+type DialogPipe = std::sync::Mutex<std::process::ChildStdin>;
 enum Event {
+    Update(String),
+    Pipe(std::sync::Weak<DialogPipe>),
     Session(Option<u32>),
     DockApps(String, std::sync::mpsc::Sender<String>),
     Login(String, std::sync::mpsc::Sender<&'static str>),
@@ -173,6 +176,7 @@ pub struct State {
     pub status: status::Settings,
     pub open: bool,
     pid: Arc<AtomicU32>,
+    pipe: std::sync::Weak<DialogPipe>,
     pub session_pid: Option<u32>,
     tx: channel::Sender<Event>,
 }
@@ -181,6 +185,8 @@ impl State {
         let (tx, rx) = channel::channel();
         let weak = handle.downgrade();
         handle.insert_source(rx, move |event, _, app| match event {
+            channel::Event::Msg(Event::Update(version)) => app.update_notice(&version),
+            channel::Event::Msg(Event::Pipe(pipe)) => app.preferences.pipe = pipe,
             channel::Event::Msg(Event::Session(pid)) => app.preferences.session_pid = pid,
             channel::Event::Msg(Event::DockApps(cmd, sender)) => {
                 let _ = sender.send(app.dockapp_preferences(&cmd));
@@ -248,6 +254,7 @@ impl State {
             current: appearance::get().dock,
             open: false,
             pid: Default::default(),
+            pipe: Default::default(),
             session_pid: None,
             tx,
         })
@@ -255,7 +262,42 @@ impl State {
     pub fn owns(&self, pid: u32) -> bool {
         pid != 0 && self.pid.load(Ordering::Relaxed) == pid
     }
+    pub fn check_update(&self) {
+        let tx = self.tx.clone();
+        let _ = std::thread::Builder::new()
+            .name("update-check".into())
+            .spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(30));
+                if let Ok(result) = Command::new("/usr/bin/laterstep-update")
+                    .arg("login")
+                    .stderr(Stdio::null())
+                    .output()
+                {
+                    let version = String::from_utf8_lossy(&result.stdout);
+                    let version = version.trim();
+                    if result.status.success()
+                        && version
+                            .strip_prefix("0.2.")
+                            .is_some_and(|n| n.parse::<u32>().is_ok())
+                    {
+                        let _ = tx.send(Event::Update(version.into()));
+                    }
+                }
+            });
+    }
     pub fn open(&mut self, socket: &std::ffi::OsStr) {
+        self.open_page(socket, false);
+    }
+    pub fn open_page(&mut self, socket: &std::ffi::OsStr, about: bool) {
+        if about && self.open {
+            if let Some(pipe) = self.pipe.upgrade() {
+                let _ = std::thread::Builder::new().spawn(move || {
+                    if let Ok(mut stream) = pipe.lock() {
+                        let _ = writeln!(stream, "about");
+                    }
+                });
+            }
+        }
         if self.open {
             return;
         }
@@ -279,6 +321,10 @@ impl State {
             include_str!("desktop_pages.py"),
             "\n",
             include_str!("settings_window.py"),
+            "\n",
+            include_str!("updates.py"),
+            "\n",
+            include_str!("update_page.py"),
             "\n",
             include_str!("preferences.py")
         );
@@ -327,6 +373,8 @@ impl State {
         .env("WAYLAND_DISPLAY", socket)
         .envs(appearance::get().vars())
         .env("GDK_BACKEND", "wayland")
+        .env("LATERSTEP_RUNNING_VERSION", env!("CARGO_PKG_VERSION"))
+        .env("LATERSTEP_ABOUT", if about { "1" } else { "0" })
         .env("LATERSTEP_MESSAGES", crate::i18n::settings_catalog())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped());
@@ -379,10 +427,13 @@ fn dialog(
         let _ = child.wait();
         return Err(err.into());
     }
+    let reply = Arc::new(DialogPipe::new(reply));
+    let _ = tx.send(Event::Pipe(Arc::downgrade(&reply)));
     for line in BufReader::new(child.stdout.take().unwrap())
         .lines()
         .map_while(Result::ok)
     {
+        let mut reply = reply.lock().map_err(|_| "preferences pipe unavailable")?;
         if line == "session open" || line == "session closed" {
             tx.send(Event::Session(
                 (line == "session open").then_some(child.id()),

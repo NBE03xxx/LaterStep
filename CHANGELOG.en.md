@@ -2,6 +2,13 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.2.4 (Unreleased)
+
+[Release notes](docs/notes-0.2.4.en.md) · [Upgrade guide](docs/update.en.md)
+
+- Added a one-time update check at login and manual installation from Desktop Settings.
+- Verify signed packages before installation and show update history and backup locations.
+
 ## [0.2.3](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.3) (2026-12-29 JST)
 
 [Release notes](docs/notes-0.2.3.en.md) · [Upgrade guide](docs/update.en.md)

@@ -14,6 +14,7 @@ import tempfile
 here = Path(__file__).resolve().parent
 helper = "libexec/laterstep/backup.py" if here.name == "bin" else "src/backup.py"
 backup = runpy.run_path(str(here.parent / helper))
+updates = runpy.run_path(str(here.parent / helper).replace("/backup.py", "/updates.py"))
 DEB = "laterstep-session.deb"
 
 
@@ -145,6 +146,71 @@ def notify(version):
         print("Desktop notification unavailable / 通知は端末のみです", file=sys.stderr)
 
 
+def apt_plan(package, installed, version):
+    apt = ["/usr/bin/apt-get", "--no-remove", "install", package]
+    check_plan(run(apt[0], "-s", *apt[1:]), installed, version)
+    return apt
+
+
+def expose_package(directory):
+    # Only the public, verified deb is readable by _apt. No settings here.
+    (directory / DEB).chmod(0o644)
+    directory.chmod(0o711)
+    directory.parent.chmod(0o711)
+
+
+def payload(folder, version):
+    files = ["SHA256SUMS", "SHA256SUMS.sig", "laterstep-release.pub",
+             f"laterstep-session_{version}_amd64.deb"]
+    return b"".join(len(data).to_bytes(4, "big") + data for data in
+                    ((folder / name).read_bytes() for name in files))
+
+
+def receive(stream, folder, version):
+    if not updates["VERSION"].fullmatch(version):
+        raise ValueError("Unexpected version")
+    folder.mkdir(mode=0o700)
+    for name in ("SHA256SUMS", "SHA256SUMS.sig", "laterstep-release.pub",
+                 f"laterstep-session_{version}_amd64.deb"):
+        size = int.from_bytes(stream.read(4), "big")
+        if not 0 < size <= (64 * 1024 * 1024 if name.endswith(".deb") else 16384):
+            raise ValueError("Invalid length")
+        data = stream.read(size)
+        if len(data) != size:
+            raise ValueError("Incomplete input")
+        (folder / name).write_bytes(data)
+    if stream.read(1):
+        raise ValueError("Unexpected input")
+
+
+def apply_signed(installed, version):
+    # No user paths, command lines or package filenames cross the privilege boundary.
+    os.chdir("/")
+    os.environ.clear()
+    os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C", DEBIAN_FRONTEND="noninteractive")
+    if installed_version() != installed or not updates["newer"](version, installed):
+        raise ValueError("Installed version changed")
+    with tempfile.TemporaryDirectory(dir="/var/tmp") as temp:
+        source, new = Path(temp)/"input", Path(temp)/"verified"
+        receive(sys.stdin.buffer, source, version)
+        if stage(source, new, run("dpkg", "--print-architecture")) != version:
+            raise ValueError("Unexpected package")
+        expose_package(new)
+        apt = apt_plan(new / DEB, installed, version)
+        subprocess.run([apt[0], "-y", *apt[1:]], check=True, stdin=subprocess.DEVNULL)
+
+
+def online(root, installed, arch, version):
+    if not updates["newer"](version, installed) or updates["latest"]() != version:
+        raise ValueError("Check the latest version again")
+    with tempfile.TemporaryDirectory() as temp:
+        old, new = Path(temp)/"old", Path(temp)/"new"
+        updates["download"](installed, old)
+        updates["download"](version, new)
+        live(root, argparse.Namespace(old=old, new=new, check_only=False, requested=version),
+             installed, arch)
+
+
 def live(root, args, installed, arch):
     with tempfile.TemporaryDirectory(dir="/tmp") as temp:
         work = Path(temp)
@@ -152,8 +218,11 @@ def live(root, args, installed, arch):
         if stage(args.old, old, arch) != installed:
             raise ValueError("Installed version mismatch / 旧版が導入済みの版と異なります")
         version = stage(args.new, new, arch)
-        apt = ["/usr/bin/apt-get", "--no-remove", "install", new / DEB]
-        check_plan(run(apt[0], "-s", *apt[1:]), installed, version)
+        requested = getattr(args, "requested", None)
+        if requested and version != requested:
+            raise ValueError("Release changed")
+        expose_package(new)
+        apt = apt_plan(new / DEB, installed, version)
         parent = work if args.check_only else Path.home()
         dest = parent / f"LaterStep-rollback-before-{version}"
         if os.path.lexists(dest):
@@ -167,10 +236,22 @@ def live(root, args, installed, arch):
         if args.check_only:
             print("PASS preflight / 事前確認のみ完了")
             return
-        subprocess.run(["/usr/bin/sudo", *apt], check=True)
+        if requested:
+            result = subprocess.run(["/usr/bin/pkexec", "--disable-internal-agent",
+                                     "/usr/bin/laterstep-update", "apply", installed, version],
+                                    input=payload(args.new, version))
+            if result.returncode == 126:
+                sys.exit(126)
+            result.check_returncode()
+        else:
+            subprocess.run(["/usr/bin/sudo", *apt], check=True)
         if installed_version() != version or run("dpkg", "-V", "laterstep-session"):
             raise ValueError("Check installation / 導入状態を確認してください")
         subprocess.run(["/usr/bin/laterstep-check"], check=True)
+        try:
+            updates["record"](installed, version, dest)
+        except OSError:
+            print("Cannot save history / 更新履歴を保存できません", file=sys.stderr)
         notify(version)
 
 
@@ -188,17 +269,32 @@ def main():
     upgrade.add_argument("old", type=Path)
     upgrade.add_argument("new", type=Path)
     upgrade.add_argument("--check-only", action="store_true")
+    commands.add_parser("check")
+    commands.add_parser("login")
+    commands.add_parser("upgrade").add_argument("version")
+    privileged = commands.add_parser("apply", help="internal authenticated install")
+    privileged.add_argument("installed")
+    privileged.add_argument("version")
     args = parser.parse_args()
+    if args.action == "apply":
+        if os.geteuid() != 0 or Path(__file__).resolve() != Path("/usr/bin/laterstep-update"):
+            raise ValueError("Use the installed updater")
+        return apply_signed(args.installed, args.version)
     if os.geteuid() == 0:
         raise ValueError("Run without sudo / 一般ユーザーで実行してください")
-    if args.action != "live" and subprocess.run(
+    if args.action in ("login", "check"):
+        print(updates["check"](installed_version(), args.action == "login"))
+        return
+    if args.action in ("prepare", "restore") and subprocess.run(
             ["pgrep", "-u", str(os.getuid()), "-x", "laterstep"], stdout=subprocess.DEVNULL).returncode != 1:
         raise ValueError("Log out of LaterStep / LaterStep からログアウトしてください")
     root = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "laterstep"
     check_root(root)
     version = installed_version()
     arch = run("dpkg", "--print-architecture")
-    if args.action == "live":
+    if args.action == "upgrade":
+        online(root, version, arch, args.version)
+    elif args.action == "live":
         live(root, args, version, arch)
     elif args.action == "prepare":
         prepare(root, args.old, args.new, args.dest, version, arch)

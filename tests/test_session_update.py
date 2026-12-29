@@ -147,7 +147,7 @@ class UpdateTest(unittest.TestCase):
             if change:
                 (root / "pins").write_text("updated")
 
-        with patch.dict(live.__globals__, stage=stage, prepare=save, run=run,
+        with patch.dict(live.__globals__, stage=stage, prepare=save, run=run, expose_package=Mock(), updates={"record": Mock()},
                         installed_version=lambda: "2", notify=notify), \
                 patch.object(Path, "home", return_value=self.root), patch.object(subprocess, "run") as process:
             change = True

@@ -17,7 +17,7 @@ elif [[ -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
     echo 'Run this script in a desktop terminal.' >&2
     exit 1
 fi
-if [[ $mode == power ]]; then
+if [[ $mode == power || $mode == updates ]]; then
     features=(--features power-preview)
 fi
 if [[ ${1:-} != isolated ]]; then
@@ -57,6 +57,10 @@ with (cfg / "pins").open("w") as pins, (cfg / "pin-options.ini").open("w") as op
         print("4", pin, file=pins)
         print(f"[Dock {pin}]\nOptions={token}\\n0\\n{icon}\\ntrue",file=options)
 PYTHON
+elif [[ $mode == updates ]]; then
+    export LATERSTEP_UPDATE_PREVIEW=1 LATERSTEP_UPDATE_DRY_RUN=1
+    mkdir -p "$XDG_STATE_HOME/laterstep/updates"
+    echo '{"version":"0.2.4","checked":"TEST"}' >"$XDG_STATE_HOME/laterstep/updates/latest"
 elif [[ $mode == picker ]]; then
     cfg="$XDG_CONFIG_HOME/laterstep"
     printf '4 org.laterstep.ControlCenter\n' >"$cfg/pins"
@@ -116,6 +120,11 @@ for pass in 1 2; do
         printf '[Appearance]\nTextScale=%s\n' "$scale" >"$XDG_CONFIG_HOME/laterstep/appearance.ini"
     fi
     : >"$work/log"
+    if [[ $mode == updates && $pass == 2 ]]; then
+        unset LATERSTEP_UPDATE_PREVIEW
+        export LATERSTEP_LOCALE_TEST=1 LATERSTEP_LOCALE_PAGE=appearance
+        rm -f "$XDG_STATE_HOME/laterstep/updates/latest"
+    fi
     target/debug/laterstep >"$work/log" 2>&1 &
     # The process writes the socket name when it is ready.
     server=$!
@@ -124,7 +133,9 @@ for pass in 1 2; do
         if ! kill -0 "$server" 2>/dev/null; then tail -10 "$work/log"; exit 1; fi
         sleep .05
     done
-    if [[ $mode == power ]]; then
+    if [[ $mode == updates ]]; then
+        echo "試験 $pass/2　更新通知と確認画面の見本です。実際の導入は行いません。端末の Enter で進みます。"
+    elif [[ $mode == power ]]; then
         echo "試験 $pass/2　文字 $scale%　ミキサー → 電源 → 各項目 → キャンセル。端末の Enter で次へ進みます。"
     elif [[ $mode == picker ]]; then
         echo "試験 $pass/2　ミキサーからカラーピッカーを追加し、背景の #336699 を確認します。端末の Enter で次へ進みます。"

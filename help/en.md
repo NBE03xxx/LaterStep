@@ -112,7 +112,7 @@ Right-click a LaterStep title bar and choose Shade. Right-click again to undo it
 Click the mixer in the upper right and choose **Desktop Settings** in Control Center. Select a page on the left and adjust its controls on the right. Small screens use a selector at the top.
 
 - **Dock and Clip** · [Visibility](#settings-visibility) · [Reveal](#settings-reveal) · [Always Visible](#settings-always) · [Placement](#settings-placement)
-- **Desktop** · [Workspaces](#settings-workspaces) · [Application Menu](#settings-apps) · [Status](#settings-status) · [Notifications](#settings-notices) · [Session](#settings-session)
+- **Desktop** · [Workspaces](#settings-workspaces) · [Application Menu](#settings-apps) · [Status](#settings-status) · [Notifications](#settings-notices) · [Session](#settings-session) · [About LaterStep](#settings-updates)
 - **Appearance and Background** · [Appearance](#settings-appearance) · [Background](#settings-background) · [Window Decorations](#settings-decoration) · [Visual Effects](#settings-effects) · [Themes](#settings-themes)
 - **Devices and Power** · [Display](#settings-display) · [Mouse](#settings-mouse) · [Keyboard](#settings-keyboard) · [Power Management](#settings-power)
 
@@ -167,6 +167,12 @@ Choose which apps appear in the tray. If an app is missing, start it and refresh
 Increase the default duration if banners disappear too soon. Choose how many entries to keep in history. Save and sign in again.
 
 Use the bell menu to customize banners for one app. If no notifications arrive, check the app’s own notification settings.
+
+# About LaterStep {#settings-updates}
+
+Check for updates once at login is on by default. LaterStep contacts GitHub about 30 seconds after login. Changes take effect immediately. You can always use **Check now**, even with automatic checks off.
+
+Click an update notification or open **Desktop → About LaterStep** in Desktop Settings. Read the release notes, save your work and choose **Update…**. **Download and update** starts signature checks and backs up the previous version and settings. Review the authentication prompt before proceeding. Sign out and back in to use the new version. Find backups under **Update history and backup locations**.
 
 # Session {#settings-session}
 

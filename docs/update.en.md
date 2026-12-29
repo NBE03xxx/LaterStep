@@ -4,11 +4,19 @@
 
 Save your work and finish or cancel pending restores.
 
+## Update from Desktop Settings (0.2.4 and later)
+
+Use the terminal instructions below for the first upgrade from 0.2.3. The settings page supports stable packages in the same 0.2 series. If offline, check manually after reconnecting. Automatic checks never download packages or request administrator authentication.
+
+Check for updates once at login is on by default. LaterStep contacts GitHub about 30 seconds after login. Changes take effect immediately. You can always use **Check now**, even with automatic checks off.
+
+Click an update notification or open **Desktop → About LaterStep** in Desktop Settings. Read the release notes, save your work and choose **Update…**. **Download and update** starts signature checks and backs up the previous version and settings. Review the authentication prompt before proceeding. Sign out and back in to use the new version. Successful updates appear under **Update history and backup locations**. If you cancel authentication, the backup stays in your home folder.
+
 ## Upgrade while using LaterStep
 
-Use the distribution deb for your installed 0.2.x version and a newer release in the same series. Put the old deb, `SHA256SUMS`, `SHA256SUMS.sig` and `laterstep-release.pub` in `~/old`. Save the nine new release files in `~/new` and [verify the new signature and files](install-0.2.3.en.md) before proceeding.
+Use the distribution deb for your installed 0.2.x version and a newer release in the same series. Put the old deb, `SHA256SUMS`, `SHA256SUMS.sig` and `laterstep-release.pub` in `~/old`. Save the nine new release files in `~/new` and verify them using the guide for your destination version ([0.2.3](install-0.2.3.en.md) or [0.2.4](install-0.2.4.en.md)).
 
-**For your first upgrade from 0.2.2 or earlier**, extract the verified 0.2.3 source archive and use the included tool. Run the commands as a regular user. The final line starts the upgrade only if the preflight check succeeds.
+**For your first upgrade from 0.2.2 or earlier**, extract the verified source archive for the new version and use the included tool. Run the commands as a regular user. The final line starts the upgrade only if the preflight check succeeds.
 
 ```bash
 cd ~/new &&
@@ -27,7 +35,7 @@ laterstep-update live ~/old ~/new --check-only &&
 
 The updater verifies both signatures and packages and checks that APT plans to change only LaterStep. It then backs up the previous package and supported settings in a private directory under your home directory. Substitute the printed directory for `LaterStep-rollback` in the recovery examples below. Wait until the upgrade finishes before saving settings. Keep the previous package and the snapshot of eight settings files private. Custom commands, display modes and wallpaper images are excluded. If APT requires changes to other packages, use the signed-out procedure below.
 
-APT may report `Download is performed unsandboxed as root` when `_apt` cannot read the verified local deb in the private temporary directory. APT then reads that file as root. Keep the directory permissions unchanged and check for the sign-in reminder at the end.
+With the 0.2.3 tool, APT may report `Download is performed unsandboxed as root` when `_apt` cannot read the verified local deb in the private temporary directory. APT then reads that file as root. Keep the directory permissions unchanged and check for the sign-in reminder at the end. The 0.2.4 tool gives APT access to the verified public deb while keeping the backup private.
 
 After verification, look for the sign-in reminder in the terminal and on the desktop. You can keep working. The running compositor stays on the old version while newly launched helpers may use the new one. Sign out and back into LaterStep when convenient.
 
@@ -39,7 +47,7 @@ Sign in to Ubuntu as the same user.
 
 Keep `laterstep-session.deb` and `laterstep-session.deb.sha256` in the previous build’s `target` directory. This guide assumes the old source is in `~/LaterStep-old`. **Building in the same directory overwrites the old package.** Without these files you cannot roll back using this procedure.
 
-[Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), [0.2.2](install-0.2.2.en.md), or [0.2.3](install-0.2.3.en.md), then choose **one** of the following methods.
+[Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), [0.2.2](install-0.2.2.en.md), [0.2.3](install-0.2.3.en.md), or [0.2.4](install-0.2.4.en.md), then choose **one** of the following methods.
 
 ### Use the prebuilt deb
 

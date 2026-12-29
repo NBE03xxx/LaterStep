@@ -34,8 +34,8 @@ class HandbookTest(unittest.TestCase):
             html = target.read_text()
         pages = Pages()
         pages.feed(html)
-        self.assertEqual(len(set(pages.routes)), 62)
-        self.assertEqual(len(pages.routes), 62)
+        self.assertEqual(len(set(pages.routes)), 64)
+        self.assertEqual(len(pages.routes), 64)
         for link in pages.links:
             self.assertIn(link, {"#" + key for key in pages.routes})
         self.assertEqual(len(pages.assets), 6)
@@ -45,7 +45,7 @@ class HandbookTest(unittest.TestCase):
         tree = ast.parse((ROOT / "src/preferences.py").read_text())
         mapping = next(ast.literal_eval(node.value) for node in tree.body
                        if isinstance(node, ast.Assign) and node.targets[0].id == "HELP_TOPICS")
-        self.assertEqual(len(set(mapping.values())), 18)
+        self.assertEqual(len(set(mapping.values())), 19)
         for lang in ("en", "ja"):
             self.assertEqual({key for key in pages.routes if key.startswith(lang + "/settings-")},
                              {lang + "/settings-" + key for key in mapping.values()})

@@ -46,6 +46,19 @@ def exercise():
         return True
     step = next(steps)
     if step == "locale":
+        view.receive("about")
+        page = view.updates
+        assert view.tabs[18].get_active() and not view.save.get_visible()
+        assert page.automatic.get_active()
+        page.automatic.set_active(False)
+        assert (view.session.root / "disable-update-check").is_file()
+        page.automatic.set_active(True)
+        assert not (view.session.root / "disable-update-check").exists()
+        page.install.emit("clicked")
+        assert page.question.get_visible()
+        page.question.get_last_child().get_first_child().emit("clicked")
+        assert not page.question.get_visible() and not page.installing
+        print("PASS update route, opt-out, opt-in and cancel", file=sys.stderr)
         if os.environ.get("LATERSTEP_MESSAGES"):
             check_english_pages(view)
         view.tabs[0].set_active(True)

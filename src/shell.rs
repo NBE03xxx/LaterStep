@@ -366,6 +366,7 @@ pub enum Control {
     Center,
     PinCenter,
     Preferences,
+    Updates,
     Help,
     PowerMenu,
     AskPower(power::Action),
@@ -2253,8 +2254,14 @@ impl App {
                     }
                 }
             }
-            Control::Preferences => {
-                if self.preferences.open {
+            Control::Preferences | Control::Updates => {
+                let about = c == Control::Updates;
+                if about {
+                    self.shell.status.inbox.read_update();
+                }
+                let was_open = self.preferences.open;
+                self.preferences.open_page(&self.shell.socket, about);
+                if was_open {
                     let existing = self
                         .running()
                         .into_iter()
@@ -2263,8 +2270,6 @@ impl App {
                     if let Some(c) = existing {
                         self.activate(c, p, time);
                     }
-                } else {
-                    self.preferences.open(&self.shell.socket);
                 }
             }
             Control::PinCenter => {

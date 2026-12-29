@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.2.4（未公開）
+
+[リリースノート](docs/notes-0.2.4.md) · [更新手順](docs/update.md)
+
+- ログイン時の更新確認と、設定画面からの手動更新を追加しました。
+- 更新の前に署名を確認し、完了後に履歴と退避先を表示します。
+
 ## [0.2.3](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.3)（2026-12-29 日本時間）
 
 [リリースノート](docs/notes-0.2.3.md) · [更新手順](docs/update.md)

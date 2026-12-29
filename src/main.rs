@@ -1206,6 +1206,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut frames = 0u64;
     let mut first_frame = true;
     let mut first_window = direct;
+    #[cfg(feature = "power-preview")]
+    let mut update_preview = !direct && std::env::var_os("LATERSTEP_UPDATE_PREVIEW").is_some();
     let mut open_appearance = !resume::login()
         && std::env::var("LATERSTEP_LOCALE_TEST").as_deref() == Ok("1")
         && std::env::var("LATERSTEP_LOCALE_PAGE").as_deref() == Ok("appearance");
@@ -1341,6 +1343,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         events.extend(host.pump());
         app.check_idle();
         let size = host.update(&mut app)?;
+        #[cfg(feature = "power-preview")]
+        if update_preview && !app.areas.is_empty() && start.elapsed().as_secs() >= 2 {
+            update_preview = false;
+            app.update_notice("0.2.4 (TEST)");
+        }
         if open_appearance && !app.areas.is_empty() {
             open_appearance = false;
             app.preferences.open(&app.shell.socket);
@@ -1492,6 +1499,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             startup = false;
             if resume::login() {
                 app.start_login_dockapps();
+                if direct && !recovery && !cfg!(feature = "smoke-test") {
+                    app.preferences.check_update();
+                }
             }
             pins::autostart(
                 app.shell.socket.clone(),

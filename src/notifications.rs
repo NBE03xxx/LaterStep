@@ -44,6 +44,7 @@ pub(super) struct Inbox {
     muted: Vec<String>,
     settings_error: bool,
     banner: Option<u32>,
+    update_id: Option<u32>,
 }
 
 struct Entry {
@@ -184,7 +185,8 @@ impl Inbox {
     }
 
     pub(super) fn available(&self) -> bool {
-        self.connection.is_some()
+        // A local update remains accessible without an external notification bus.
+        self.connection.is_some() || self.update_id.is_some()
     }
     pub(super) fn count(&self) -> String {
         let n = self.entries.iter().filter(|e| e.unread).count();
@@ -211,6 +213,9 @@ impl Inbox {
         if let Some(i) = self.entries.iter().position(|n| n.id == id) {
             let e = self.entries.remove(i).unwrap();
             self.signal(&e, reason);
+            if self.update_id == Some(id) {
+                self.update_id = None;
+            }
             if self.banner == Some(id) {
                 self.banner = None;
             }
@@ -473,7 +478,7 @@ impl Inbox {
                 Control::Dismiss,
             ));
             let columns = ((width - 20) / 16).max(1) as usize;
-            let commands = !e.actions.is_empty();
+            let commands = !e.actions.is_empty() || self.update_id == Some(id);
             let lines = (height / row_height() - 8 - i32::from(commands)).clamp(1, 5) as usize;
             let chars: Vec<_> = e.body.chars().collect();
             let pages = chars.len().div_ceil(columns * lines).max(1);
@@ -492,7 +497,9 @@ impl Inbox {
                     Control::Notice(Action::More((page + 1) % pages)),
                 ));
             }
-            if commands {
+            if self.update_id == Some(id) {
+                rows.push((tr("LaterStep について").into(), Control::Updates));
+            } else if commands {
                 // Keep the row in place so that expiry cannot move "remove" under the pointer.
                 rows.push(if e.live {
                     (
@@ -542,6 +549,16 @@ impl Inbox {
         ));
         rows
     }
+    pub(super) fn read_update(&mut self) {
+        if let Some(id) = self.update_id {
+            if self.banner == Some(id) {
+                self.banner = None;
+            }
+            if let Some(entry) = self.entries.iter_mut().find(|e| e.id == id) {
+                entry.unread = false;
+            }
+        }
+    }
     pub(super) fn overlay(&self, tiles: &mut Vec<Tile>, area: outputs::Area) {
         let Some(e) = self.entries.iter().find(|n| Some(n.id) == self.banner) else {
             return;
@@ -563,7 +580,11 @@ impl Inbox {
                     w,
                     s.clone(),
                     i == 0,
-                    Control::Notice(Action::Open(e.id)),
+                    if self.update_id == Some(e.id) {
+                        Control::Updates
+                    } else {
+                        Control::Notice(Action::Open(e.id))
+                    },
                 ),
             );
         }
@@ -573,6 +594,35 @@ impl Inbox {
 impl App {
     pub fn clipboard_notice(&mut self, message: &str) {
         self.local_notice("クリップボード", message)
+    }
+    pub fn update_notice(&mut self, version: &str) {
+        if !self.preferences.status.notifications {
+            return;
+        }
+        let show = !self.lock.active
+            && !self.cast.active
+            && !self.cast.asking()
+            && appearance::desktop().banners;
+        let inbox = &mut self.shell.status.inbox;
+        let id = inbox.push(
+            Entry {
+                id: 0,
+                owner: String::new(),
+                revision: 0,
+                actions: vec![],
+                resident: false,
+                app: "LaterStep".into(),
+                title: format!("LaterStep {version}"),
+                body: tr("更新があります。クリックして確認").into(),
+                deadline: Some(Instant::now() + Duration::from_secs(8)),
+                transient: false,
+                unread: true,
+                live: false,
+            },
+            show,
+        );
+        inbox.update_id = Some(id);
+        self.dirty = true;
     }
     pub fn local_notice(&mut self, title: &str, message: &str) {
         if self.lock.active || self.cast.active || self.cast.asking() {
@@ -665,7 +715,7 @@ pub fn start(handle: LoopHandle<'static, App>, direct: bool) -> outputs::Result<
                 }
             }
             channel::Event::Closed => {
-                if !inbox.available() {
+                if inbox.connection.is_none() {
                     return;
                 }
                 *inbox = Inbox::default();
@@ -933,6 +983,33 @@ mod tests {
             unread: true,
             live: true,
         }
+    }
+    #[test]
+    fn update_shortcut_is_internal_and_survives_banner_expiry() {
+        let mut inbox = Inbox::default();
+        let mut notice = entry("", 0);
+        notice.live = false;
+        notice.deadline = Some(Instant::now());
+        let id = inbox.push(notice, true);
+        inbox.update_id = Some(id);
+        assert!(inbox.available());
+        let other = inbox.push(entry("LaterStep", id), true);
+        assert_ne!(other, id);
+        inbox.expire(Instant::now());
+        assert!(inbox
+            .history_rows(id, 400, 800)
+            .iter()
+            .any(|r| r.1 == Control::Updates));
+        assert!(!inbox
+            .history_rows(other, 400, 800)
+            .iter()
+            .any(|r| r.1 == Control::Updates));
+        inbox.read_update();
+        assert_eq!(inbox.banner, Some(other));
+        assert!(!inbox.entries.iter().find(|e| e.id == id).unwrap().unread);
+        inbox.remove(id, 2);
+        assert_eq!(inbox.update_id, None);
+        assert!(!inbox.available());
     }
     #[test]
     fn replacement_and_history_bound() {
