@@ -20,4 +20,4 @@ Switching input modes with the half-width/full-width key on a Japanese keyboard 
 
 ## Installation and updates
 
-LaterStep targets Ubuntu 26.04 LTS (amd64) with GDM. Once 0.2.6 is available, users of the **official 0.2.5 deb** can open Desktop Settings → Desktop → About LaterStep → Check Now. Save your work before updating and sign in again afterward. See the [upgrade guide](update.en.md) or [installation guide](install-0.2.6.en.md).
+LaterStep targets Ubuntu 26.04 LTS (amd64) with GDM. If you use the **official 0.2.5 deb**, open Desktop Settings → Desktop → About LaterStep → Check Now. Save your work before updating and sign in again afterward. See the [upgrade guide](update.en.md) or [installation guide](install-0.2.6.en.md).
