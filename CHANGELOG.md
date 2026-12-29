@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.en.md)
 
-## 0.2.4（未公開）
+## [0.2.4](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.4)（2026-12-29 日本時間）
 
 [リリースノート](docs/notes-0.2.4.md) · [更新手順](docs/update.md)
 
