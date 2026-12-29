@@ -6,9 +6,9 @@ On Ubuntu 26.04 (amd64), you can choose **LaterStep** or your usual Ubuntu deskt
 
 ## Installation
 
-Start with [the 0.2.3 installation guide](install-0.2.3.en.md) to verify the signature and files. We recommend the prebuilt deb. To build your own package, follow the steps below after verification. To reproduce the distributed executable, use the [rebuild kit](rebuild.en.md).
+Use the guide for the version you downloaded ([0.2.3](install-0.2.3.en.md) or [0.2.4](install-0.2.4.en.md)) to verify the signature and files. We recommend the prebuilt deb. To build your own package, follow the steps below after verification. To reproduce the distributed executable, use the [rebuild kit](rebuild.en.md).
 
-For earlier releases, use the guide for [0.2.1](install-0.2.1.en.md) or [0.2.0](install-0.2.0.en.md).
+For earlier releases, use the guide for [0.2.2](install-0.2.2.en.md), [0.2.1](install-0.2.1.en.md) or [0.2.0](install-0.2.0.en.md).
 
 For 0.1.0, follow the [archived instructions](https://github.com/NBE03xxx/LaterStep/blob/v0.1.0/docs/gdm.en.md#installation).
 

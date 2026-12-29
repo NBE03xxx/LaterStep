@@ -2,7 +2,7 @@
 
 [English](rebuild.en.md)
 
-Ubuntu 26.04 amd64 向けの再構築資料です。対象は deb 内の `/usr/libexec/laterstep/laterstep` です。MATE 認証エージェントは独立した実行ファイルで、対応ソースは別添です。対象の版（[0.2.0](install-0.2.0.md)、[0.2.1](install-0.2.1.md)、[0.2.2](install-0.2.2.md)、[0.2.3](install-0.2.3.md)）の署名を検証してください。
+Ubuntu 26.04 amd64 向けの再構築資料です。対象は deb 内の `/usr/libexec/laterstep/laterstep` です。MATE 認証エージェントは独立した実行ファイルで、対応ソースは別添です。対象の版（[0.2.0](install-0.2.0.md)、[0.2.1](install-0.2.1.md)、[0.2.2](install-0.2.2.md)、[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)）の署名を検証してください。
 
 ## 準備
 

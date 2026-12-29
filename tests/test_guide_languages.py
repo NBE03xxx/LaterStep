@@ -47,6 +47,12 @@ class GuideLanguages(unittest.TestCase):
                                        for t in titles]
                             self.assertIn(fragment, anchors, url)
 
+    def test_rebuild_and_update_cover_each_release(self):
+        for guide in (ROOT / "docs").glob("install-0.2.*.md"):
+            ext = ".en.md" if guide.name.endswith(".en.md") else ".md"
+            for stem in ("rebuild", "update", "gdm"):
+                self.assertIn(f"]({guide.name})", (guide.parent / (stem + ext)).read_text())
+
     def test_same_commands(self):
         for ja, en in PAIRS.items():
             with self.subTest(page=ja.name):
