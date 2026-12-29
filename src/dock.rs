@@ -53,14 +53,19 @@ impl Grid {
         let mut right: HashSet<_> = saved.iter().filter(|c| c.col == 0).map(|c| c.row).collect();
         let mut row = usize::from(clip);
         for c in &mut cells {
-            if c.col >= columns {
+            if c.owner().is_none() && c.col >= columns {
                 while !right.insert(row) {
                     row += 1;
                 }
                 *c = Cell::new(0, row);
             }
         }
-        let depth = cells.iter().map(|c| c.row + 1).max().unwrap_or(0);
+        let depth = cells
+            .iter()
+            .filter(|c| c.owner().is_none())
+            .map(|c| c.row + 1)
+            .max()
+            .unwrap_or(0);
         let rows = if track.edge == crate::placement::Edge::Bottom {
             super::capacity(room, depth)
         } else {
@@ -70,10 +75,17 @@ impl Grid {
         let rows = rows.max(if clip { 2 } else { 1 });
         if clip {
             for c in &mut cells {
+                if c.owner().is_some() {
+                    continue;
+                }
                 c.row += c.row.saturating_sub(1) / (rows - 1);
             }
         }
-        let mut pages: Vec<_> = cells.iter().map(|c| c.row / rows).collect();
+        let mut pages: Vec<_> = cells
+            .iter()
+            .filter(|c| c.owner().is_none())
+            .map(|c| c.row / rows)
+            .collect();
         pages.sort_unstable();
         pages.dedup();
         if pages.is_empty() {
@@ -92,6 +104,9 @@ impl Grid {
         self.pages.len()
     }
     pub fn page_of(&self, i: usize) -> usize {
+        if let Some(owner) = self.cells[i].owner() {
+            return self.page_of(owner);
+        }
         self.pages
             .binary_search(&(self.cells[i].row / self.rows))
             .unwrap()
@@ -111,13 +126,14 @@ impl Grid {
         }
         self.cells
             .iter()
+            .filter(|c| c.owner().is_none())
             .map(|c| (c.row % self.rows + 1) as i32 * side())
             .max()
             .unwrap_or(0)
     }
     pub fn position(&self, i: usize) -> Option<Pos> {
         let c = self.cells[i];
-        (c.row / self.rows == self.pages[self.page]).then(|| self.origin(c))
+        (c.owner().is_none() && c.row / self.rows == self.pages[self.page]).then(|| self.origin(c))
     }
     fn projected(&self, p: Pos) -> Option<Cell> {
         let (along, depth) = self.track.local(p);
@@ -163,7 +179,8 @@ impl Grid {
             return (!moving).then(|| self.free().unwrap_or_else(|| self.origin(c)));
         }
         let near = self.cells.iter().any(|n| {
-            n.row / self.rows == self.pages[self.page]
+            n.owner().is_none()
+                && n.row / self.rows == self.pages[self.page]
                 && n.col.abs_diff(c.col) + n.row.abs_diff(c.row) == 1
         });
         (near

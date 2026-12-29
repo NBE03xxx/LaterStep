@@ -47,6 +47,7 @@ impl Instrument {
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Face {
+    Drawer(bool),
     Clock(Option<i32>),
     Calendar(Option<(i32, i32, i32)>),
     Timer(u32, bool),

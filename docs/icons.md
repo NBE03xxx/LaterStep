@@ -140,3 +140,7 @@ Dock のピンは Clip に移動する。実行中アイコンから登録した
 - [Desktop Entry Specification](https://specifications.freedesktop.org/desktop-entry/latest/)
 - [Icon Theme Specification](https://specifications.freedesktop.org/icon-theme/latest/)
 - [Desktop Menu Specification](https://specifications.freedesktop.org/menu/latest/)
+
+### 引き出しへの移動
+
+[引き出し](pin-settings.md#引き出し)にピンを重ねたときは通常の交換より収納を優先する。収納したピンは親と同じ登録先に残し、通常の配置や最大化時の予約領域から外す。展開時だけ一時的に前面に表示する。外部 DockApp API は変更しない。

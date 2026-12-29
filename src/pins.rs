@@ -17,7 +17,18 @@ pub struct Cell {
     pub col: usize,
     pub row: usize,
 }
+pub fn drawer(id: &str) -> bool {
+    id.starts_with("org.laterstep.DockApp.Drawer.")
+}
 impl Cell {
+    // The owner index is in memory only. On disk use the stable ID.
+    fn inside(owner: usize) -> Self {
+        Self::new(65536, owner)
+    }
+    pub fn owner(self) -> Option<usize> {
+        (self.col == 65536).then_some(self.row)
+    }
+
     pub fn new(col: usize, row: usize) -> Self {
         Self { col, row }
     }
@@ -58,6 +69,7 @@ pub fn path() -> std::path::PathBuf {
 impl Pins {
     pub fn load(path: &Path) -> io::Result<Self> {
         let mut pins = Self::default();
+        let mut owners = std::collections::HashMap::new();
         let mut saved = std::collections::HashMap::new();
         match std::fs::read_to_string(path) {
             Ok(data) => {
@@ -65,15 +77,28 @@ impl Pins {
                     let Some((scope, id)) = line.split_once(' ') else {
                         continue;
                     };
-                    let grid = if scope == "@dock" {
-                        Some(GLOBAL)
-                    } else {
-                        scope
-                            .strip_prefix("@clip")
-                            .and_then(|n| n.parse::<usize>().ok())
-                            .filter(|&n| n < COUNT)
+                    let parse_scope = |scope: &str| {
+                        if scope == "@dock" {
+                            Some(GLOBAL)
+                        } else {
+                            scope
+                                .strip_prefix("@clip")
+                                .and_then(|n| n.parse::<usize>().ok())
+                                .filter(|&n| n < COUNT)
+                        }
                     };
-                    if let Some(n) = grid {
+                    if scope == "@inside" {
+                        let parts: Vec<_> = id.split_whitespace().collect();
+                        if let [n, child, parent] = parts.as_slice() {
+                            if let Some(n) = parse_scope(n) {
+                                if drawer(parent) && !drawer(child) && *child != CENTER {
+                                    owners.insert((n, child.to_string()), parent.to_string());
+                                }
+                            }
+                        }
+                        continue;
+                    }
+                    if let Some(n) = parse_scope(scope) {
                         let mut fields = id.split_whitespace();
                         if let (Some(id), Some(col), Some(row), None) = (
                             fields.next(),
@@ -116,6 +141,11 @@ impl Pins {
             let slots: Vec<_> = pins.0[n]
                 .iter()
                 .map(|id| {
+                    if let Some(parent) = owners.get(&(n, id.clone())) {
+                        if let Some(i) = pins.0[n].iter().position(|s| s == parent) {
+                            return Some(Cell::inside(i));
+                        }
+                    }
                     saved
                         .get(&(n, id.clone()))
                         .copied()
@@ -137,6 +167,51 @@ impl Pins {
     }
     pub fn cells(&self, scope: usize) -> &[Cell] {
         &self.1[scope]
+    }
+    pub fn children(&self, n: usize, i: usize) -> impl Iterator<Item = usize> + '_ {
+        self.1[n]
+            .iter()
+            .enumerate()
+            .filter_map(move |(j, c)| (c.owner() == Some(i)).then_some(j))
+    }
+    pub fn group(&self, n: usize, i: usize) -> Vec<String> {
+        std::iter::once(i)
+            .chain(self.children(n, i))
+            .map(|j| self.0[n][j].clone())
+            .collect()
+    }
+    fn detach(&mut self, n: usize, i: usize) {
+        self.0[n].remove(i);
+        self.1[n].remove(i);
+        for c in &mut self.1[n] {
+            if c.owner().is_some_and(|owner| owner > i) {
+                c.row -= 1;
+            }
+        }
+    }
+    fn move_contents(&mut self, a: usize, b: usize, ids: &[String]) {
+        for id in &ids[1..] {
+            let i = self.0[a].iter().position(|s| s == id).unwrap();
+            self.detach(a, i);
+            let owner = self.0[b].iter().position(|s| s == &ids[0]).unwrap();
+            self.0[b].push(id.clone());
+            self.1[b].push(Cell::inside(owner));
+        }
+    }
+    pub fn store(&mut self, path: &Path, a: usize, i: usize, b: usize, j: usize) -> io::Result<()> {
+        let id = &self.0[a][i];
+        if !drawer(&self.0[b][j])
+            || drawer(id)
+            || id == CENTER
+            || (a != b && self.0[b].contains(id))
+        {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let mut next = self.clone();
+        next.detach(a, i);
+        next.0[b].push(id.clone());
+        next.1[b].push(Cell::inside(j - usize::from(a == b && i < j)));
+        self.save(path, next.0, next.1)
     }
     pub fn place(&mut self, path: &Path, scope: usize, id: &str, cell: Cell) -> io::Result<()> {
         self.place_from(path, scope, id, cell, None)
@@ -183,39 +258,49 @@ impl Pins {
         {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        let mut updated = self.0.clone();
-        let mut cells = self.1.clone();
+        let mut next = self.clone();
         if let Some(n) = source {
-            let i = updated[n]
+            let i = self.0[n]
                 .iter()
                 .position(|s| s == id)
                 .ok_or(io::ErrorKind::NotFound)?;
-            updated[n].remove(i);
-            cells[n].remove(i);
-        }
-        if let Some(i) = updated[scope].iter().position(|s| s == id) {
-            cells[scope][i] = cell;
+            let group = self.group(n, i);
+            if group.iter().any(|s| self.0[scope].contains(s)) {
+                return Err(io::ErrorKind::AlreadyExists.into());
+            }
+            next.0[scope].push(id.into());
+            next.1[scope].push(cell);
+            next.move_contents(n, scope, &group);
+            let index = next.0[n].iter().position(|s| s == id).unwrap();
+            next.detach(n, index);
+        } else if let Some(i) = next.0[scope].iter().position(|s| s == id) {
+            next.1[scope][i] = cell;
         } else {
-            updated[scope].push(id.into());
-            cells[scope].push(cell);
+            next.0[scope].push(id.into());
+            next.1[scope].push(cell);
         }
-        self.save(path, updated, cells)
+        self.save(path, next.0, next.1)
     }
     pub fn toggle(&mut self, path: &Path, scope: usize, id: &str) -> io::Result<()> {
         if !valid(id) || scope > GLOBAL {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        let mut updated = self.0.clone();
-        let mut cells = self.1.clone();
-        let list = &mut updated[scope];
-        if let Some(i) = list.iter().position(|s| s == id) {
-            list.remove(i);
-            cells[scope].remove(i);
+        let mut next = self.clone();
+        if let Some(i) = self.0[scope].iter().position(|s| s == id) {
+            // Unpack into free cells, reusing the drawer's own cell first.
+            let mut children = self.children(scope, i);
+            if let Some(first) = children.next() {
+                next.1[scope][first] = self.1[scope][i];
+                for child in children {
+                    next.1[scope][child] = next.first_free(scope);
+                }
+            }
+            next.detach(scope, i);
         } else {
-            cells[scope].push(self.first_free(scope));
-            list.push(id.to_owned())
+            next.0[scope].push(id.into());
+            next.1[scope].push(self.first_free(scope));
         }
-        self.save(path, updated, cells)
+        self.save(path, next.0, next.1)
     }
     pub fn exchange(
         &mut self,
@@ -238,13 +323,38 @@ impl Pins {
         if from == to {
             return Ok(());
         }
-        if a != b && (self.0[b].contains(id) || self.0[a].contains(other)) {
-            return Err(io::ErrorKind::AlreadyExists.into());
+        if (drawer(id) && self.1[b][j].owner().is_some())
+            || (drawer(other) && self.1[a][i].owner().is_some())
+        {
+            return Err(io::ErrorKind::InvalidInput.into());
         }
-        let mut updated = self.0.clone();
-        updated[a][i] = other.clone();
-        updated[b][j] = id.clone();
-        self.save(path, updated, self.1.clone())
+        let mut next = self.clone();
+        next.0[a][i] = other.clone();
+        next.0[b][j] = id.clone();
+        if a == b {
+            for cell in &mut next.1[a] {
+                if let Some(k) = cell.owner() {
+                    cell.row = if k == i {
+                        j
+                    } else if k == j {
+                        i
+                    } else {
+                        k
+                    };
+                }
+            }
+        } else {
+            let left = self.group(a, i);
+            let right = self.group(b, j);
+            if left.iter().any(|s| self.0[b].contains(s))
+                || right.iter().any(|s| self.0[a].contains(s))
+            {
+                return Err(io::ErrorKind::AlreadyExists.into());
+            }
+            next.move_contents(a, b, &left);
+            next.move_contents(b, a, &right);
+        }
+        self.save(path, next.0, next.1)
     }
 
     pub fn restore_layout(&mut self, path: &Path, previous: &Self) -> io::Result<()> {
@@ -281,7 +391,18 @@ impl Pins {
                 format!("@clip{n}")
             };
             for (id, c) in updated[n].iter().zip(grid) {
-                writeln!(file, "{tag} {id} {} {}", c.col, c.row)?;
+                if let Some(i) = c.owner() {
+                    let parent = updated[n]
+                        .get(i)
+                        .filter(|s| drawer(s))
+                        .ok_or(io::ErrorKind::InvalidData)?;
+                    if drawer(id) || id == CENTER {
+                        return Err(io::ErrorKind::InvalidInput.into());
+                    }
+                    writeln!(file, "@inside {tag} {id} {parent}")?;
+                } else {
+                    writeln!(file, "{tag} {id} {} {}", c.col, c.row)?;
+                }
             }
         }
         file.persist(path)?;
@@ -785,4 +906,41 @@ fn exchange_preserves_gaps_and_rejects_stale_undo() {
     outside.toggle(&path, 0, "later").unwrap();
     assert!(p.restore_layout(&path, &before).is_err());
     assert_eq!(Pins::load(&path).unwrap(), outside);
+}
+
+#[test]
+fn drawer_persistence_move_and_unpack() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("pins");
+    let d = "org.laterstep.DockApp.Drawer.test";
+    let e = "org.laterstep.DockApp.Drawer.two";
+    let mut pins = Pins::default();
+    for id in ["a", d, "b", e, "c", CENTER] {
+        pins.toggle(&path, GLOBAL, id).unwrap();
+    }
+    pins.store(&path, GLOBAL, 0, GLOBAL, 1).unwrap();
+    pins.store(&path, GLOBAL, 1, GLOBAL, 0).unwrap();
+    assert_eq!(pins.group(GLOBAL, 0), [d, "a", "b"]);
+    assert_eq!(Pins::load(&path).unwrap(), pins);
+    assert!(pins.store(&path, GLOBAL, 1, GLOBAL, 0).is_err());
+    assert!(pins.store(&path, GLOBAL, 3, GLOBAL, 0).is_err());
+    let prev = pins.clone();
+    pins.exchange(&path, (GLOBAL, 4), (GLOBAL, 5)).unwrap();
+    assert_eq!(pins.group(GLOBAL, 0), [d, "b", "a"]);
+    pins.restore_layout(&path, &prev).unwrap();
+    pins.toggle(&path, 0, "a").unwrap();
+    assert!(pins.transfer(&path, GLOBAL, 0, d, None).is_err());
+    pins.toggle(&path, 0, "a").unwrap();
+    assert_eq!(pins, prev);
+    pins.transfer(&path, GLOBAL, 0, d, None).unwrap();
+    assert_eq!(pins.group(0, 0), [d, "a", "b"]);
+    assert_eq!(Pins::load(&path).unwrap(), pins);
+    pins.exchange(&path, (0, 0), (GLOBAL, 1)).unwrap();
+    assert_eq!(pins.group(GLOBAL, 1), [d, "a", "b"]);
+    pins.toggle(&path, GLOBAL, e).unwrap();
+    assert_eq!(pins.group(GLOBAL, 0), [d, "a", "b"]);
+    pins.toggle(&path, GLOBAL, d).unwrap();
+    assert_eq!(pins.0[GLOBAL], [CENTER, "a", "b"]);
+    assert!(pins.cells(GLOBAL).iter().all(|c| c.owner().is_none()));
+    assert_eq!(Pins::load(&path).unwrap(), pins);
 }

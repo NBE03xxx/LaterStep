@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.2.7（未公開）
+
+[リリースノート](docs/notes-0.2.7.md) · [導入ガイド](docs/install-0.2.7.md)
+
+- Dock・Clip のピンをまとめる「引き出し」を追加しました。中のピンは個別設定を保ったまま並べ替えたり、取り出したりできます。マウスが離れると自動で閉じ、重なっていたピンが再び見えます。
+
 ## [0.2.6](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.6)（2026-12-29 日本時間）
 
 [リリースノート](docs/notes-0.2.6.md) · [導入ガイド](docs/install-0.2.6.md)

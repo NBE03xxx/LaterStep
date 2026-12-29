@@ -2,6 +2,12 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.2.7 (Unreleased)
+
+[Release notes](docs/notes-0.2.7.en.md) · [Installation guide](docs/install-0.2.7.en.md)
+
+- Added the Drawer DockApp to group pins on the Dock or Clip. Rearrange pins or drag them out while keeping their individual settings. The drawer closes when the pointer leaves to reveal any pins underneath.
+
 ## [0.2.6](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.6) (2026-12-29 JST)
 
 [Release notes](docs/notes-0.2.6.en.md) · [Installation guide](docs/install-0.2.6.en.md)

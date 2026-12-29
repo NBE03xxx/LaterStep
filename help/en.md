@@ -66,6 +66,10 @@ Choose Save to apply, or Reset to Defaults and then Save to use the original app
 
 Right-click the mixer and choose **Manage Dock** → **Add DockApp…**. Select a tool and save. To move it to the Clip, drag the pin to an empty cell there.
 
+Choose **Drawer** to group pins. Drag a pin by its center onto the drawer, then click the drawer to open it. Drag a pin out to an empty Dock or Clip cell. Removing a drawer returns its pins to the Dock or Clip.
+
+The drawer closes automatically when the pointer leaves. Press Esc to close it immediately. Right-click and choose **Properties** to change its name or image and choose separately whether to close after clicking a pin and when the pointer leaves.
+
 Use Analog Clock and Daily Calendar for time and date, or CPU Meter and Memory meter to check system usage. Click a stopped tool to start it. Click Trash to view the contents.
 
 Click **Keep screen on** to light up the sun and prevent automatic blanking. Click again to turn it off. Your lock and sleep timers stay active.

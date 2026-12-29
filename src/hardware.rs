@@ -557,6 +557,64 @@ pub(super) fn instrument(cr: &Context, face: crate::instruments::Face, width: i3
             plate(cr, 5., 46., 58., 17., 2.);
             text(&crate::picker::hex(rgb), 59., 12., 0xf7fafd);
         }
+    } else if let Face::Drawer(open) = face {
+        // Walnut index cabinet with a brass label holder and a steel pull.
+        color(cr, 0x1b1410);
+        plate(cr, 6., 8., 57., 54., 3.);
+        metal(
+            cr,
+            6.,
+            52.,
+            &[(0., 0xe0ac72), (0.1, 0x956139), (1., 0x492717)],
+        );
+        plate(cr, 5., 6., 56., 53., 2.);
+        for (y, h) in [(10., 18.), (31., 24.)] {
+            color(cr, 0x281911);
+            plate(cr, 8., y, 50., h, 1.);
+            let top = if open && y > 30. {
+                for (dy, paper) in [(2., 0xd8ab59), (5., 0xfff2c8), (8., 0xc39b58)] {
+                    color(cr, paper);
+                    plate(cr, 12., y + dy, 42., 10., 1.);
+                }
+                y + 11.
+            } else {
+                y + 1.
+            };
+            metal(
+                cr,
+                top,
+                17.,
+                &[
+                    (0., 0xf3bc82),
+                    (0.15, 0xb27543),
+                    (0.8, 0x7f4022),
+                    (1., 0x462816),
+                ],
+            );
+            plate(
+                cr,
+                10.,
+                top,
+                46.,
+                if open || y < 30. { 16. } else { 21. },
+                1.,
+            );
+            for dy in [3., 6., 11.] {
+                line(12., top + dy, 53., top + dy, 0.6, 0x93512c);
+            }
+            metal(
+                cr,
+                top + 2.,
+                8.,
+                &[(0., 0xffe4a0), (0.5, 0xcb9949), (1., 0x603b1e)],
+            );
+            plate(cr, 21., top + 2., 24., 8., 1.);
+            color(cr, 0xffedbd);
+            plate(cr, 24., top + 4., 18., 4., 0.);
+            line(25., top + 13., 41., top + 13., 4., 0x442411);
+            metal(cr, top + 10., 5., steel);
+            plate(cr, 25., top + 10., 16., 5., 2.);
+        }
     } else if let Face::Trash = face {
         // Brushed steel bin, recessed flutes and a raised lid.
         cr.save().unwrap();

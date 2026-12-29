@@ -31,7 +31,12 @@ def open_editor(app):
              "memory": tr("メモリメーター"), "trash": tr("ゴミ箱"),
              "keep-awake": tr("消灯抑制"),
              "picker": tr("カラーピッカー"), "x11": "X11 DockApp"}
-    external = discover_dockapps() if dedicated else {}
+    drawer = sys.argv[2:3] == ["drawer"]
+    if drawer or sys.argv[2:3] == ["add"]:
+        kinds["drawer"] = tr("引き出し")
+    if drawer:
+        kinds = {"drawer": tr("引き出し")}
+    external = discover_dockapps() if dedicated and not drawer else {}
     for token, (title, _, _, picker) in external.items():
         kinds[token] = tr("外部") + " · " + title + (" · " + tr("スポイト") if picker else "")
     kind = SettingsChoice(max_chars=42)
@@ -43,6 +48,24 @@ def open_editor(app):
     kind.replace_options(kinds, code if code.startswith("@external:") else code.split(":")[0])
     if dedicated:
         column.append(kind)
+    kind.set_sensitive(not drawer)
+    drawer_title = caption(tr("引き出しの名前"))
+    drawer_name = Gtk.Entry(max_length=48, placeholder_text=tr("引き出し"))
+    column.append(drawer_name)
+    close = Gtk.CheckButton(label=tr("ピンをクリックしたら閉じる"), active=True)
+    column.append(close)
+    leave = Gtk.CheckButton(label=tr("マウスが離れたら自動的に閉じる"), active=True)
+    column.append(leave)
+    if drawer:
+        _, flag, title = code.split(":", 2)
+        drawer_name.set_text(title)
+        close.set_active(flag.removesuffix(",manual") == "true")
+        leave.set_active(not flag.endswith(",manual"))
+        caption(tr("収納したピン"))
+        contents = Gtk.ScrolledWindow(max_content_height=140, propagate_natural_height=True)
+        contents.set_child(Gtk.Label(label="\n".join(spaces) or tr("空です"), xalign=0, wrap=True, selectable=True))
+        column.append(contents)
+        spaces.clear()
     duration = Gtk.Box(spacing=6)
     column.append(duration)
     minutes = Gtk.SpinButton.new_with_range(0, 99, 1)
@@ -122,7 +145,10 @@ def open_editor(app):
 
     def defaults(*_):
         if dedicated:
-            kind.set_active_id("clock")
+            kind.set_active_id("drawer" if drawer else "clock")
+            drawer_name.set_text("")
+            close.set_active(True)
+            leave.set_active(True)
             minutes.set_value(5)
             seconds.set_value(0)
         entry.set_text("wmclock" if dedicated else "")
@@ -144,6 +170,9 @@ def open_editor(app):
             cmd = selected
         elif builtin:
             cmd = "@laterstep:" + kind.get_active_id()
+            if selected == "drawer":
+                cmd += ":" + str(close.get_active()).lower()
+                cmd += ("" if leave.get_active() else ",manual") + ":" + drawer_name.get_text().strip()
             if kind.get_active_id() == "timer":
                 minutes.update()
                 seconds.update()
@@ -160,10 +189,10 @@ def open_editor(app):
             except (ValueError, GLib.Error):
                 message.set_text(tr("実行ファイルと引数を確認してください。"))
                 return
-        if not builtin and not picture():
+        if (not builtin or selected == "drawer") and not picture():
             message.set_text(tr("PNG、JPEG、SVG、XPM の画像を選択してください。"))
             return
-        icon_path = external[cmd][2] if cmd in external else ("" if builtin else image.get_text())
+        icon_path = external[cmd][2] if cmd in external else ("" if builtin and selected != "drawer" else image.get_text())
         data = [cmd, "0" if builtin else str(target.get_active()), icon_path, str(dock.get_active()).lower(),
                 str(dock.get_active() and login.get_active()).lower()]
         if any("\n" in s or "\r" in s for s in data):
@@ -176,6 +205,11 @@ def open_editor(app):
         duration.set_visible(choice == "timer")
         for widget in [command_title, entry, arguments, target_title, target, image_title, line, dock]:
             widget.set_visible(choice == "x11")
+        for widget in [drawer_title, drawer_name, close, leave]:
+            widget.set_visible(choice == "drawer")
+        if choice == "drawer":
+            image_title.set_visible(True)
+            line.set_visible(True)
         if choice in external:
             _, argv, _, pick = external[choice]
             notice = tr("利用者権限で実行します。信頼できるものだけを追加してください。")
@@ -186,6 +220,7 @@ def open_editor(app):
             hint.set_text(tr("種類を選び直してください。"))
         else:
             hint.set_text(tr({
+                "drawer": "ピンを重ねて収納し、クリックで開閉します。",
                 "clock": "現在時刻を分単位で表示します。",
                 "timer": "左クリックで開始・一時停止・再開します。終了時に通知します。",
                 "calendar": "月・日・曜日を表示し、日付が変わると更新します。",
@@ -199,7 +234,7 @@ def open_editor(app):
         message.set_text("")
         target.set_sensitive(not dock.get_active())
         hint.set_visible(dock.get_active())
-        login.set_visible(dock.get_active() and choice != "trash")
+        login.set_visible(dock.get_active() and choice not in ("trash", "drawer"))
         if not login.get_visible():
             login.set_active(False)
     kind.connect("changed", update)

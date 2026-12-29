@@ -12,6 +12,8 @@ if [[ -d target/dockapp-deps/usr ]]; then
     export PATH="$PWD/target/dockapp-deps/usr/bin:$PATH"
     export PYTHONPATH="$PWD/target/dockapp-deps/usr/lib/python3/dist-packages"
 fi
+XDG_CONFIG_HOME="$work/drawer" LATERSTEP_DRAWER_TEST=1 timeout -k 2 18 target/laterstep-smoke | tee "$work/drawer.log"
+grep -q "^PASS drawer" "$work/drawer.log"
 timeout -k 2 18 target/laterstep-smoke | tee "$work/log"
 grep -q '^PASS pin editor' "$work/log"
 grep -Fq '[Clip1 example]' "$work/laterstep/pin-options.ini"

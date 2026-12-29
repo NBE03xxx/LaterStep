@@ -246,6 +246,7 @@ impl App {
                     && key.raw() == 9
                     && app.shell.gesture.is_none()
                     && app.shell.menu.is_none()
+                    && app.shell.drawer.is_none()
                     && (app.reveal.shown.is_some() || app.reveal.all)
                 {
                     app.reset_reveal();
@@ -254,7 +255,9 @@ impl App {
                 }
                 if state == KeyState::Pressed
                     && key.raw() == 9
-                    && (app.shell.dismiss_menu() || app.shell.gesture.is_some())
+                    && (app.shell.dismiss_menu()
+                        || app.shell.gesture.is_some()
+                        || app.shell.drawer.take().is_some())
                 {
                     if app.shell.gesture.take().is_some() {
                         app.shell.pressed = Some(LEFT);
@@ -510,6 +513,7 @@ impl App {
                     next.extend(self.views.extract_if(.., |v| v.sticky));
                     std::mem::swap(&mut next, &mut self.views);
                     self.parked[self.workspace] = next;
+                    self.shell.drawer = None;
                     self.workspace = n;
                     self.reflow_maximized();
                 }

@@ -64,6 +64,9 @@ fn check_settings_bar(app: &mut App, id: &str) {
 
 impl Check {
     pub fn step(&mut self, app: &mut App, time: u32) -> bool {
+        if std::env::var_os("LATERSTEP_DRAWER_TEST").is_some() {
+            return app.check_drawer(&mut self.stage, time);
+        }
         if std::env::var_os("LATERSTEP_SOAK").is_some() {
             // Only in the test binary. Wait for a batch, then return before teardown.
             match self.stage {

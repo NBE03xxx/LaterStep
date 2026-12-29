@@ -813,6 +813,7 @@ impl App {
             let pos = p.to_i32_floor();
             let mut rim = false;
             let control = self.panel_hit(pos, &mut rim);
+            self.outside_drawer(control);
             let explicit =
                 self.placement.editing || self.seat.get_keyboard().unwrap().modifier_state().alt;
             if button == LEFT
@@ -1309,6 +1310,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let timeout = timeout
             .into_iter()
             .chain(app.reveal.timeout())
+            .chain(app.drawer_timeout())
             .chain(app.drag.as_ref().and_then(|d| d.selector.timeout()))
             .chain(app.notice_timeout())
             .chain(app.shell.ime.popup_timeout())
@@ -1488,6 +1490,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             if check.step(&mut app, time) {
                 return Ok(());
             }
+        }
+        if !app.dirty {
+            app.update_drawer(std::time::Instant::now());
         }
         if startup
             && !first_frame

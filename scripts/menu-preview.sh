@@ -61,6 +61,25 @@ elif [[ $mode == updates ]]; then
     export LATERSTEP_UPDATE_PREVIEW=1 LATERSTEP_UPDATE_DRY_RUN=1
     mkdir -p "$XDG_STATE_HOME/laterstep/updates"
     echo '{"version":"0.2.4","checked":"TEST"}' >"$XDG_STATE_HOME/laterstep/updates/latest"
+elif [[ $mode == drawer-auto ]]; then
+    cfg="$XDG_CONFIG_HOME/laterstep"
+    handle=org.laterstep.DockApp.Drawer.demo
+    grid=(org.laterstep.ControlCenter org.gnome.Calendar org.gnome.Maps org.gnome.Weather org.gnome.clocks
+          org.gnome.Calculator "$handle" org.gnome.Music org.gnome.Loupe org.gnome.Contacts
+          org.gnome.Software org.gnome.Logs org.gnome.DiskUtility org.gnome.Characters org.gnome.SystemMonitor)
+    {
+        for i in "${!grid[@]}"; do
+            printf '4 %s\n@dock %s %d %d\n' "${grid[i]}" "${grid[i]}" "$((i % 5))" "$((i / 5))"
+        done
+        for id in org.gnome.TextEditor org.gnome.Nautilus org.gnome.Ptyxis; do
+            printf '4 %s\n@inside @dock %s %s\n' "$id" "$id" "$handle"
+        done
+    } >"$cfg/pins"
+    printf '[Dock %s]\nOptions=@laterstep:drawer:true:Tools\\n0\\n\\ntrue\n' "$handle" >"$cfg/pin-options.ini"
+elif [[ $mode == drawer ]]; then
+    cfg="$XDG_CONFIG_HOME/laterstep"
+    printf '4 org.laterstep.ControlCenter\n4 org.laterstep.DockApp.Drawer.demo\n4 org.gnome.TextEditor\n4 org.gnome.Nautilus\n4 org.laterstep.DockApp.cpu\n' >"$cfg/pins"
+    printf '[Dock org.laterstep.DockApp.Drawer.demo]\nOptions=@laterstep:drawer:true:Tools\\n0\\n\\ntrue\n[Dock org.laterstep.DockApp.cpu]\nOptions=@laterstep:cpu\\n0\\n\\ntrue\n' >"$cfg/pin-options.ini"
 elif [[ $mode == picker ]]; then
     cfg="$XDG_CONFIG_HOME/laterstep"
     printf '4 org.laterstep.ControlCenter\n' >"$cfg/pins"
@@ -167,7 +186,11 @@ for pass in 1 2; do
         if ! kill -0 "$server" 2>/dev/null; then tail -10 "$work/log"; exit 1; fi
         sleep .05
     done
-    if [[ $mode == v026 ]]; then
+    if [[ $mode == drawer-auto ]]; then
+        echo "試験 $pass/2　右上の5列×3段の中央段に引き出しがあります。端末の Enter で次へ進みます。"
+    elif [[ $mode == drawer ]]; then
+        echo "試験 $pass/2　ミキサー直下に引き出しを用意しました。端末の Enter で次へ進みます。"
+    elif [[ $mode == v026 ]]; then
         if [[ $pass == 1 ]]; then
             sleep 2
             add_demo

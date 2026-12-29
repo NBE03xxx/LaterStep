@@ -45,6 +45,21 @@ pub fn external(command: &str) -> Option<(&str, bool)> {
         && digest.bytes().all(|b| b.is_ascii_hexdigit()))
     .then_some((id, pick))
 }
+pub fn drawer_settings(command: &str) -> Option<(bool, bool, &str)> {
+    let (close, name) = command
+        .strip_prefix("@laterstep:drawer:")?
+        .split_once(':')?;
+    if name.chars().count() > 48 || name.chars().any(char::is_control) {
+        return None;
+    }
+    // The original format stored only the click flag. Keep colons in the name.
+    let manual = close.strip_suffix(",manual");
+    Some((
+        manual.unwrap_or(close).parse().ok()?,
+        manual.is_none(),
+        name,
+    ))
+}
 impl Options {
     fn parse(data: &str) -> Option<Self> {
         let mut fields = data.split('\n');
@@ -61,11 +76,14 @@ impl Options {
         }
         let destination = n.parse::<usize>().ok()?;
         let dockapp = mode.parse::<bool>().ok()?;
-        if (command.starts_with("@laterstep:")
-            && (!dockapp
-                || instruments::Instrument::parse(command).is_none()
-                || !image.is_empty()
-                || destination != 0))
+        let drawer = drawer_settings(command).is_some();
+        if (drawer && (!dockapp || autostart || destination != 0))
+            || (!drawer
+                && command.starts_with("@laterstep:")
+                && (!dockapp
+                    || instruments::Instrument::parse(command).is_none()
+                    || !image.is_empty()
+                    || destination != 0))
             || (command.starts_with("@external:")
                 && (!dockapp || destination != 0 || external(command).is_none()))
             || (autostart && !dockapp)
@@ -73,7 +91,9 @@ impl Options {
             || command.len() > 8192
             || image.len() > 4096
             || (!image.is_empty() && !std::path::Path::new(image).is_absolute())
-            || ((dockapp || !command.is_empty()) && glib::shell_parse_argv(command).is_err())
+            || (!drawer
+                && (dockapp || !command.is_empty())
+                && glib::shell_parse_argv(command).is_err())
         {
             return None;
         }
@@ -387,6 +407,17 @@ pub fn start(handle: LoopHandle<'static, App>, app: &mut App) -> outputs::Result
                 if edited != key || add == app.shell.pins.0[key.0].contains(&key.1) {
                     return;
                 }
+                let mut key = key;
+                let drawer = drawer_settings(&opt.command).is_some();
+                if add && drawer {
+                    key.1 = format!(
+                        "org.laterstep.DockApp.Drawer.{}",
+                        glib::uuid_string_random()
+                    );
+                }
+                if drawer != pins::drawer(&key.1) {
+                    return;
+                }
                 if add {
                     if !opt.dockapp || key.0 != pins::GLOBAL {
                         return;
@@ -460,12 +491,9 @@ impl App {
         for n in std::iter::once(pins::GLOBAL).chain(0..workspace::COUNT) {
             for id in &self.shell.pins.0[n] {
                 let key = (n, id.clone());
-                if self
-                    .options
-                    .settings
-                    .get(&key)
-                    .is_some_and(|o| o.dockapp && o.command != "@laterstep:trash")
-                {
+                if self.options.settings.get(&key).is_some_and(|o| {
+                    o.dockapp && !pins::drawer(id) && o.command != "@laterstep:trash"
+                }) {
                     result.push(key);
                 }
             }
@@ -558,9 +586,13 @@ impl App {
             let name = name.replace(['\n', '\r', '\t'], " ");
             let index = self.shell.pins.0[*n].iter().position(|s| s == id).unwrap();
             let cell = self.shell.pins.cells(*n)[index];
-            let position = crate::i18n::tr("（{column}列 {row}行）")
-                .replace("{column}", &(cell.col + 1).to_string())
-                .replace("{row}", &(cell.row + 1).to_string());
+            let position = if cell.owner().is_some() {
+                crate::i18n::tr("引き出し").into()
+            } else {
+                crate::i18n::tr("（{column}列 {row}行）")
+                    .replace("{column}", &(cell.col + 1).to_string())
+                    .replace("{row}", &(cell.row + 1).to_string())
+            };
             lines.push(format!(
                 "{n}:{id}\t{}\t{scope} · {name}  {position}",
                 opt.autostart
@@ -604,6 +636,29 @@ impl App {
             fields.push(format!("{}{suffix}", appearance::desktop().name(i)));
         }
         let mut cmd = Command::new("/usr/bin/python3");
+        if pins::drawer(id) {
+            let i = self.shell.pins.0[n].iter().position(|s| s == id).unwrap();
+            let children = self
+                .shell
+                .pins
+                .children(n, i)
+                .map(|j| {
+                    let child = &self.shell.pins.0[n][j];
+                    self.options
+                        .widget(n, child)
+                        .map_or_else(|| apps::caption(child), |w| w.kind.name().into())
+                        .replace(['\n', '\r'], " ")
+                })
+                .collect::<Vec<_>>();
+            fields.truncate(2);
+            let mut opt = self.options.get(n, id);
+            if drawer_settings(&opt.command).is_none() {
+                opt.command = "@laterstep:drawer:true:".into();
+                opt.dockapp = true;
+            }
+            fields.push(opt.editor_data());
+            fields.extend(children);
+        }
         let script = concat!(
             include_str!("settings_window.py"),
             "\n",
@@ -638,6 +693,13 @@ impl App {
                 "dockapp"
             } else {
                 "launcher"
+            })
+            .arg(if add {
+                "add"
+            } else if pins::drawer(id) {
+                "drawer"
+            } else {
+                "edit"
             })
             .envs(appearance::get().vars())
             .env_remove("WAYLAND_SOCKET")

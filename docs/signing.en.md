@@ -1,8 +1,18 @@
-# Verifying older source releases
+# Release key policy and older source signatures
 
 [日本語](signing.md)
 
-For 0.2.0, use the [six-file verification procedure](install-0.2.0.en.md).
+## Release key policy
+
+LaterStep has used the same dedicated Ed25519 release key since 0.1.0-beta.1 and retains it across releases. Its fingerprint is `SHA256:7NWFGtKgxmJqslLK/NrBPl1ONPJlcU4aZWv/L+Lc2kE`. On first use, confirm it through a trusted channel independent of GitHub.
+
+- For every release, the maintainer verifies the signature and fingerprint and checks the public key against the key pinned in the updater. Once a year, the maintainer reviews private key storage, access permissions and the security of the key and signature scheme.
+- For a planned change, while the old key is still trusted, the maintainer prepares a transition release that trusts the new key, tests upgrades and rollback from earlier versions, and provides manual verification and installation instructions for users who cannot use the transition release.
+- If the key is lost, compromise is suspected or the signature scheme becomes unsafe, the maintainer stops signing, investigates the impact and announces the affected versions, status of the old key, new fingerprint and recovery steps through an independent channel. Never rely solely on a signature from a potentially compromised key to trust its replacement.
+
+## Verification by version
+
+For 0.2.x, follow the guide for your version, such as [Installing LaterStep 0.2.6](install-0.2.6.en.md).
 
 ## Versions 0.1.0 and 0.1.0-beta.1
 

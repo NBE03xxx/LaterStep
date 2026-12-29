@@ -15,6 +15,8 @@ pub(crate) use window_menu::WindowAction;
 pub mod devices;
 #[path = "dock.rs"]
 mod dock;
+#[path = "drawer.rs"]
+mod drawer;
 #[path = "ime.rs"]
 pub mod ime;
 #[path = "notifications.rs"]
@@ -113,6 +115,7 @@ pub struct Shell {
     order: Vec<Window>,
     pub pins: pins::Pins,
     pin_undo: Option<PinUndo>,
+    pub(super) drawer: Option<drawer::Open>,
     pub hover: Option<Control>,
     pages: [usize; RUNNING + 1],
     pub size: Size<i32, Logical>,
@@ -429,6 +432,8 @@ pub enum Control {
     AddLogin,
     Cancel,
     Unpin,
+    DrawerPage,
+    DrawerEmpty,
     UndoPin,
     Page(usize),
     Send(usize),
@@ -742,17 +747,29 @@ impl App {
     }
 
     fn duplicate_pin(&self, d: &IconDrag, scope: usize) -> Option<usize> {
-        if !matches!(d.action, Control::Pin(source, _) if source != scope) {
+        let Control::Pin(source, i) = d.action else {
+            return None;
+        };
+        if source == scope || self.shell.pins.0[source].get(i) != Some(&d.icon.0) {
             return None;
         }
+        let group = self.shell.pins.group(source, i);
         self.shell.pins.0[scope]
             .iter()
-            .position(|id| id == &d.icon.0)
+            .position(|id| group.contains(id))
     }
 
     fn exchange_target(&self, d: &IconDrag) -> Option<(usize, usize, Pos)> {
         if !d.moved || !matches!(d.action, Control::Pin(..)) {
             return None;
+        }
+        for (action, pos) in self.drawer_layout() {
+            if Rectangle::new(pos, (side(), side()).into()).contains(d.pos) {
+                return match action {
+                    Control::Pin(n, i) => Some((n, i, pos)),
+                    _ => None,
+                };
+            }
         }
         for scope in [pins::GLOBAL, self.workspace] {
             let folded = if scope == pins::GLOBAL {
@@ -783,6 +800,7 @@ impl App {
             return;
         }
         let undo = self.shell.pin_undo.take().unwrap();
+        self.shell.drawer = None;
         let before = self.reservations(&self.areas);
         if self
             .options
@@ -811,9 +829,21 @@ impl App {
         let ids = &self.shell.pins.0;
         if a == b {
             None
-        } else if ids[b].contains(&ids[a][i]) {
+        } else if self
+            .shell
+            .pins
+            .group(a, i)
+            .iter()
+            .any(|id| ids[b].contains(id))
+        {
             Some(b)
-        } else if ids[a].contains(&ids[b][j]) {
+        } else if self
+            .shell
+            .pins
+            .group(b, j)
+            .iter()
+            .any(|id| ids[a].contains(id))
+        {
             Some(a)
         } else {
             None
@@ -827,8 +857,6 @@ impl App {
         let previous = self.shell.pins.clone();
         let mut moves = Vec::new();
         if a != b {
-            let id = &previous.0[a][i];
-            let other = &previous.0[b][j];
             if self.exchange_conflict(a, i, b, j).is_some() {
                 self.local_notice(
                     "個別設定",
@@ -836,8 +864,8 @@ impl App {
                 );
                 return;
             }
-            moves.push((a, b, id.clone()));
-            moves.push((b, a, other.clone()));
+            moves.extend(previous.group(a, i).into_iter().map(|id| (a, b, id)));
+            moves.extend(previous.group(b, j).into_iter().map(|id| (b, a, id)));
         }
         if self
             .options
@@ -848,6 +876,9 @@ impl App {
         {
             self.local_notice("個別設定", "ピンを移動できませんでした");
             return;
+        }
+        if a != b && (pins::drawer(&previous.0[a][i]) || pins::drawer(&previous.0[b][j])) {
+            self.shell.drawer = None;
         }
         self.shell.pin_undo = Some(PinUndo {
             previous,
@@ -1160,7 +1191,11 @@ impl App {
                         "Clip"
                     };
                     rows.push((
-                        crate::i18n::tr("{panel} からピン留めを解除").replace("{panel}", label),
+                        if pins::drawer(&menu.id) {
+                            crate::i18n::tr("中身を戻して引き出しを削除").into()
+                        } else {
+                            crate::i18n::tr("{panel} からピン留めを解除").replace("{panel}", label)
+                        },
                         Control::Unpin,
                     ));
                 }
@@ -1371,7 +1406,9 @@ impl App {
             }
             Control::Pin(scope, i) => {
                 let id = &self.shell.pins.0[scope][i];
-                let state = if let Some(w) = self.options.widget(scope, id) {
+                let state = if pins::drawer(id) {
+                    "開閉"
+                } else if let Some(w) = self.options.widget(scope, id) {
                     w.hint()
                 } else if !self.options.get(scope, id).command.is_empty() {
                     "起動"
@@ -1514,33 +1551,11 @@ impl App {
             if scope != pins::GLOBAL && folded {
                 continue;
             }
-            let mut items = Vec::new();
-            for (i, id) in self.shell.pins.0[scope].iter().enumerate() {
-                let caption = self
-                    .shell
-                    .captions
-                    .borrow_mut()
-                    .entry(id.clone())
-                    .or_insert_with(|| apps::caption(id))
-                    .clone();
-                let mut tile = Tile::icon(Control::Pin(scope, i), id.clone(), 0, caption, false);
-                if let Some(w) = self.options.widget(scope, id) {
-                    tile.label.instrument = Some(w.face);
-                    tile.label.text = w.kind.name().into();
-                }
-                if let Some((name, _)) = pin_options::external(&self.options.get(scope, id).command)
-                {
-                    tile.label.text = name.into();
-                }
-                items.push(tile);
-            }
             let grid = self.pin_grid(scope);
-            for (i, mut tile) in items.into_iter().enumerate() {
-                let Some(pos) = grid.position(i) else {
-                    continue;
-                };
-                tile.rect.loc = pos;
-                tiles.push(tile);
+            for i in 0..self.shell.pins.0[scope].len() {
+                if let Some(pos) = grid.position(i) {
+                    tiles.push(self.pin_tile(scope, i, pos));
+                }
             }
             if grid.pages() > 1 {
                 let at = grid.track.pos(grid.rows as i32 * side(), 0);
@@ -1610,6 +1625,11 @@ impl App {
                 }) {
                     return true;
                 }
+                if let Control::Pin(n, i) = t.action {
+                    if self.drawer_open(n, &self.shell.pins.0[n][i]) {
+                        return true;
+                    }
+                }
                 if self.reveal.shown == Some(panel) {
                     return true;
                 }
@@ -1619,6 +1639,7 @@ impl App {
                 !hidden.contains(panel)
             });
         }
+        self.drawer_tiles(&mut tiles);
         if self.reveal.shown == Some(edge::Panel::Desktop) && self.shell.menu.is_none() {
             if !self.areas.is_empty() {
                 let mut tile = Tile::icon(
@@ -1665,6 +1686,13 @@ impl App {
                     true,
                 );
                 ghost.label.pin_background = matches!(d.action, Control::Pin(..));
+                if let Control::Pin(n, _) = d.action {
+                    ghost.label.instrument = if pins::drawer(&d.icon.0) {
+                        Some(instruments::Face::Drawer(self.drawer_open(n, &d.icon.0)))
+                    } else {
+                        self.options.widget(n, &d.icon.0).map(|w| w.face)
+                    };
+                }
                 let mut preview = None;
                 ghost.rect.loc = if d.login_source()
                     && self.session_target(d.pos)
@@ -1689,14 +1717,29 @@ impl App {
                         if (source, i) != (scope, index)
                             && self.shell.pins.0[source].get(i) == Some(&d.icon.0)
                         {
-                            let conflict = self.exchange_conflict(source, i, scope, index);
-                            let message = if conflict.is_some() {
+                            let store = pins::drawer(&self.shell.pins.0[scope][index]);
+                            let conflict = if store {
+                                self.duplicate_pin(d, scope).map(|_| scope)
+                            } else {
+                                self.exchange_conflict(source, i, scope, index)
+                            };
+                            let invalid = (store
+                                || self.shell.pins.cells(scope)[index].owner().is_some())
+                                && (pins::drawer(&d.icon.0) || d.icon.0 == pins::CENTER);
+                            let message = if invalid {
+                                "収納できません"
+                            } else if store && conflict.is_none() {
+                                "引き出しに収納"
+                            } else if conflict.is_some() {
                                 "交換不可 · {panel} に同じアプリがあります"
                             } else {
                                 "{panel} のピンと交換"
                             };
-                            preview =
-                                Some((message, conflict.unwrap_or(scope), conflict.is_none()));
+                            preview = Some((
+                                message,
+                                conflict.unwrap_or(scope),
+                                !invalid && conflict.is_none(),
+                            ));
                         }
                     }
                     if let Some(t) = tiles
@@ -1764,7 +1807,9 @@ impl App {
                 Some(t.action) == self.shell.hover
                     && (t.label.icon.is_some() || t.label.clip.is_some() || t.label.tray)
             }) {
-                tiles.insert(0, self.hover_hint(t));
+                if let Some(hint) = self.drawer_hint(t) {
+                    tiles.insert(0, hint);
+                }
             }
         }
         if let Some(launcher) = &self.shell.launcher {
@@ -1988,6 +2033,7 @@ impl App {
     }
 
     pub(crate) fn toggle_pin(&mut self, scope: usize, id: &str) {
+        self.dirty = true;
         let grid = self.pin_grid(scope);
         let survivor = {
             self.shell.pins.0[scope]
@@ -2002,6 +2048,9 @@ impl App {
             return;
         }
         self.shell.pin_undo = None;
+        if self.drawer_open(scope, id) {
+            self.shell.drawer = None;
+        }
         if before != self.reservations(&self.areas) {
             self.reflow_maximized();
         }
@@ -2046,6 +2095,7 @@ impl App {
         let mut action = |t: &Tile| {
             *rim = self.shell.menu.is_none()
                 && !self.preferences.open
+                && !matches!(t.action,Control::Pin(n,i) if self.shell.pins.cells(n)[i].owner().is_some())
                 && !self.areas.is_empty()
                 && (self.placement.editing && t.action.panel().is_some()
                     || t.outer_edge(p, panels));
@@ -2613,6 +2663,11 @@ impl App {
                     .map_or_else(|| apps::caption(&id), |w| w.kind.name().to_owned());
                 let name = pin_options::external(&self.options.get(scope, &id).command)
                     .map_or(name, |(s, _)| s.to_owned());
+                let name = if pins::drawer(&id) {
+                    self.drawer_name(scope, &id)
+                } else {
+                    name
+                };
                 let matches = pins::window_matcher(&id);
                 let windows = self
                     .running()
@@ -2632,6 +2687,7 @@ impl App {
                 self.shell.menu = Some(p);
             }
             Control::FoldDock | Control::ExpandDock => {
+                self.shell.drawer = None;
                 self.shell.dock_folded = c == Control::FoldDock;
                 self.reflow_maximized();
             }
@@ -2702,6 +2758,7 @@ impl App {
                 }
             }
             Control::Clip => {
+                self.shell.drawer = None;
                 self.shell.folded[self.workspace] ^= true;
                 self.reflow_maximized();
             }
@@ -2711,7 +2768,16 @@ impl App {
                 self.shell.clip_menu = true;
             }
             Control::Switch(n) => self.perform(Action::Switch(n), time),
+            Control::DrawerEmpty => {
+                self.shell.drawer = None;
+            }
+            Control::DrawerPage => {
+                if let Some(d) = &mut self.shell.drawer {
+                    d.page += 1;
+                }
+            }
             Control::Page(scope) => {
+                self.shell.drawer = None;
                 self.shell.pages[scope] = self.shell.pages[scope].wrapping_add(1)
             }
             Control::Send(n) => self.perform(Action::Send(n), time),
@@ -2744,6 +2810,30 @@ impl App {
                 let owned = id.clone();
                 let id = &owned;
                 if let Control::Pin(scope, index) = c {
+                    if pins::drawer(id) {
+                        self.shell.drawer = (!self.drawer_open(scope, id)).then(|| drawer::Open {
+                            scope,
+                            id: id.clone(),
+                            page: 0,
+                            pending: None,
+                        });
+                        return;
+                    }
+                    let mut at = self.pin_grid(scope).position(index);
+                    if let Some(owner) = self.shell.pins.cells(scope)[index].owner() {
+                        at = self
+                            .drawer_layout()
+                            .into_iter()
+                            .find(|(action, _)| *action == c)
+                            .map(|(_, pos)| pos);
+                        let settings = self.options.get(scope, &self.shell.pins.0[scope][owner]);
+                        if pin_options::drawer_settings(&settings.command)
+                            .is_none_or(|(close, _, _)| close)
+                        {
+                            self.shell.drawer = None;
+                        }
+                    }
+
                     if self
                         .options
                         .widget(scope, id)
@@ -2781,7 +2871,7 @@ impl App {
                         return;
                     }
                     if self.options.running(scope, id) {
-                        if let Some(at) = self.pin_grid(scope).position(index) {
+                        if let Some(at) = at {
                             self.options.click(scope, id, p - at, side());
                             self.dirty = true;
                         }
@@ -3018,6 +3108,9 @@ impl App {
                             if let Some(img) = custom {
                                 let mut face = k.1.clone();
                                 face.custom = true;
+                                if matches!(face.instrument, Some(instruments::Face::Drawer(_))) {
+                                    face.instrument = None;
+                                }
                                 return face.paint(factor, Some(img), style);
                             }
                             let icon =
@@ -3397,7 +3490,11 @@ impl App {
                 return;
             }
             if let Some((dest, j, _)) = self.exchange_target(&d) {
-                self.exchange_pins(source, i, dest, j);
+                if pins::drawer(&self.shell.pins.0[dest][j]) {
+                    self.store_pin(source, i, dest, j);
+                } else {
+                    self.exchange_pins(source, i, dest, j);
+                }
                 return;
             }
         }
@@ -3420,13 +3517,18 @@ impl App {
                 };
                 let before = self.reservations(&self.areas);
                 let path = pins::path();
-                if let Control::Pin(source, _) = d.action {
+                if let Control::Pin(source, source_index) = d.action {
                     let previous = self.shell.pins.clone();
                     let mut reverse = Vec::new();
                     if source != n {
+                        let moves = previous
+                            .group(source, source_index)
+                            .into_iter()
+                            .map(|id| (source, n, id))
+                            .collect::<Vec<_>>();
                         if self
                             .options
-                            .transfer(&[(source, n, id.clone())], || {
+                            .transfer(&moves, || {
                                 self.shell.pins.transfer(&path, source, n, &id, cell)
                             })
                             .is_err()
@@ -3434,7 +3536,10 @@ impl App {
                             self.local_notice("個別設定", "ピンを移動できませんでした");
                             return;
                         }
-                        reverse.push((n, source, id.clone()));
+                        reverse.extend(moves.into_iter().map(|(a, b, id)| (b, a, id)));
+                        if pins::drawer(&id) {
+                            self.shell.drawer = None;
+                        }
                         self.shell.pages[source] = self.pin_grid(source).page;
                     } else if let Some(c) = cell {
                         if let Err(e) = self.shell.pins.place(&path, n, &id, c) {

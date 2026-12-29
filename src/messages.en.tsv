@@ -651,3 +651,15 @@ GitHub に接続し、新しい正式版があれば通知します。自動で�
 メモリの使用率を約1秒ごとに表示します。	Show memory usage every second.
 クリックで自動消灯だけを切り替えます。ロックとスリープは有効です。	Click to toggle automatic screen blanking. Lock and sleep timers stay active.
 消灯抑制を解除	Allow screen blanking
+引き出し	Drawer
+引き出しの名前	Drawer name
+ピンをクリックしたら閉じる	Close after clicking a pin
+収納したピン	Pins in this drawer
+空です	Empty
+ピンを重ねて収納し、クリックで開閉します。	Drop pins here to store them. Click to open or close.
+開閉	Open or close
+引き出しに収納	Move into drawer
+収納できません	Cannot store this pin
+中身を戻して引き出しを削除	Return pins and remove drawer
+空	Empty
+マウスが離れたら自動的に閉じる	Close automatically when the pointer leaves
