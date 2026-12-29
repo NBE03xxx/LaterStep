@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.2.5（未公開）
+
+[リリースノート](docs/notes-0.2.5.md) · [更新手順](docs/update.md)
+
+- グループの右クリックで窓を選べるようにしました。一覧から Dock・Clip への追加やピンの個別設定もできます。
+- ドラッグ中にピンの移動先や交換先を表示し、同じアプリが重複するときは登録済みの場所を案内します。
+
 ## [0.2.4](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.4)（2026-12-29 日本時間）
 
 [リリースノート](docs/notes-0.2.4.md) · [更新手順](docs/update.md)

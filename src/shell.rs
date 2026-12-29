@@ -82,7 +82,16 @@ struct PinUndo {
     workspace: Option<usize>,
 }
 
+fn panel_name(scope: usize) -> &'static str {
+    if scope == pins::GLOBAL {
+        "Dock"
+    } else {
+        "Clip"
+    }
+}
+
 struct PinMenu {
+    group: bool,
     scope: usize,
     id: String,
     name: String,
@@ -286,6 +295,7 @@ struct Label {
     slider: Option<u8>,
     symbol: Option<panels::Symbol>,
     detail: Option<(String, bool)>,
+    hint_rows: u8,
     outlined: bool,
     custom: bool,
     tray: bool,
@@ -401,6 +411,8 @@ pub enum Control {
     Launcher(launcher::Button),
     Pin(usize, usize),
     PinMenu(usize, usize),
+    GroupList(usize, usize),
+    GroupPin(usize),
     NewWindow,
     EditPin,
     AddDockApp,
@@ -505,6 +517,7 @@ impl Tile {
                 slider: None,
                 symbol: None,
                 detail: None,
+                hint_rows: 1,
                 outlined: false,
                 heading_buttons: None,
                 note: false,
@@ -788,6 +801,20 @@ impl App {
         }
     }
 
+    // Both directions must be free. Use the same reason before and after release.
+    fn exchange_conflict(&self, a: usize, i: usize, b: usize, j: usize) -> Option<usize> {
+        let ids = &self.shell.pins.0;
+        if a == b {
+            None
+        } else if ids[b].contains(&ids[a][i]) {
+            Some(b)
+        } else if ids[a].contains(&ids[b][j]) {
+            Some(a)
+        } else {
+            None
+        }
+    }
+
     fn exchange_pins(&mut self, a: usize, i: usize, b: usize, j: usize) {
         if (a, i) == (b, j) {
             return;
@@ -797,7 +824,7 @@ impl App {
         if a != b {
             let id = &previous.0[a][i];
             let other = &previous.0[b][j];
-            if previous.0[b].contains(id) || previous.0[a].contains(other) {
+            if self.exchange_conflict(a, i, b, j).is_some() {
                 self.local_notice(
                     "個別設定",
                     "同じアプリが登録済みのため、両方のピンを残しました",
@@ -1021,7 +1048,12 @@ impl App {
             } else if let Some(menu) = &self.shell.pin_menu {
                 let width = scaled_menu_width(300, size.w);
                 let x = menu_x(width);
-                let mut rows = vec![if menu.page.is_some() {
+                let mut rows = vec![if menu.group {
+                    (
+                        format!("{}  ·  {}", menu.name, menu.windows.len()),
+                        Control::Dismiss,
+                    )
+                } else if menu.page.is_some() {
                     (format!("‹  {}", menu.name), Control::PinBack)
                 } else if menu.id == pins::CENTER && menu.scope == pins::GLOBAL {
                     (
@@ -1032,7 +1064,12 @@ impl App {
                     (menu.name.clone(), Control::Dismiss)
                 }];
                 if let Some(page) = menu.page {
-                    let per = (size.h / row_height() - 2).clamp(1, 12) as usize;
+                    let footer = if menu.group && pins::valid(&menu.id) {
+                        2
+                    } else {
+                        0
+                    };
+                    let per = (size.h / row_height() - 2 - footer).clamp(1, 12) as usize;
                     let pages = menu.windows.len().div_ceil(per).max(1);
                     let start = (page % pages) * per;
                     for (i, (_, name)) in menu.windows.iter().enumerate().skip(start).take(per) {
@@ -1048,6 +1085,19 @@ impl App {
                             ),
                             Control::PinWindows((page + 1) % pages),
                         ));
+                    }
+                    if footer > 0 {
+                        for scope in [pins::GLOBAL, self.workspace] {
+                            let label = if self.shell.pins.0[scope].contains(&menu.id) {
+                                crate::i18n::tr("{panel} の個別設定…")
+                            } else {
+                                crate::i18n::tr("{panel} に追加")
+                            };
+                            rows.push((
+                                label.replace("{panel}", panel_name(scope)),
+                                Control::GroupPin(scope),
+                            ));
+                        }
                     }
                 } else {
                     if menu.id != pins::CENTER {
@@ -1277,6 +1327,93 @@ impl App {
                 Control::Applications((page + 1) % pages),
             ));
         }
+    }
+    fn hover_hint(&self, t: &Tile) -> Tile {
+        let area = self
+            .areas
+            .iter()
+            .find(|a| a.contains(t.rect.loc))
+            .copied()
+            .unwrap_or_else(|| outputs::Area::from_size(self.shell.size));
+        let width = scaled_menu_width(
+            if t.label.instrument.is_some() || t.label.group_count > 1 {
+                400
+            } else {
+                300
+            },
+            area.size.w - side() - 4,
+        )
+        .max(1);
+        // The desktop shortcut belongs to a corner, not a panel.
+        let edge = match t.action.panel() {
+            Some(panel) => self.layout().get(panel).edge,
+            None if t.rect.loc.x == area.loc.x => placement::Edge::Left,
+            None => placement::Edge::Right,
+        };
+        let x = match edge {
+            placement::Edge::Bottom => t.rect.loc.x,
+            placement::Edge::Left => t.rect.loc.x + t.rect.size.w + 4,
+            placement::Edge::Right => t.rect.loc.x - width - 4,
+        };
+        let x = x.clamp(area.loc.x, area.loc.x + (area.size.w - width).max(0));
+
+        let menu_hint = crate::i18n::tr("右クリックでメニュー");
+        let mut detail = None;
+        let hint = match t.action {
+            Control::Clip => {
+                let workspace = appearance::desktop().name(self.workspace);
+                format!("Clip  ·  {workspace} / {menu_hint}")
+            }
+            Control::Pin(scope, i) => {
+                let id = &self.shell.pins.0[scope][i];
+                let state = if let Some(w) = self.options.widget(scope, id) {
+                    w.hint()
+                } else if !self.options.get(scope, id).command.is_empty() {
+                    "起動"
+                } else if id != pins::EDITOR && id != pins::CENTER && pins::desktop(id).is_none() {
+                    "未登録"
+                } else {
+                    "起動"
+                };
+                let state = crate::i18n::tr(state);
+                if let Some(instruments::Face::Picker(Some(rgb))) = t.label.instrument {
+                    format!("{}  ·  {state} / {menu_hint}", picker::hex(rgb))
+                } else {
+                    format!("{}  ·  {state} / {menu_hint}", t.label.text)
+                }
+            }
+            Control::Raise(..) if t.label.group_count > 1 => {
+                detail = Some(
+                    crate::i18n::tr("窓の数 {count}  ·  右クリックでウィンドウ一覧")
+                        .replace("{count}", &t.label.group_count.to_string()),
+                );
+                t.label.text.clone()
+            }
+            _ => t.label.text.clone(),
+        };
+        let detail = detail.filter(|_| area.size.h >= row_height() * 2);
+        let h = if detail.is_some() {
+            2 * row_height()
+        } else {
+            row_height()
+        };
+        let y = if edge == placement::Edge::Bottom {
+            t.rect.loc.y - h - 4
+        } else {
+            t.rect.loc.y + 18
+        };
+        let y = y.clamp(area.loc.y, area.loc.y + (area.size.h - h).max(0));
+        // A single frame separates information from selectable menu rows.
+        let mut label = hint.replace(['\n', '\r'], " ");
+        if let Some(detail) = detail {
+            label.push('\n');
+            label.push_str(&detail);
+        }
+        let mut tile = Tile::text_hint(x, y, width, label, false);
+        tile.label.hint_rows = (h / row_height()) as u8;
+        tile.label.height = h;
+        tile.rect.size.h = h;
+        tile
     }
     fn panels(&self) -> Vec<Tile> {
         let mut tiles = self.displayed_menu();
@@ -1532,6 +1669,7 @@ impl App {
                     true,
                 );
                 ghost.label.pin_background = matches!(d.action, Control::Pin(..));
+                let mut preview = None;
                 ghost.rect.loc = if d.login_source()
                     && self.session_target(d.pos)
                     && !tiles
@@ -1551,6 +1689,20 @@ impl App {
                     );
                     d.pos - Pos::from((side() / 2, side() / 2))
                 } else if let Some((scope, index, pos)) = self.exchange_target(d) {
+                    if let Control::Pin(source, i) = d.action {
+                        if (source, i) != (scope, index)
+                            && self.shell.pins.0[source].get(i) == Some(&d.icon.0)
+                        {
+                            let conflict = self.exchange_conflict(source, i, scope, index);
+                            let message = if conflict.is_some() {
+                                "交換不可 · {panel} に同じアプリがあります"
+                            } else {
+                                "{panel} のピンと交換"
+                            };
+                            preview =
+                                Some((message, conflict.unwrap_or(scope), conflict.is_none()));
+                        }
+                    }
                     if let Some(t) = tiles
                         .iter_mut()
                         .find(|t| t.action == Control::Pin(scope, index))
@@ -1565,7 +1717,19 @@ impl App {
                             t.label.active = true;
                         }
                     }
-                    if let Some(i) = self.duplicate_pin(d, scope) {
+                    let duplicate = self.duplicate_pin(d, scope);
+                    if matches!(d.action, Control::Pin(..)) {
+                        preview = Some((
+                            if duplicate.is_some() {
+                                "移動不可 · {panel} に登録済みです"
+                            } else {
+                                "{panel} に移動"
+                            },
+                            scope,
+                            duplicate.is_none(),
+                        ));
+                    }
+                    if let Some(i) = duplicate {
                         // Don't preview a second registration in an empty cell.
                         tiles
                             .iter()
@@ -1577,71 +1741,34 @@ impl App {
                 } else {
                     d.pos - Pos::from((side() / 2, side() / 2))
                 };
-                tiles.insert(0, ghost);
+                if let Some((message, scope, allowed)) = preview {
+                    let area = self
+                        .areas
+                        .iter()
+                        .find(|a| a.contains(d.pos))
+                        .copied()
+                        .unwrap_or_else(|| outputs::Area::from_size(size));
+                    let width = scaled_menu_width(if allowed { 200 } else { 360 }, area.size.w);
+                    let x =
+                        (d.pos.x - width / 2).clamp(area.loc.x, area.loc.x + area.size.w - width);
+                    let above = ghost.rect.loc.y - row_height() - 5;
+                    let y = if above >= area.loc.y {
+                        above
+                    } else {
+                        (ghost.rect.loc.y + side() + 5)
+                            .min(area.loc.y + (area.size.h - row_height()).max(0))
+                    };
+                    let text = crate::i18n::tr(message).replace("{panel}", panel_name(scope));
+                    tiles.insert(0, Tile::text_hint(x, y, width, text, allowed));
+                }
+                tiles.insert(usize::from(preview.is_some()), ghost);
             }
         } else if self.shell.menu.is_none() {
             if let Some(t) = tiles.iter().find(|t| {
                 Some(t.action) == self.shell.hover
                     && (t.label.icon.is_some() || t.label.clip.is_some() || t.label.tray)
             }) {
-                let area = self
-                    .areas
-                    .iter()
-                    .find(|a| a.contains(t.rect.loc))
-                    .copied()
-                    .unwrap_or_else(|| outputs::Area::from_size(size));
-                let width = scaled_menu_width(
-                    if t.label.instrument.is_some() {
-                        400
-                    } else {
-                        300
-                    },
-                    area.size.w - side() - 4,
-                )
-                .max(1);
-                // The desktop shortcut belongs to a corner, not a panel.
-                let edge = match t.action.panel() {
-                    Some(panel) => self.layout().get(panel).edge,
-                    None if t.rect.loc.x == area.loc.x => placement::Edge::Left,
-                    None => placement::Edge::Right,
-                };
-                let (x, y) = match edge {
-                    placement::Edge::Bottom => (t.rect.loc.x, t.rect.loc.y - row_height() - 4),
-                    placement::Edge::Left => (t.rect.loc.x + t.rect.size.w + 4, t.rect.loc.y + 18),
-                    placement::Edge::Right => (t.rect.loc.x - width - 4, t.rect.loc.y + 18),
-                };
-                let x = x.clamp(area.loc.x, area.loc.x + (area.size.w - width).max(0));
-                let y = y.clamp(area.loc.y, area.loc.y + (area.size.h - row_height()).max(0));
-                let menu_hint = crate::i18n::tr("右クリックでメニュー");
-                let hint = match t.action {
-                    Control::Clip => {
-                        let workspace = appearance::desktop().name(self.workspace);
-                        format!("Clip  ·  {workspace} / {menu_hint}")
-                    }
-                    Control::Pin(scope, i) => {
-                        let id = &self.shell.pins.0[scope][i];
-                        let state = if let Some(w) = self.options.widget(scope, id) {
-                            w.hint()
-                        } else if !self.options.get(scope, id).command.is_empty() {
-                            "起動"
-                        } else if id != pins::EDITOR
-                            && id != pins::CENTER
-                            && pins::desktop(id).is_none()
-                        {
-                            "未登録"
-                        } else {
-                            "起動"
-                        };
-                        let state = crate::i18n::tr(state);
-                        if let Some(instruments::Face::Picker(Some(rgb))) = t.label.instrument {
-                            format!("{}  ·  {state} / {menu_hint}", picker::hex(rgb))
-                        } else {
-                            format!("{}  ·  {state} / {menu_hint}", t.label.text)
-                        }
-                    }
-                    _ => t.label.text.clone(),
-                };
-                tiles.insert(0, Tile::text_hint(x, y, width, hint, false));
+                tiles.insert(0, self.hover_hint(t));
             }
         }
         if let Some(launcher) = &self.shell.launcher {
@@ -1814,6 +1941,19 @@ impl App {
                 let v = stack
                     .get(i)
                     .unwrap_or_else(|| &self.minimized[n][i - stack.len()]);
+                if !local && self.preferences.current.group_minimized && !v.desktop_hidden {
+                    let id = v.app_id();
+                    if !id.trim().is_empty()
+                        && self.stack(n).iter().chain(&self.minimized[n]).any(|other| {
+                            other.managed()
+                                && !other.desktop_hidden
+                                && other.window != v.window
+                                && other.app_id() == id
+                        })
+                    {
+                        return Control::GroupList(n, i);
+                    }
+                }
                 (
                     if local { self.workspace } else { pins::GLOBAL },
                     pins::canonical(v.app_id()),
@@ -2406,6 +2546,44 @@ impl App {
                     self.dispatch_menu(Control::PinMenu(pins::GLOBAL, i), anchor, time);
                 }
             }
+            Control::GroupList(n, i) => {
+                let entries = self.running();
+                let Some((_, _, view)) = entries
+                    .iter()
+                    .find(|(ws, index, _)| (*ws, *index) == (n, i))
+                else {
+                    return;
+                };
+                let app = view.app_id();
+                let windows = entries
+                    .into_iter()
+                    .filter(|(ws, _, v)| *ws == n && !v.desktop_hidden && v.app_id() == app)
+                    .map(|(ws, i, v)| self.window_row(ws, i, v))
+                    .collect();
+                let id = pins::canonical(app);
+                self.shell.pin_menu = Some(PinMenu {
+                    group: true,
+                    scope: self.workspace,
+                    name: apps::caption(&id),
+                    id,
+                    windows,
+                    page: Some(0),
+                });
+                self.shell.menu = Some(p);
+            }
+            Control::GroupPin(scope) => {
+                let Some(menu) = pending.filter(|m| m.group && m.scope == self.workspace) else {
+                    return;
+                };
+                if scope != pins::GLOBAL && scope != self.workspace {
+                    return;
+                }
+                if self.shell.pins.0[scope].contains(&menu.id) {
+                    self.edit_pin(scope, &menu.id, false);
+                } else {
+                    self.toggle_pin(scope, &menu.id);
+                }
+            }
             Control::PinMenu(scope, i) => {
                 let id = self.shell.pins.0[scope][i].clone();
                 let name = self
@@ -2419,16 +2597,11 @@ impl App {
                     .running()
                     .into_iter()
                     .filter(|(_, _, v)| matches(&v.app_id()))
-                    .map(|(n, i, v)| {
-                        let state = if i >= self.stack(n).len() { "− " } else { "" };
-                        (
-                            v.window.clone(),
-                            format!("{state}{}  ·  {}", n + 1, v.title()),
-                        )
-                    })
+                    .map(|(n, i, v)| self.window_row(n, i, v))
                     .collect();
                 drop(matches);
                 self.shell.pin_menu = Some(PinMenu {
+                    group: false,
                     scope,
                     id,
                     name,
@@ -2453,7 +2626,8 @@ impl App {
             | Control::PickWindow(_) => {
                 let Some(mut menu) = pending else { return };
                 if (menu.scope != pins::GLOBAL && menu.scope != self.workspace)
-                    || !self.shell.pins.0[menu.scope].contains(&menu.id)
+                    || (menu.group && !matches!(c, Control::PinWindows(_) | Control::PickWindow(_)))
+                    || (!menu.group && !self.shell.pins.0[menu.scope].contains(&menu.id))
                 {
                     return;
                 }
@@ -3047,6 +3221,13 @@ impl App {
         }
         None
     }
+    fn window_row(&self, n: usize, i: usize, v: &View) -> (Window, String) {
+        let state = if i >= self.stack(n).len() { "− " } else { "" };
+        (
+            v.window.clone(),
+            format!("{state}{}  ·  {}", n + 1, v.title()),
+        )
+    }
     fn running(&self) -> Vec<(usize, usize, &View)> {
         let mut entries = Vec::new();
         for n in 0..workspace::count() {
@@ -3510,6 +3691,82 @@ impl App {
         assert_eq!(tiles[0].label.group_count, 2);
         let p = tiles[0].rect.loc + Pos::from((side() / 2, side() / 2));
         let order = self.shell.order.clone();
+        let open_group = |app: &mut App| {
+            app.motion(p.to_f64(), time);
+            app.button(p.to_f64(), RIGHT, ButtonState::Pressed, time);
+            app.button(p.to_f64(), RIGHT, ButtonState::Released, time);
+            let rows = app.menu_rows();
+            assert_eq!(
+                rows.iter()
+                    .filter(|r| matches!(r.action, Control::PickWindow(_)))
+                    .count(),
+                2
+            );
+            assert!(rows
+                .iter()
+                .all(|r| app.areas.iter().any(|a| a.contains_rect(r.rect))));
+            rows
+        };
+        let before = self.shell.pins.clone();
+        let rows = open_group(self);
+        assert!(rows
+            .iter()
+            .any(|r| r.action == Control::GroupPin(pins::GLOBAL)));
+        self.menu_key(9, time);
+        assert!(self.shell.menu.is_none());
+        assert_eq!(self.shell.pins, before);
+        open_group(self);
+        self.activate(Control::GroupPin(pins::GLOBAL), p, time);
+        let id = pins::canonical(self.minimized[0][0].app_id());
+        self.reveal.all = true;
+        self.toggle_pin(self.workspace, &id);
+        for scope in [pins::GLOBAL, self.workspace] {
+            let idx = self.shell.pins.0[scope]
+                .iter()
+                .position(|s| s == &id)
+                .unwrap();
+            self.shell.hover = Some(Control::Pin(scope, idx));
+            let hint = self
+                .panels()
+                .into_iter()
+                .find(|t| t.action == Control::Hint)
+                .unwrap();
+            assert_eq!(
+                hint.label.text,
+                format!(
+                    "Test X11  ·  {} / {}",
+                    crate::i18n::tr("起動"),
+                    crate::i18n::tr("右クリックでメニュー")
+                )
+            );
+            assert_eq!(hint.rect.size.h, row_height());
+            assert_eq!(
+                hint.rect.size.w,
+                scaled_menu_width(300, self.areas[0].size.w - side() - 4)
+            );
+            assert!(self.areas.iter().any(|a| a.contains_rect(hint.rect)));
+        }
+        self.toggle_pin(self.workspace, &id);
+        self.shell.hover = None;
+        let rows = open_group(self);
+        assert!(rows
+            .iter()
+            .any(|r| r.action == Control::GroupPin(pins::GLOBAL)
+                && r.label.text
+                    == crate::i18n::tr("{panel} の個別設定…").replace("{panel}", "Dock")));
+        let row = rows
+            .iter()
+            .find(|r| r.action == Control::PickWindow(0))
+            .unwrap();
+        let selected = self.shell.pin_menu.as_ref().unwrap().windows[0].0.clone();
+        click(self, row.rect.loc + Pos::from((12, row_height() / 2)));
+        assert_eq!(self.views.last().unwrap().window, selected);
+        self.perform(Action::Minimize, time);
+        self.toggle_pin(pins::GLOBAL, &id);
+        self.reveal.all = false;
+        println!(
+            "PASS group menu, pin registration, compact Dock and Clip hints and window selection"
+        );
         click(self, p);
         assert_eq!(self.minimized[0].len(), 1);
         assert_eq!(self.views[0].window, order[1]);
@@ -3811,6 +4068,29 @@ impl App {
         self.dirty = true;
         let saved = std::fs::read(&path).unwrap();
         let dock_pin = from - Pos::from((80, 0));
+        // A duplicate in the reverse direction must also block an exchange.
+        assert_eq!(
+            self.exchange_conflict(pins::GLOBAL, 1, ws, 3),
+            Some(pins::GLOBAL)
+        );
+        assert_eq!(
+            self.exchange_conflict(ws, 3, pins::GLOBAL, 1),
+            Some(pins::GLOBAL)
+        );
+        let other = self.dock_target().position(1).unwrap() + center;
+        for (start, end) in [(other, to), (to, other)] {
+            self.motion(start.to_f64(), time);
+            self.button(start.to_f64(), LEFT, ButtonState::Pressed, time);
+            self.motion(end.to_f64(), time);
+            let reason = crate::i18n::tr("交換不可 · {panel} に同じアプリがあります")
+                .replace("{panel}", "Dock");
+            assert!(self
+                .panels()
+                .iter()
+                .any(|t| t.action == Control::Hint && t.label.text == reason));
+            self.button(end.to_f64(), LEFT, ButtonState::Released, time);
+            assert_eq!(std::fs::read(&path).unwrap(), saved);
+        }
         for (start, existing, scope) in [(dock_pin, to, ws), (to, dock_pin, pins::GLOBAL)] {
             let empty = self.pin_grid(scope).free().unwrap() + center;
             self.motion(start.to_f64(), time);
@@ -3822,6 +4102,11 @@ impl App {
                 .find(|t| t.action == Control::Hint && t.label.icon.is_some())
                 .unwrap();
             assert!(ghost.rect.contains(existing));
+            let reason = crate::i18n::tr("移動不可 · {panel} に登録済みです")
+                .replace("{panel}", panel_name(scope));
+            assert!(tiles.iter().any(|t| t.action == Control::Hint
+                && t.label.text == reason
+                && self.areas.iter().any(|a| a.contains_rect(t.rect))));
             assert!(!tiles
                 .iter()
                 .any(|t| t.label.text == "＋" && t.rect.contains(empty)));

@@ -28,10 +28,19 @@ cat >"$XDG_DATA_HOME/applications/org.laterstep.GroupPreview.desktop" <<'APP'
 [Desktop Entry]
 Type=Application
 Name=Group Preview
+Comment=Three test windows
+Comment[ja]=グループ操作の試験用ウィンドウです。
 Icon=accessories-text-editor
 NoDisplay=true
 Exec=/usr/bin/true
 APP
+cat >"$XDG_CONFIG_HOME/laterstep/pins" <<'PINS'
+4 org.laterstep.ControlCenter
+4 org.laterstep.GroupPreview
+4 org.gnome.Calculator
+0 org.gnome.Nautilus
+0 org.gnome.Calculator
+PINS
 target/debug/laterstep >"$work/log" 2>&1 &
 pids+=("$!")
 for _ in {1..150}; do
@@ -74,6 +83,6 @@ app.run([])
 PY
 ) &
 pids+=("$!")
-echo '試験窓3個が最小化されたら、同じアイコンを3回クリックして復元し、さらに3回クリックして窓を切り替えます。'
+echo 'ミキサー下のピンの案内は1行です。下辺のグループを右クリックして窓を選べます。'
 echo '終了するときはこの端末で Enter を押してください。'
 read -r ignored

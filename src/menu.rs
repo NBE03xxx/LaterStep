@@ -128,7 +128,7 @@ impl App {
                 .shell
                 .pin_menu
                 .as_ref()
-                .is_some_and(|m| m.page.is_some())
+                .is_some_and(|m| !m.group && m.page.is_some())
             {
                 PinBack
             } else {

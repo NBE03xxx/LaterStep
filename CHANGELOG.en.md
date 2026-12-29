@@ -2,6 +2,13 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.2.5 (Unreleased)
+
+[Release notes](docs/notes-0.2.5.en.md) · [Upgrade guide](docs/update.en.md)
+
+- Right-click a grouped app icon to select a window, add the app to the Dock or Clip, or open an existing pin’s properties.
+- Preview pin moves and swaps while dragging. A hint identifies the panel that would contain a duplicate.
+
 ## [0.2.4](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.4) (2026-12-29 JST)
 
 [Release notes](docs/notes-0.2.4.en.md) · [Upgrade guide](docs/update.en.md)

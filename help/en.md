@@ -42,6 +42,10 @@ Drag the center of a pin onto another pin to swap just those two. To undo the la
 
 Clicking a pin restores a minimized window first. Right-click to choose a specific window or open a new one.
 
+While dragging, a hint shows where the pin will move or swap. If either panel would have a duplicate, the hint identifies that panel and both pins stay in place.
+
+Right-click a grouped running icon to select a window. Below the list, you can add the app to the Dock or the current Clip, or open the properties of an existing pin.
+
 ## Move the entire Dock
 
 Move the pointer over the outside rim until a four-way arrow appears. Drag with the left button. Moving onto another panel’s edge swaps their positions. [Adjust placement](#settings-placement)

@@ -626,3 +626,10 @@ GitHub に接続し、新しい正式版があれば通知します。自動で�
 確認できませんでした。接続後にもう一度お試しください。	Check failed. Reconnect and try again.
 確認しました	Check complete.
 試験画面のためインストールは行いません。	Preview only. Nothing will be installed.
+{panel} の個別設定…	{panel} Pin Properties…
+{panel} に追加	Add to {panel}
+交換不可 · {panel} に同じアプリがあります	Can't swap · App already in {panel}
+{panel} のピンと交換	Swap with {panel} pin
+移動不可 · {panel} に登録済みです	Can't move · Already in {panel}
+{panel} に移動	Move to {panel}
+窓の数 {count}  ·  右クリックでウィンドウ一覧	Windows: {count} · Right-click for window list

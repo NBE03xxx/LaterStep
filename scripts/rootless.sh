@@ -16,6 +16,7 @@ if [[ ${1:-} == lazy ]]; then
 [Desktop Entry]
 Type=Application
 Name=Test X11
+Comment=Window list test
 StartupWMClass=Xmessage
 Exec=xmessage -title First -geometry 240x120+120+120 "X11 first"
 Actions=new-private-window;new-window;

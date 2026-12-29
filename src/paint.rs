@@ -458,7 +458,22 @@ impl Label {
                 } else {
                     w
                 };
-                if let Some(buttons) = self.heading_buttons {
+                if self.hint_rows > 1 {
+                    let step = h / i32::from(self.hint_rows);
+                    for (index, line) in self.text.lines().enumerate() {
+                        cr.save().unwrap();
+                        cr.translate(0., (index as i32 * step) as f64);
+                        if index > 0 {
+                            cr.push_group();
+                        }
+                        text(style, &cr, line, w, 0, step, false);
+                        if index > 0 {
+                            cr.pop_group_to_source().unwrap();
+                            cr.paint_with_alpha(0.88).unwrap();
+                        }
+                        cr.restore().unwrap();
+                    }
+                } else if let Some(buttons) = self.heading_buttons {
                     let (start, span) = heading_span(w, buttons, h);
                     cr.translate(start as f64, 0.);
                     text(style, &cr, &self.text, span, CALENDAR_CENTER, h, false);
@@ -637,6 +652,7 @@ fn profile_menu() {
                 slider: None,
                 symbol: None,
                 detail: None,
+                hint_rows: 1,
                 outlined: false,
                 tray: false,
                 status: None,
