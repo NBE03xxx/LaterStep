@@ -2,7 +2,7 @@
 
 [日本語](CHANGELOG.md)
 
-## 0.2.5 (Unreleased)
+## [0.2.5](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.5) (2026-12-29 JST)
 
 [Release notes](docs/notes-0.2.5.en.md) · [Upgrade guide](docs/update.en.md)
 

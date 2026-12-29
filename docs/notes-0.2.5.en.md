@@ -14,4 +14,4 @@ Drag a pin over an empty slot to see where it will move, or over another pin to 
 
 ## Installation and upgrades
 
-For Ubuntu 26.04 LTS (amd64) with GDM. Once 0.2.5 is available, users of the **official 0.2.4 deb** can open **Desktop Settings → Desktop → About LaterStep → Check now**. Save your work before updating, then sign out and back in. See the [upgrade instructions](update.en.md) or the [installation guide](install-0.2.5.en.md).
+For Ubuntu 26.04 LTS (amd64) with GDM. If you use the **official 0.2.4 deb**, open **Desktop Settings → Desktop → About LaterStep → Check now**. Save your work before updating, then sign out and back in. See the [upgrade instructions](update.en.md) or the [installation guide](install-0.2.5.en.md).

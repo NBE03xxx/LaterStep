@@ -6,7 +6,7 @@ For Ubuntu 26.04 LTS (amd64) with GDM, we recommend the **prebuilt deb**. Verify
 
 ## Verify the download
 
-Once available, select v0.2.5 under [LaterStep releases](https://github.com/NBE03xxx/LaterStep/releases) on GitHub and save the following nine files from **Assets** in a new directory. Skip the two source archives generated automatically by GitHub.
+Open [LaterStep v0.2.5](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.5) on GitHub and save the following nine files from **Assets** in a new directory. Skip the two source archives generated automatically by GitHub.
 
 - `LaterStep.tar.gz`
 - `laterstep-session_0.2.5_amd64.deb`
