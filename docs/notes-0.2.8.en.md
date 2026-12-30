@@ -14,4 +14,4 @@ Under **Update history**, you can remove one record or all records. Removing rec
 
 ## Installation and updates
 
-LaterStep targets Ubuntu 26.04 LTS (amd64) with GDM. Once 0.2.8 is available, users of the **official 0.2.7 deb** can open Desktop Settings → Desktop → About LaterStep → Check Now. Save your work before updating and sign in again to see **Other**. See the [upgrade guide](update.en.md) or [installation guide](install-0.2.8.en.md).
+LaterStep targets Ubuntu 26.04 LTS (amd64) with GDM. If you use the **official 0.2.7 deb**, open Desktop Settings → Desktop → About LaterStep → Check Now. Save your work before updating and sign in again to see **Other**. See the [upgrade guide](update.en.md) or [installation guide](install-0.2.8.en.md).
