@@ -1,12 +1,12 @@
 # Add LaterStep to Ubuntu
 
-[日本語](gdm.md)
+[日本語](gdm.md) · [Debian 13 trial](install-debian.en.md)
 
 On Ubuntu 26.04 (amd64), you can choose **LaterStep** or your usual Ubuntu desktop each time you sign in.
 
 ## Installation
 
-Use the guide for the version you downloaded ([0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), or [0.2.10](install-0.2.10.en.md)) to verify the signature and files. We recommend the prebuilt deb. To build your own package, follow the steps below after verification. To reproduce the distributed executable, use the [rebuild kit](rebuild.en.md).
+Use the guide for the version you downloaded ([0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), or [0.3.0](install-0.3.0.en.md)) to verify the signature and files. We recommend the prebuilt deb. To build your own package, follow the steps below after verification. To reproduce the distributed executable, use the [rebuild kit](rebuild.en.md).
 
 For earlier releases, use the guide for [0.2.2](install-0.2.2.en.md), [0.2.1](install-0.2.1.en.md) or [0.2.0](install-0.2.0.en.md).
 

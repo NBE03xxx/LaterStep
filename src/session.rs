@@ -36,6 +36,99 @@ pub fn record(event: &str) {
     }
 }
 
+// GDM 48 expects a{sv}. GDM 50 removed the argument. Only retry a
+// rejected signature, never an ambiguous timeout or a permission error.
+fn register_session(
+    mut call: impl FnMut(Option<&gio::glib::Variant>) -> Result<(), gio::glib::Error>,
+) -> Result<(), gio::glib::Error> {
+    let details = gio::glib::Variant::tuple_from_iter([gio::glib::VariantDict::new(None).end()]);
+    match call(Some(&details)) {
+        Err(e) if e.matches(gio::DBusError::InvalidArgs) => call(None),
+        result => result,
+    }
+}
+
+// GDM's delayed fallback can miss a short session. Register from the seat
+// process after its first frame, without blocking input or activating GDM.
+pub fn first_frame(direct: bool) {
+    if !direct || std::env::var("LATERSTEP_SESSION").as_deref() != Ok("1") {
+        return;
+    }
+    if std::thread::Builder::new()
+        .name("gdm-register".into())
+        .spawn(|| {
+            let result =
+                gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE).and_then(|bus| {
+                    register_session(|params| {
+                        bus.call_sync(
+                            Some("org.gnome.DisplayManager"),
+                            "/org/gnome/DisplayManager/Manager",
+                            "org.gnome.DisplayManager.Manager",
+                            "RegisterSession",
+                            params,
+                            None,
+                            gio::DBusCallFlags::NO_AUTO_START,
+                            1500,
+                            gio::Cancellable::NONE,
+                        )
+                        .map(|_| ())
+                    })
+                });
+            record(if result.is_ok() {
+                "gdm-register=acknowledged"
+            } else {
+                "gdm-register=unavailable"
+            });
+        })
+        .is_err()
+    {
+        record("gdm-register=unavailable");
+    }
+}
+
+#[test]
+fn gdm_registration_supports_both_signatures() {
+    for modern in [false, true] {
+        let mut calls = Vec::new();
+        register_session(|params| {
+            calls.push(params.is_some());
+            if let Some(details) = params {
+                assert_eq!(details.type_().as_str(), "(a{sv})");
+                assert_eq!(details.child_value(0).n_children(), 0);
+                if modern {
+                    return Err(gio::glib::Error::new(
+                        gio::DBusError::InvalidArgs,
+                        "signature",
+                    ));
+                }
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            calls,
+            if modern {
+                vec![true, false]
+            } else {
+                vec![true]
+            }
+        );
+    }
+}
+
+#[test]
+fn gdm_registration_does_not_retry_other_errors() {
+    for error in [gio::DBusError::AccessDenied, gio::DBusError::NoReply] {
+        let mut count = 0;
+        let result = register_session(|_| {
+            count += 1;
+            Err(gio::glib::Error::new(error, "failed"))
+        });
+        assert!(result.unwrap_err().matches(error));
+        assert_eq!(count, 1);
+    }
+}
+
 // A GDM login has a user bus before it has a Wayland socket. Directly
 // launched clients already get the socket, but D-Bus services need it too.
 pub struct GraphicalSession;

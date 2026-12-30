@@ -1,0 +1,15 @@
+MATE Polkit authentication agent (Debian 13)
+Copyright (C) 2009 Red Hat, Inc.
+Copyright (C) 2012-2021 MATE Developers
+SPDX-License-Identifier: LGPL-2.0-or-later
+
+The unmodified Debian executable is installed separately under
+/usr/libexec/laterstep/. See mate-polkit.copyright for the Debian notices,
+mate-polkit-LGPL-2.txt for the upstream license and warranty disclaimer,
+and mate-polkit.source for the binary package version and checksum.
+The corresponding source is supplied alongside the deb as the mate-polkit
+.dsc, .orig.tar.xz and .debian.tar.xz files.
+
+Debian の認証エージェントを変更せずに専用の場所に収録しています。
+許諾全文と無保証の規定は mate-polkit-LGPL-2.txt にあります。
+対応ソース3点は deb と同じ配布先で提供します。

@@ -60,12 +60,21 @@ for option in ("--ctrl-tarfile", "--fsys-tarfile"):
 PY
 done
 
-# Resolve against Ubuntu only, with an empty inventory and no writes to APT caches.
+# Test the native distribution with an empty inventory and no APT cache writes.
+. /etc/os-release
+apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+session=ubuntu
+if [[ $ID == debian ]]; then
+    [[ ${VERSION_ID:-} == 13 && $version == *~local*+deb13 ]]
+    apt_options=()
+    session=gnome
+else
+    [[ $version != *+deb13 ]]
+fi
 touch "$work/empty"
 for mode in --no-install-recommends --install-recommends; do
     apt-get -s "$mode" -o Dir::State::status="$work/empty" \
-        -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources \
-        -o Dir::Etc::sourceparts=- -o Dir::Cache::pkgcache="" -o Dir::Cache::srcpkgcache="" \
+        "${apt_options[@]}" -o Dir::Cache::pkgcache="" -o Dir::Cache::srcpkgcache="" \
         install "$deb" >"$work/plan"
     grep -q "^Conf $pkg " "$work/plan"
     grep 'newly installed' "$work/plan"
@@ -95,13 +104,13 @@ for file in usr/bin/swaylock usr/bin/Xwayland etc/pam.d/swaylock; do
     install -Dm755 "/$file" "$root/$file"
 done
 userfile=$root/home/test/.config/laterstep/appearance.ini
-other=$root/usr/share/wayland-sessions/ubuntu.desktop
+other=$root/usr/share/wayland-sessions/$session.desktop
 mkdir -p "$(dirname "$userfile")" "$(dirname "$other")"
 echo 'existing preferences' >"$userfile"
 echo 'existing session' >"$other"
 sha256sum "$userfile" "$other" >"$work/keep"
 run_dpkg() {
-    fakeroot dpkg --root="$root" --log="$work/dpkg.log" --no-triggers "$@" >"$work/output" 2>&1 ||
+    PATH="$PATH:/usr/sbin:/sbin" fakeroot dpkg --root="$root" --log="$work/dpkg.log" --no-triggers "$@" >"$work/output" 2>&1 ||
         { tail -20 "$work/output"; return 1; }
     sha256sum --quiet -c "$work/keep"
 }
@@ -132,11 +141,25 @@ doc=$root/usr/share/doc/$pkg
 help_cmd=$root/usr/bin/laterstep-help
 help_entry=$root/usr/share/applications/org.laterstep.Help.desktop
 test -x "$help_cmd"
+cmp packaging/laterstep.desktop "$root/usr/share/wayland-sessions/laterstep.desktop"
+grep -Fxq "X-GDM-SessionRegisters=true" "$root/usr/share/wayland-sessions/laterstep.desktop"
 cmp packaging/laterstep-help "$help_cmd"
 cmp packaging/org.laterstep.Help.desktop "$help_entry"
 python3 scripts/build-help.py "$work/help.html"
 cmp "$work/help.html" "$doc/help.html"
-{ cat LICENSE; printf '\n'; cat packaging/plasma-notice.txt; } | cmp - "$doc/copyright"
+{
+    cat LICENSE
+    printf '\n'
+    cat packaging/plasma-notice.txt
+    if [[ $ID == debian ]]; then
+        printf '\n'
+        cat packaging/mate-polkit-notice.txt
+    fi
+} | cmp - "$doc/copyright"
+if [[ $ID == debian ]]; then
+    cmp third_party/mate-polkit-LGPL-2.txt "$doc/mate-polkit-LGPL-2.txt"
+    [[ $(dpkg-deb -f "$deb" X-LaterStep-Platform) == debian-13 ]]
+fi
 cmp "$doc/plasma-notice.txt" packaging/plasma-notice.txt
 cmp "$doc/LGPL-2.1.txt" third_party/LGPL-2.1.txt
 cmp "$doc/Smithay-MIT.txt" third_party/Smithay-MIT.txt

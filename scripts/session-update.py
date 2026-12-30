@@ -36,7 +36,22 @@ def inspect(directory, architecture):
     if (run("dpkg-deb", "-f", package, "Package") != "laterstep-session"
             or run("dpkg-deb", "-f", package, "Architecture") != architecture):
         raise ValueError("Wrong package or architecture / パッケージ名またはアーキテクチャが異なります")
-    return run("dpkg-deb", "-f", package, "Version")
+    version = run("dpkg-deb", "-f", package, "Version")
+    target = run("dpkg-deb", "-f", package, "X-LaterStep-Platform")
+    check_target(version, target)
+    return version
+
+
+def check_target(version, target):
+    # Releases through 0.2.10 and the first Debian trial predate this field.
+    import platform
+    system = platform.freedesktop_os_release()
+    host = (system.get("ID"), system.get("VERSION_ID"))
+    debian = version.endswith("+deb13")
+    expected = ("debian", "13") if debian else ("ubuntu", "26.04")
+    if (host != expected or (target and target != "-".join(expected))
+            or (not target and version.startswith("0.3."))):
+        raise ValueError("Package target mismatch / この OS 用のパッケージではありません")
 
 
 def prepare(root, old, new, dest, installed, arch):

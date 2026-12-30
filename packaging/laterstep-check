@@ -48,7 +48,7 @@ def show_summary():
         if name == package:
             if machine in ("amd64", "arm64", "i386", "armhf", "riscv64"):
                 arch = machine
-            match = re.fullmatch(r"(\d+\.\d+\.\d+(?:~preview\.(?:beta|rc)\.\d+)?)(?:~stable)?(?:~local\d{14})?", version)
+            match = re.fullmatch(r"(\d+\.\d+\.\d+(?:~preview\.(?:beta|rc)\.\d+)?)(?:~stable)?(?:~local\d{14}(?:\+deb13)?)?", version)
         else:
             match = re.match(r"(?:\d+:)?(\d+\.\d+(?:\.\d+)?)(?:[-+~.]|$)", version)
         versions[name] = match[1].replace("~preview.", "-") if match else "unknown"
@@ -58,6 +58,8 @@ def show_summary():
         release = ""
     ubuntu = re.search(r'^VERSION_ID="?(\d{2}\.\d{2})"?$', release, re.M)
     os_name = "Ubuntu " + ubuntu[1] if ubuntu and re.search(r'^ID="?ubuntu"?$', release, re.M) else "unknown"
+    if re.search(r'^ID="?debian"?$', release, re.M) and re.search(r'^VERSION_ID="?13"?$', release, re.M):
+        os_name = "Debian 13"
     session = os.getenv("XDG_SESSION_TYPE")
     print("OS:", os_name)
     print("Architecture:", arch)

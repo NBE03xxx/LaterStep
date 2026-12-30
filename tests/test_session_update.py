@@ -13,6 +13,22 @@ update = runpy.run_path(str(ROOT / "scripts/session-update.py"))
 
 
 class UpdateTest(unittest.TestCase):
+    def test_package_target(self):
+        check = update["check_target"]
+        trial = "0.2.10~stable~local20261230123456+deb13"
+        with patch("platform.freedesktop_os_release", return_value={"ID":"ubuntu", "VERSION_ID":"26.04"}) as info:
+            check("0.2.10", "")
+            check("0.3.0", "ubuntu-26.04")
+            for version, target in [(trial, ""), ("0.3.0", ""), ("0.3.0", "debian-13")]:
+                with self.assertRaisesRegex(ValueError, "target"):
+                    check(version, target)
+            info.return_value = {"ID":"debian", "VERSION_ID":"13"}
+            check(trial, "")
+            check(trial, "debian-13")
+            for version, target in [("0.2.10", ""), ("0.3.0", "ubuntu-26.04"), (trial, "ubuntu-26.04")]:
+                with self.assertRaisesRegex(ValueError, "target"):
+                    check(version, target)
+
     def test_version_order(self):
         versions = ["0.1.0~local20261225000000",
                     local_version("0.1.0-beta.1", 0), local_version("0.1.0-beta.1", 1),
@@ -26,6 +42,9 @@ class UpdateTest(unittest.TestCase):
             local_version("0.1.0-nightly", 0)
 
     def setUp(self):
+        os_release = patch("platform.freedesktop_os_release", return_value={"ID":"ubuntu", "VERSION_ID":"26.04"})
+        os_release.start()
+        self.addCleanup(os_release.stop)
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
@@ -133,6 +152,8 @@ class UpdateTest(unittest.TestCase):
             meta = folder / "DEBIAN/control"
             meta.write_text(f"Package: laterstep-session\nVersion: {version}\nArchitecture: amd64\n"
                             "Description: fixture\nMaintainer: Test <test@example.org>\n")
+            if version == "0.3.0":
+                meta.write_text(meta.read_text() + "X-LaterStep-Platform: ubuntu-26.04\n")
             subprocess.run(["dpkg-deb", "--root-owner-group", "--build", ".", name], cwd=folder, check=True)
             sums = folder / "SHA256SUMS"
             sums.write_bytes(subprocess.check_output(["sha256sum", name], cwd=folder))

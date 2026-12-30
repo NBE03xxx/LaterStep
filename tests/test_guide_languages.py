@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = (
     "README", "CHANGELOG", "docs/images/README", "docs/gdm", "docs/quickstart",
+    "docs/install-0.3.0", "docs/notes-0.3.0",
     "docs/install-0.2.10", "docs/notes-0.2.10",
     "docs/install-0.2.9", "docs/notes-0.2.9",
     "docs/install-0.2.8", "docs/notes-0.2.8",
@@ -16,7 +17,7 @@ GUIDES = (
     "docs/install-0.2.3", "docs/notes-0.2.3",
     "docs/install-0.2.2", "docs/notes-0.2.2",
     "docs/install-0.2.1", "docs/notes-0.2.1",
-    "docs/install-0.2.0", "docs/update", "docs/rebuild", "docs/signing",
+    "docs/install-0.2.0", "docs/update", "docs/rebuild", "docs/rebuild-debian", "docs/install-debian", "docs/signing",
     "docs/known-issues", "docs/notes-0.2.0", "docs/dockapp-api",
 )
 PAIRS = {
@@ -54,7 +55,7 @@ class GuideLanguages(unittest.TestCase):
                             self.assertIn(fragment, anchors, url)
 
     def test_rebuild_and_update_cover_each_release(self):
-        for guide in (ROOT / "docs").glob("install-0.2.*.md"):
+        for guide in (ROOT / "docs").glob("install-0.*.*.md"):
             ext = ".en.md" if guide.name.endswith(".en.md") else ".md"
             for stem in ("rebuild", "update", "gdm"):
                 self.assertIn(f"]({guide.name})", (guide.parent / (stem + ext)).read_text())
@@ -68,10 +69,23 @@ class GuideLanguages(unittest.TestCase):
 
                 self.assertEqual(blocks(ja), blocks(en))
 
+    def test_ubuntu_migration_guide_checks_target_before_install(self):
+        for guide in (ROOT / "docs").glob("install-0.3.*.md"):
+            with self.subTest(page=guide.name):
+                version = re.match(r"install-(0\.3\.\d+)\.", guide.name)[1]
+                deb = f"laterstep-session_{version}_amd64.deb"
+                commands = re.findall(r"^```bash\n(.+?)^```", guide.read_text(), re.M | re.S)
+                check = next(block for block in commands if "ssh-keygen -Y verify" in block)
+                self.assertIn(f"deb={deb}\n", check)
+                self.assertIn(f'test "$(dpkg-deb -f "$deb" Version)" = {version}', check)
+                self.assertIn('test "$(dpkg-deb -f "$deb" X-LaterStep-Platform)" = ubuntu-26.04', check)
+                self.assertIn('test "$ID:$VERSION_ID:$(dpkg --print-architecture)" = ubuntu:26.04:amd64', check)
+                self.assertIn(f"sudo apt install ./{deb}", "\n".join(commands[commands.index(check) + 1:]))
+
     def test_update_accepts_release_package(self):
         for path in (ROOT / "docs/update.md", ROOT / "docs/update.en.md"):
             pattern = re.search(r"deb=\$\(awk '\$2 ~ /([^/]+)/", path.read_text())[1]
-            for guide in (ROOT / "docs").glob("install-0.2.*.md"):
+            for guide in (ROOT / "docs").glob("install-0.*.*.md"):
                 name = re.search(r"`(laterstep-session_[0-9.]+_amd64\.deb)`", guide.read_text())[1]
                 self.assertRegex(name, pattern)
             self.assertRegex("laterstep-session_0.3.0_amd64.deb", pattern)

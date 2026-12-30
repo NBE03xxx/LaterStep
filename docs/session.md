@@ -68,3 +68,11 @@ Control Center → デスクトップ設定 → セッションで変更する�
 [第50段階](release-plan.md#第50段階ログイン時の確認と手動更新)の一度限りの版確認は LaterStep のセッション機能として管理する。アプリ一覧や「セッション」の通常アプリには登録しない。Ubuntu で GNOME Tweaks を使って管理する自動起動とは独立し、設定は「LaterStep について」に置く。復旧ログインでは自動確認を見送る。
 
 通常起動が完了して約30秒後に `laterstep-update login` を一度だけ実行する。常駐プロセスや定期タイマーは追加しない。無効設定は `$XDG_CONFIG_HOME/laterstep/disable-update-check`、確認結果と直近20件の成功履歴は `$XDG_STATE_HOME/laterstep/updates/` に保存する。未指定時の基点はそれぞれ `~/.config` と `~/.local/state`。通信先は GitHub Releases。版の比較は端末内で行う。通信エラー時は再試行せず、手動確認または次回の通常ログインを待つ。通知は同じ版につき1回。手動確認は自動確認を無効にしても使用できる。
+
+## GDM への起動完了通知
+
+GDM から直接起動する LaterStep は、セッション定義で `X-GDM-SessionRegisters=true` を宣言する。最初のフレームを送出したときに一度だけ、システムバスの `org.gnome.DisplayManager.Manager.RegisterSession` に空の辞書を渡す。GDM 48 はこの形式を使う。GDM 50 は引数を取らないため、引数の不一致（`InvalidArgs`）が返った場合だけ、引数なしで一度再試行する。権限エラーや応答がない場合は再送しない。認証情報は渡さない。GDM は送信元から該当する画面を特定する。
+
+描画と入力を止めないよう別スレッドから呼び出し、メソッド応答は呼び出しごとに最大1.5秒待つ。サービスの自動起動は要求しない。応答を得た場合のログは `gdm-register=acknowledged`、失敗時は `gdm-register=unavailable`。応答だけでは GDM が対象画面を特定したか分からないため、短時間でのログアウト後に再認証まで確認する。通常のネスト起動や手動の端末試験からは通知しない。
+
+[Debian 13 での再現と検証](debian13.md#短時間のログアウトと再認証)

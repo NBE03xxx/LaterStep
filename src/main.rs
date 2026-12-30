@@ -1454,6 +1454,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 if first_frame {
                     session::record("frame=submitted");
+                    session::first_frame(direct);
                     first_frame = false;
                 }
                 if first_window

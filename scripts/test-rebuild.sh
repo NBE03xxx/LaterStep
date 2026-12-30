@@ -16,7 +16,19 @@ trap 'rm -rf -- "$work"' EXIT
     ssh-keygen -Y verify -f "$work/allowed" -I tester -n laterstep-test -s SHA256SUMS.sig <SHA256SUMS
     files=(laterstep-session_*.deb)
     [[ ${#files[@]} == 1 ]]
-    LC_ALL=C sha256sum "${files[0]}" LaterStep-rebuild.tar.xz mate-polkit_* | cmp - SHA256SUMS
+    if [[ ${files[0]} == *+deb13_amd64.deb ]]; then
+        [[ $(find . -mindepth 1 -maxdepth 1 | wc -l) == 9 ]]
+        sha256sum LaterStep.tar.gz "${files[0]}" LaterStep-rebuild.tar.xz \
+            mate-polkit_1.26.1-4.dsc mate-polkit_1.26.1.orig.tar.xz \
+            mate-polkit_1.26.1-4.debian.tar.xz | cmp - SHA256SUMS
+        version=$(dpkg-deb -f "${files[0]}" Version)
+        [[ "${files[0]}" == "laterstep-session_${version}_amd64.deb" ]]
+        [[ $(dpkg-deb -f "${files[0]}" Package) == laterstep-session ]]
+        [[ $(dpkg-deb -f "${files[0]}" Architecture) == amd64 ]]
+        [[ $(dpkg-deb -f "${files[0]}" X-LaterStep-Platform) == debian-13 ]]
+    else
+        LC_ALL=C sha256sum "${files[0]}" LaterStep-rebuild.tar.xz mate-polkit_* | cmp - SHA256SUMS
+    fi
     dpkg-deb -x "${files[0]}" "$work/deb"
     tar -xf LaterStep-rebuild.tar.xz -C "$work"
 )

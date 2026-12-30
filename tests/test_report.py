@@ -48,6 +48,16 @@ class ReportTest(unittest.TestCase):
             self.assertNotIn("PRIVATE", result.stdout)
             self.assertNotIn("20261226", result.stdout)
 
+    def test_debian_trial(self):
+        release = self.root / "usr/lib/os-release"
+        release.write_text('ID=debian\nVERSION_ID="13"\nPRETTY_NAME="PRIVATE"\n')
+        result = self.report("0.2.10~stable~local20261230123456+deb13")
+        self.assertIn("OS: Debian 13\n", result.stdout)
+        self.assertIn("laterstep-session: 0.2.10\n", result.stdout)
+        self.assertNotIn("PRIVATE", result.stdout)
+        release.write_text('ID=debian\nVERSION_ID="13PRIVATE"\n')
+        self.assertIn("OS: unknown", self.report("0.2.10").stdout)
+
     def test_untrusted_metadata(self):
         result = self.report("1.0.0+PRIVATE", "wayland\nPRIVATE")
         self.assertIn("Session: unknown", result.stdout)

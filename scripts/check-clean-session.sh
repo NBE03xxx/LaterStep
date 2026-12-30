@@ -1,5 +1,5 @@
 #!/bin/bash
-# Read-only checks inside the Ubuntu test guest. No login or power actions.
+# Read-only checks inside the test guest. No login or power actions.
 set -euo pipefail
 agent=/usr/libexec/laterstep/polkit-mate-authentication-agent-1
 phase=${1:-}
@@ -21,7 +21,12 @@ installed() {
 
 require test "$(systemd-detect-virt --vm || true)" = kvm
 require systemctl is-active --quiet display-manager.service
-require test -f /usr/share/wayland-sessions/ubuntu.desktop
+. /etc/os-release
+if [[ $ID == debian && ${VERSION_ID:-} == 13 ]]; then
+    require test -f /usr/share/wayland-sessions/gnome.desktop
+else
+    require test -f /usr/share/wayland-sessions/ubuntu.desktop
+fi
 case "$phase" in
     clean|removed)
         if installed laterstep-session; then

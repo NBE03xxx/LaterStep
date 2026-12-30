@@ -2,6 +2,13 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.3.0 (Unreleased)
+
+[Release notes](docs/notes-0.3.0.en.md) · [Installation guide](docs/install-0.3.0.en.md)
+
+- Notify GDM when the desktop is ready to improve sign-in after short sessions.
+- Add experimental local builds for Debian 13 amd64 and check the target OS during updates.
+
 ## [0.2.10](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.10) (2026-12-30 JST)
 
 [Release notes](docs/notes-0.2.10.en.md) · [Installation guide](docs/install-0.2.10.en.md)

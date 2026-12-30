@@ -1,9 +1,25 @@
 #!/bin/bash
-# Local session package for Ubuntu 26.04. No install scripts or service restarts.
+# Local session package for Ubuntu 26.04 or an opt-in Debian 13 trial. No install scripts or service restarts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. /etc/os-release
+platform=Ubuntu
+agent_package=mate-polkit
+apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+if [[ ${1:-} == --debian13 ]]; then
+    if [[ $# != 1 || $ID != debian || ${VERSION_ID:-} != 13 || $(dpkg --print-architecture) != amd64 ]]; then
+        echo "The Debian 13 trial requires Debian 13 amd64." >&2
+        exit 2
+    fi
+    platform="Debian 13"
+    agent_package=mate-polkit=1.26.1-4+b1
+    apt_options=()
+elif [[ $ID == debian && ${1:-} != --binary-only ]]; then
+    echo "For a local Debian 13 build use --debian13." >&2
+    exit 2
+fi
 lib="$PWD/target/kms-deps/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
-if [[ -f $lib/pkgconfig/libseat.pc ]]; then
+if [[ $ID == ubuntu && -f $lib/pkgconfig/libseat.pc ]]; then
     export LIBRARY_PATH="$lib" LD_LIBRARY_PATH="$lib" PKG_CONFIG_PATH="$lib/pkgconfig"
 fi
 # Avoid embedding the build user's home and checkout paths in panic locations.
@@ -33,8 +49,8 @@ case ${1:-} in
             exit 2
         }
         cargo build --frozen --release --features kms ;;
-    "") cargo build --locked --release --features kms ;;
-    *) echo 'Usage: build-session.sh [--binary-only|--candidate]' >&2; exit 2 ;;
+    ""|--debian13) cargo build --locked --release --features kms ;;
+    *) echo 'Usage: build-session.sh [--binary-only|--candidate|--debian13]' >&2; exit 2 ;;
 esac
 umask 022
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(date +%s)}
@@ -44,6 +60,7 @@ if [[ ${1:-} == --candidate ]]; then
 else
     version=$(python3 -I scripts/session-version.py)
 fi
+if [[ ${1:-} == --debian13 ]]; then version+=+deb13; fi
 dpkg --validate-version "$version"
 work=$(mktemp -d "$PWD/target/session.XXXXXXXX")
 root="$work/debian/laterstep-session"
@@ -72,14 +89,19 @@ install -m644 packaging/plasma-notice.txt third_party/LGPL-2.1.txt "$doc/"
 printf '\n' >>"$doc/copyright"
 cat packaging/plasma-notice.txt >>"$doc/copyright"
 # The distro's mate-polkit-common installs a global autostart entry. Take
-# only the unmodified agent and its notices from Ubuntu's verified archive.
+# only the unmodified agent and its notices from the selected distribution archive.
 agent=polkit-mate-authentication-agent-1
 (
     cd "$work"
-    apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources \
-        -o Dir::Etc::sourceparts=- download mate-polkit
+    apt-get "${apt_options[@]}" download "$agent_package"
     archive=(mate-polkit_*.deb)
     [[ ${#archive[@]} == 1 && $(dpkg-deb -f "${archive[0]}" Package) == mate-polkit ]]
+    if [[ $ID == debian ]]; then
+        echo "c1b73ddb68981308d266d228fb59b42ea28049a4c0e7eb55a07d923f3260158b  ${archive[0]}" | sha256sum --strict -c -
+        install -m644 "$OLDPWD/third_party/mate-polkit-LGPL-2.txt" "$doc/"
+        printf '\n' >>"$doc/copyright"
+        cat "$OLDPWD/packaging/mate-polkit-notice.txt" >>"$doc/copyright"
+    fi
     dpkg-deb -x "${archive[0]}" mate
     install -Dm755 "mate/usr/libexec/$agent" "$root/usr/libexec/laterstep/$agent"
     install -m644 mate/usr/share/doc/mate-polkit/copyright "$doc/mate-polkit.copyright"
@@ -108,6 +130,7 @@ depends=$(cd "$work" && unset LD_LIBRARY_PATH && dpkg-shlibdeps -O -edebian/late
 cat >"$root/DEBIAN/control" <<META
 Package: laterstep-session
 Version: $version
+X-LaterStep-Platform: $ID-$VERSION_ID
 Section: x11
 Priority: optional
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
@@ -116,8 +139,8 @@ Maintainer: LaterStep contributors <laterstep@localhost>
 Depends: ${depends#shlibs:Depends=}, xwayland, xkb-data, libegl1, libgles2, libwayland-client0, libwayland-egl1, systemd, swaylock, polkitd, accountsservice, dbus-bin, dbus-daemon, xdg-desktop-portal, xdg-desktop-portal-gtk, openssh-client, sudo, pkexec, procps, libnotify-bin, python3, python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-gtk-3.0, gir1.2-nm-1.0
 Recommends: pipewire-bin, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-pipewire, ibus, ibus-gtk4, ibus-gtk3, ibus-mozc, mozc-utils-gui, gir1.2-ibus-1.0, fonts-noto-cjk, python3-dbus, gir1.2-gdkpixbuf-2.0
 Suggests: xvfb, xauth, python3-xlib, wmclock, wireplumber, pipewire, upower, power-profiles-daemon, bluez, blueman, network-manager, nm-connection-editor, gnome-text-editor
-Description: LaterStep Wayland desktop session for Ubuntu
- Adds a separate session to the login screen without replacing Ubuntu.
+Description: LaterStep Wayland desktop session for $platform
+ Adds a separate session to the login screen without replacing $platform.
  Includes Plasma blur protocol bindings (LGPL-2.1-or-later).
  See /usr/share/doc/laterstep-session/plasma-notice.txt.
 META

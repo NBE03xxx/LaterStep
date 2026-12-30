@@ -3,6 +3,7 @@ import csv
 import hashlib
 import json
 import os
+import platform
 from pathlib import Path
 import shutil
 import subprocess
@@ -140,6 +141,25 @@ def pack(destination):
             '[patch.crates-io]\n' + overrides + "\n")
         versions = [subprocess.check_output(command, text=True) for command in
                     (["rustc", "-vV"], ["cargo", "-V"], ["dpkg", "--print-architecture"])]
+        if platform.freedesktop_os_release().get("ID") == "debian":
+            versions.append(subprocess.check_output(
+                ["dpkg-query", "-W", "base-files", "cargo", "rustc", "gcc", "binutils",
+                 "libc6-dev", "libglib2.0-dev", "libseat-dev"], text=True))
+            # x11-dl 2.21.0 embeds optional pkg-config results in generated Rust.
+            # Record availability without publishing local build paths.
+            modules = ("xext gl xcursor xxf86vm xft xinerama xi x11 x11-xcb xmu "
+                       "xrandr xtst xrender xpresent xscrnsaver xt")
+            for module in modules.split():
+                probe = subprocess.run(["pkg-config", "--variable=libdir", module],
+                                       capture_output=True, text=True)
+                if probe.returncode == 0:
+                    value = ("standard" if probe.stdout.strip() == "/usr/lib/x86_64-linux-gnu"
+                             else "other")
+                elif probe.returncode == 1:
+                    value = "unavailable"
+                else:
+                    probe.check_returncode()
+                versions.append(f"x11-dl {module} {value}\n")
         (tree / "BUILD-TOOLS.txt").write_text("".join(versions))
 
         def normalize(info):

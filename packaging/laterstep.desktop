@@ -6,3 +6,4 @@ Exec=/usr/libexec/laterstep/session
 TryExec=/usr/libexec/laterstep/session
 Type=Application
 DesktopNames=LaterStep
+X-GDM-SessionRegisters=true

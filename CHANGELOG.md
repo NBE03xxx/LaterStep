@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.3.0（未公開）
+
+[リリースノート](docs/notes-0.3.0.md) · [導入ガイド](docs/install-0.3.0.md)
+
+- GDM にデスクトップの起動完了を通知し、短時間でログアウトした後の再ログインを改善しました。
+- Debian 13 amd64 でのローカルビルドに試験対応し、更新時にパッケージの対象 OS を確認するようにしました。
+
 ## [0.2.10](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.10)（2026-12-30 日本時間）
 
 [リリースノート](docs/notes-0.2.10.md) · [導入ガイド](docs/install-0.2.10.md)
