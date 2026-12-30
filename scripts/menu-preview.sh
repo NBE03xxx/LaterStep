@@ -174,6 +174,13 @@ if [[ $mode == external-drm ]]; then
     exit 0
 fi
 for pass in 1 2; do
+    if [[ $mode == network ]]; then
+        if [[ $pass == 1 ]]; then
+            export LATERSTEP_NETWORK_READ_ONLY=1
+        else
+            unset LATERSTEP_NETWORK_READ_ONLY
+        fi
+    fi
     if [[ $mode == power ]]; then
         scale=$((75 + pass * 25))
         printf '[Appearance]\nTextScale=%s\n' "$scale" >"$XDG_CONFIG_HOME/laterstep/appearance.ini"
@@ -204,6 +211,12 @@ for pass in 1 2; do
             exit 1
         fi
         echo "試験 $pass/2　「その他」の更新履歴と退避先を表示しました。端末の Enter で進みます。"
+    elif [[ $mode == network ]]; then
+        if [[ $pass == 1 ]]; then
+            echo "試験 1/2　Wi-Fi・有線の新画面は表示のみ。詳細設定は実環境です。窓を閉じて端末で Enter。"
+        else
+            echo "試験 2/2　接続操作を確定すると実際の回線が変わります。窓を閉じて端末で Enter。"
+        fi
     elif [[ $mode == drawer-auto ]]; then
         echo "試験 $pass/2　右上の5列×3段の中央段に引き出しがあります。端末の Enter で次へ進みます。"
     elif [[ $mode == drawer ]]; then

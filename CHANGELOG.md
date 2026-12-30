@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.2.9（未公開）
+
+[リリースノート](docs/notes-0.2.9.md) · [導入ガイド](docs/install-0.2.9.md)
+
+- ネットワーク表示から Wi-Fi・有線 LAN を一時切断し、登録を残したまま再接続できます。周辺の Wi-Fi を電波強度とともに一覧表示し、接続先を切り替えられます。
+
 ## [0.2.8](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.8)（2026-12-30 日本時間）
 
 [リリースノート](docs/notes-0.2.8.md) · [導入ガイド](docs/install-0.2.8.md)

@@ -416,6 +416,7 @@ fn classify(active: &str) -> &'static str {
 struct Network {
     label: &'static str,
     device: String,
+    wifi: Option<String>,
 }
 fn connection(active: &str) -> Network {
     let mut types = String::new();
@@ -436,10 +437,29 @@ fn connection(active: &str) -> Network {
         .find(|(kind, _)| *kind == label && label != "未接続")
         .map(|(_, v)| v.to_owned())
         .unwrap_or_default();
-    Network { label, device }
+    Network {
+        label,
+        device,
+        wifi: None,
+    }
+}
+
+fn wifi_detail(rows: &str) -> Option<String> {
+    rows.lines().find_map(|row| {
+        let (strength, ssid) = row.strip_prefix("*:")?.split_once(':')?;
+        let strength = strength.parse::<u8>().ok().filter(|v| *v <= 100)?;
+        if ssid.is_empty()
+            || ssid.chars().any(|c| {
+                c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+            })
+        {
+            return None;
+        }
+        Some(format!("{strength}%   ·   {ssid}"))
+    })
 }
 fn network() -> Network {
-    std::process::Command::new("nmcli")
+    let mut result = std::process::Command::new("nmcli")
         .args([
             "-w",
             "2",
@@ -458,7 +478,34 @@ fn network() -> Network {
         .unwrap_or_else(|| Network {
             label: "不明",
             device: String::new(),
-        })
+            wifi: None,
+        });
+    // Read only NetworkManager's cached scan. Never scan on status updates.
+    if result.label == "Wi-Fi" && !result.device.is_empty() {
+        result.wifi = std::process::Command::new("nmcli")
+            .args([
+                "-w",
+                "2",
+                "-t",
+                "-e",
+                "no",
+                "-f",
+                "IN-USE,SIGNAL,SSID",
+                "device",
+                "wifi",
+                "list",
+                "ifname",
+                &result.device,
+                "--rescan",
+                "no",
+            ])
+            .env("LC_ALL", "C.UTF-8")
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .and_then(|out| wifi_detail(&String::from_utf8_lossy(&out.stdout)));
+    }
+    result
 }
 
 const NM: &str = "org.freedesktop.NetworkManager";
@@ -479,6 +526,9 @@ impl Status {
     pub(super) fn network_detail(&self) -> String {
         let name = crate::i18n::tr(self.network_label());
         match &self.network {
+            Some(Network {
+                wifi: Some(wifi), ..
+            }) => format!("{name}   {wifi}"),
             Some(n) if !n.device.is_empty() => format!("{name}   ·   {}", n.device),
             _ => name.into(),
         }
@@ -683,6 +733,9 @@ pub fn watch(handle: LoopHandle<'static, App>, app: &mut App) -> outputs::Result
                                     NM,
                                     Some(NM | "org.freedesktop.NetworkManager.Connection.Active"),
                                 ) => &["State", "ActiveConnections", "PrimaryConnection"],
+                                (NM, Some("org.freedesktop.NetworkManager.Device.Wireless")) => {
+                                    &["ActiveAccessPoint"]
+                                }
                                 (POWER, Some("org.freedesktop.UPower.Device")) => {
                                     &["Percentage", "State", "IsPresent"]
                                 }
@@ -870,4 +923,15 @@ fn network_menu_matches_device_to_active_type() {
     let info = connection("loopback:activated:lo\nwifi:activated:wlan0\nethernet:activated:enp1");
     assert_eq!((info.label, info.device.as_str()), ("有線", "enp1"));
     assert!(connection("loopback:activated:lo").device.is_empty());
+}
+
+#[test]
+fn wifi_status_uses_active_network_only() {
+    assert_eq!(
+        wifi_detail(":90:other\n*:77:Home:日本語").as_deref(),
+        Some("77%   ·   Home:日本語")
+    );
+    for bad in [":44:offline", "*:110:bad", "*:65:", "*:63:bad\tname"] {
+        assert!(wifi_detail(bad).is_none());
+    }
 }

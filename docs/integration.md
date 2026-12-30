@@ -26,7 +26,7 @@ sudo apt install swaylock
 | Bluetooth | `bluez blueman dbus-daemon` | オン・オフは BlueZ、機器管理は Blueman を使用 |
 | XWayland からの画像などの転送 | `python3-gi gir1.2-gtk-3.0` | 要求があるときだけ GTK 3 を使用 |
 | デスクトップ設定 | `python3-gi python3-gi-cairo gir1.2-gtk-4.0` | 設定ウィンドウとプレビュー。laterstep-session の依存パッケージ |
-| ネットワーク状態と接続設定 | `network-manager nm-connection-editor` | 表示には NetworkManager と nmcli、設定画面には nm-connection-editor を使用 |
+| ネットワーク状態と接続設定 | `network-manager gir1.2-nm-1.0 nm-connection-editor` | 表示は nmcli、接続・切断は GTK 4 と libnm、詳細設定は nm-connection-editor を使用 |
 | エディター起動 | `gnome-text-editor` | 標準のエディター起動操作に使用 |
 | システムトレイ | `python3-dbus python3-gi gir1.2-gdkpixbuf-2.0` | セッションバスの SNI と DBusMenu を使用 |
 | 日本語変換 | `ibus ibus-mozc mozc-utils-gui python3-gi gir1.2-ibus-1.0 dbus-daemon` | [専用 IBus と入力モード表示](#日本語入力) |

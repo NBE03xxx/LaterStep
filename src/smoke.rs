@@ -1108,6 +1108,35 @@ impl Check {
             app.dirty = true;
             return false;
         }
+        if std::env::var_os("LATERSTEP_NETWORK_TEST").is_some() {
+            use shell::Control;
+            let x = app.shell.size.w - 40;
+            match self.stage {
+                0 | 3 if app.views.is_empty() => click(app, x, 20, LEFT),
+                1 | 4 => {
+                    let pos = app.menu_target(Control::Status(shell::status::Item::Network));
+                    click(app, pos.x, pos.y, LEFT);
+                    let action = if self.stage == 1 {
+                        Control::WifiConnections
+                    } else {
+                        Control::WiredConnections
+                    };
+                    let pos = app.menu_target(action);
+                    click(app, pos.x, pos.y, LEFT);
+                }
+                2 | 5 if !app.views.is_empty() && app.views[0].window.geometry().size.w > 100 => {
+                    check_settings_bar(app, "org.laterstep.Network");
+                    app.views[0].close();
+                }
+                6 if app.views.is_empty() => {
+                    println!("PASS read-only Wi-Fi and Ethernet windows");
+                    return true;
+                }
+                _ => return false,
+            }
+            self.stage += 1;
+            return false;
+        }
         if std::env::var_os("LATERSTEP_SETTINGS_TEST").is_some() {
             let x = app.shell.size.w - 40;
             match self.stage {
@@ -1170,6 +1199,14 @@ impl Check {
                             assert_eq!(app.control((x, y + 35).into()), Some(Control::Dismiss));
                             assert_eq!(
                                 app.control((x, y + 65).into()),
+                                Some(Control::WifiConnections)
+                            );
+                            assert_eq!(
+                                app.control((x, y + 95).into()),
+                                Some(Control::WiredConnections)
+                            );
+                            assert_eq!(
+                                app.control((x, y + 125).into()),
                                 Some(Control::NetworkSettings)
                             );
                             click(app, x, y + 5, LEFT);

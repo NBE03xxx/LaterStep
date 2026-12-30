@@ -2,6 +2,12 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.2.9 (Unreleased)
+
+[Release notes](docs/notes-0.2.9.en.md) · [Installation guide](docs/install-0.2.9.en.md)
+
+- Disconnect and reconnect Wi-Fi or Ethernet from the network indicator while keeping saved profiles. Compare signal strength and switch to a nearby Wi-Fi network.
+
 ## [0.2.8](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.8) (2026-12-30 JST)
 
 [Release notes](docs/notes-0.2.8.en.md) · [Installation guide](docs/install-0.2.8.en.md)

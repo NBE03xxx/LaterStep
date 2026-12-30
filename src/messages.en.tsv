@@ -682,3 +682,33 @@ GitHub に接続し、新しい正式版があれば通知します。自動で�
 更新履歴を削除しました	Update history removed.
 処理できませんでした。対象とアクセス権を確認してください。	Could not complete the operation. Check the selected item and its permissions.
 更新時の退避先	Backup location at update time
+Wi-Fi の接続・切断…	Connect or Disconnect Wi-Fi…
+有線の接続・切断…	Connect or Disconnect Ethernet…
+Wi-Fi の接続	Wi-Fi Connections
+有線の接続	Ethernet Connections
+NetworkManager を利用できません。	NetworkManager is unavailable.
+表示のみ	Read only
+対象の機器がありません。	No matching devices found.
+Wi-Fi は機器側で無効です。	Wi-Fi is disabled by a hardware switch.
+Wi-Fi をオフにする	Turn Off Wi-Fi
+Wi-Fi をオンにする	Turn On Wi-Fi
+NetworkManager の管理対象外です。	This device is not managed by NetworkManager.
+ケーブルが接続されていません。	The Ethernet cable is unplugged.
+一時切断	Disconnect
+接続に失敗しました。設定を確認してください。	Connection failed. Check your settings.
+機器の準備中です。	Waiting for the device…
+自動設定で接続	Connect Automatically (DHCP)
+周辺の Wi-Fi を再検索	Refresh Nearby Wi-Fi Networks
+暗号化なし	Unencrypted
+詳細設定が必要	Advanced settings required
+登録済み	Saved
+企業向け認証や非公開の Wi-Fi は「ネットワーク設定…」で設定できます。	Use Network Settings… for enterprise authentication or hidden Wi-Fi networks.
+すべての Wi-Fi 接続が切断されます。	This will disconnect all Wi-Fi connections.
+通信が途切れます。接続設定は残ります。	This will interrupt traffic. Connection settings will be kept.
+接続する	Connect
+接続を切り替えると通信が一時的に途切れます。	Switching networks will briefly interrupt traffic.
+新しい接続は NetworkManager に保存されます。	NetworkManager will save the new connection.
+Wi-Fi パスワード	Wi-Fi password
+接続状態が変わりました。もう一度選んでください。	The connection state changed. Please select again.
+パスワードの形式を確認してください。	Check the password format.
+操作に失敗しました。機器の状態と権限を確認してください。	Operation failed. Check device status and permissions.

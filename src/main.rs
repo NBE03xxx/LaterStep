@@ -246,17 +246,25 @@ impl CompositorHandler for App {
                         .client()
                         .and_then(|c| c.get_credentials(&self.dh).ok())
                         .is_some_and(|cred| headerbar::matched(&id, cred.pid));
-                v.settings_bar = matches!(id.as_str(), pins::CENTER | "org.laterstep.PinSettings")
-                    && surface
-                        .client()
-                        .and_then(|c| c.get_credentials(&self.dh).ok())
-                        .is_some_and(|cred| {
-                            if id == pins::CENTER {
-                                self.preferences.owns(cred.pid as u32)
-                            } else {
-                                self.options.owns_editor(cred.pid as u32)
-                            }
-                        });
+                v.settings_bar = matches!(
+                    id.as_str(),
+                    pins::CENTER | "org.laterstep.PinSettings" | "org.laterstep.Network"
+                ) && surface
+                    .client()
+                    .and_then(|c| c.get_credentials(&self.dh).ok())
+                    .is_some_and(|cred| {
+                        if id == pins::CENTER {
+                            self.preferences.owns(cred.pid as u32)
+                        } else if id == "org.laterstep.Network" {
+                            self.shell
+                                .network_windows
+                                .lock()
+                                .unwrap()
+                                .contains(&(cred.pid as u32))
+                        } else {
+                            self.options.owns_editor(cred.pid as u32)
+                        }
+                    });
             }
             if first && v.settings_bar && !v.fullscreen() && v.saved.is_none() {
                 if let Some(area) = self.areas.first() {

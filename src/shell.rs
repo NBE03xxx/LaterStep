@@ -142,6 +142,7 @@ pub struct Shell {
     categories: [Vec<usize>; apps::GROUPS.len()],
     group: Option<usize>,
     pub socket: std::ffi::OsString,
+    pub network_windows: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<u32>>>,
     pub pressed: Option<u32>,
     cache: [HashMap<(Control, Label), MemoryRenderBuffer>; 3],
     panels: Vec<Tile>,
@@ -389,6 +390,8 @@ pub enum Control {
     PowerMenu,
     AskPower(power::Action),
     ConfirmPower(power::Action),
+    WifiConnections,
+    WiredConnections,
     NetworkSettings,
     Devices,
     EditVolume,
@@ -997,10 +1000,18 @@ impl App {
                     CenterPage::Network => {
                         network = self.shell.status.network_detail();
                         (
-                            288,
+                            336,
                             vec![
                                 (crate::i18n::tr("ネットワーク     ×"), Control::Dismiss),
                                 (network.as_str(), Control::Dismiss),
+                                (
+                                    crate::i18n::tr("Wi-Fi の接続・切断…"),
+                                    Control::WifiConnections,
+                                ),
+                                (
+                                    crate::i18n::tr("有線の接続・切断…"),
+                                    Control::WiredConnections,
+                                ),
                                 (
                                     crate::i18n::tr("ネットワーク設定…"),
                                     Control::NetworkSettings,
@@ -2151,6 +2162,7 @@ impl App {
         panel.map(action)
     }
     fn launch_settings(&self, action: Control) {
+        let windows = self.shell.network_windows.clone();
         let socket = self.shell.socket.clone();
         std::thread::spawn(move || {
             let mut command = match action {
@@ -2160,6 +2172,30 @@ impl App {
                     cmd
                 }
                 Control::Help => std::process::Command::new("/usr/bin/laterstep-help"),
+                Control::WifiConnections | Control::WiredConnections => {
+                    let mut cmd = std::process::Command::new("/usr/bin/python3");
+                    cmd.args([
+                        "-I",
+                        "-c",
+                        concat!(
+                            include_str!("settings_i18n.py"),
+                            "\n",
+                            include_str!("settings_window.py"),
+                            "\n",
+                            include_str!("network.py")
+                        ),
+                        if action == Control::WifiConnections {
+                            "wifi"
+                        } else {
+                            "wired"
+                        },
+                    ])
+                    .env("LATERSTEP_MESSAGES", crate::i18n::settings_catalog());
+                    if cfg!(feature = "smoke-test") || cfg!(test) {
+                        cmd.env("LATERSTEP_NETWORK_READ_ONLY", "1");
+                    }
+                    cmd
+                }
                 Control::NetworkSettings => std::process::Command::new("nm-connection-editor"),
                 Control::BluetoothSettings => match devices::manager() {
                     Ok(command) => command,
@@ -2173,13 +2209,25 @@ impl App {
             let vars = appearance::get().vars().filter(|(key, _)| {
                 action != Control::BluetoothSettings || *key != "XDG_CONFIG_HOME"
             });
-            if let Err(err) = command
+            command
                 .env_remove("WAYLAND_SOCKET")
                 .env("WAYLAND_DISPLAY", socket)
                 .envs(vars)
-                .env("GDK_BACKEND", "wayland")
-                .status()
-            {
+                .env("GDK_BACKEND", "wayland");
+            let result = if matches!(action, Control::WifiConnections | Control::WiredConnections) {
+                // Register only the child we launched before accepting its undecorated surface.
+                let mut pids = windows.lock().unwrap();
+                command.spawn().and_then(|mut child| {
+                    pids.insert(child.id());
+                    drop(pids);
+                    let result = child.wait();
+                    windows.lock().unwrap().remove(&child.id());
+                    result
+                })
+            } else {
+                command.status()
+            };
+            if let Err(err) = result {
                 eprintln!("{:?}: {err}", command.get_program());
             }
         });
@@ -2493,6 +2541,8 @@ impl App {
             }
             Control::Help
             | Control::ImeSettings
+            | Control::WifiConnections
+            | Control::WiredConnections
             | Control::NetworkSettings
             | Control::BluetoothSettings => self.launch_settings(c),
             Control::AskBluetoothOff => {
