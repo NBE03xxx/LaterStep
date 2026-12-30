@@ -13,6 +13,6 @@ The login check only sends a notification. When you choose to update, LaterStep 
 
 ## Installation and updates
 
-LaterStep targets Ubuntu 26.04 LTS (amd64) with GDM. Once 0.2.10 is available, users of the **official 0.2.9 deb** can open Desktop Settings → Other → About LaterStep → Check Now. Confirm that the target is 0.2.10, save your work, update and sign back in.
+LaterStep targets Ubuntu 26.04 LTS (amd64) with GDM. If you use the **official 0.2.9 deb**, open Desktop Settings → Other → About LaterStep → Check Now. Confirm that the target is 0.2.10, save your work, update and sign back in.
 
 If 0.3.x is already the latest release, see the [upgrade and rollback guide](update.en.md). For a new installation, follow the [installation guide](install-0.2.10.en.md).
