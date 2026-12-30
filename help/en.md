@@ -126,9 +126,10 @@ Right-click a LaterStep title bar and choose Shade. Right-click again to undo it
 Click the mixer in the upper right and choose **Desktop Settings** in Control Center. Select a page on the left and adjust its controls on the right. Small screens use a selector at the top.
 
 - **Dock and Clip** · [Visibility](#settings-visibility) · [Reveal](#settings-reveal) · [Always Visible](#settings-always) · [Placement](#settings-placement)
-- **Desktop** · [Workspaces](#settings-workspaces) · [Application Menu](#settings-apps) · [Status](#settings-status) · [Notifications](#settings-notices) · [Session](#settings-session) · [About LaterStep](#settings-updates)
+- **Desktop** · [Workspaces](#settings-workspaces) · [Application Menu](#settings-apps) · [Status](#settings-status) · [Notifications](#settings-notices) · [Session](#settings-session)
 - **Appearance and Background** · [Appearance](#settings-appearance) · [Background](#settings-background) · [Window Decorations](#settings-decoration) · [Visual Effects](#settings-effects) · [Themes](#settings-themes)
 - **Devices and Power** · [Display](#settings-display) · [Mouse](#settings-mouse) · [Keyboard](#settings-keyboard) · [Power Management](#settings-power)
+- **Other** · [About LaterStep](#settings-updates) · [Help](#home)
 
 Choose Revert to discard pending edits. Defaults brings back the standard values. Save changes on each page.
 
@@ -186,7 +187,11 @@ Use the bell menu to customize banners for one app. If no notifications arrive, 
 
 Check for updates once at login is on by default. LaterStep contacts GitHub about 30 seconds after login. Changes take effect immediately. You can always use **Check now**, even with automatic checks off.
 
-Click an update notification or open **Desktop → About LaterStep** in Desktop Settings. Read the release notes, save your work and choose **Update…**. **Download and update** starts signature checks and backs up the previous version and settings. Review the authentication prompt before proceeding. Sign out and back in to use the new version. Find backups under **Update history and backup locations**.
+Click an update notification or open **Other → About LaterStep** in Desktop Settings. Read the release notes, save your work and choose **Update…**. **Download and update** starts signature checks and backs up the previous version and settings. Review the authentication prompt before proceeding. Sign out and back in to use the new version.
+
+Under **Update history**, remove one record or all records. This keeps the previous versions and settings on disk.
+
+Under **Backups**, select a folder, choose **Move to Trash…** and check its path. You can also select backups that no longer appear in the history. Keep any backups needed for recovery. To reclaim disk space, permanently delete the selected folder from Trash.
 
 # Session {#settings-session}
 

@@ -59,6 +59,36 @@ def exercise():
         page.question.get_last_child().get_first_child().emit("clicked")
         assert not page.question.get_visible() and not page.installing
         print("PASS update route, opt-out, opt-in and cancel", file=sys.stderr)
+        view.tabs[19].set_active(True)
+        assert not view.help.get_visible() and not view.save.get_visible()
+        view.tabs[18].set_active(True)
+        assert view.help.get_visible()
+        if os.getenv("LATERSTEP_FIXTURE_HOME"):
+            assert Path.home() == Path(os.environ["LATERSTEP_FIXTURE_HOME"])
+            assert STATE == Path.home() / "state/laterstep/updates"
+            assert page.rows[0][0] == "2026-12-26"
+            assert len(page.folders) == len(page.rows) == 3
+            page.history.set_active(1)
+            page.remove.emit("clicked")
+            page.cancel.emit("clicked")
+            assert len(history_entries()) == 3
+            page.remove.emit("clicked")
+            page.accept.emit("clicked")
+            assert [r[1] for r in page.rows] == ["0.2.6", "0.2.4"] and len(page.folders) == 3
+            path = Path.home() / "LaterStep-rollback-before-0.2.5"
+            assert (path / "settings.json").read_text() == "TEST"
+            page.backups.set_active_id(path)
+            page.trash.emit("clicked")
+            page.cancel.emit("clicked")
+            assert path.exists()
+            page.trash.emit("clicked")
+            page.accept.emit("clicked")
+            assert not path.exists() and len(page.folders) == len(page.rows) == 2
+            assert (Path.home() / "data/Trash/files" / path.name / "settings.json").is_file()
+            page.clear.emit("clicked")
+            page.accept.emit("clicked")
+            assert not page.rows and not page.remove.get_sensitive() and len(page.folders) == 2
+            print("PASS update cleanup, cancellation, isolated Trash and Help", file=sys.stderr)
         if os.environ.get("LATERSTEP_MESSAGES"):
             check_english_pages(view)
         view.tabs[0].set_active(True)

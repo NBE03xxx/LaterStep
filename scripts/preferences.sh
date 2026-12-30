@@ -3,13 +3,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-export XDG_CONFIG_HOME="$work" XDG_CACHE_HOME="$work/cache" XDG_STATE_HOME="$work/state"
+export HOME="$work" XDG_CONFIG_HOME="$work" XDG_CACHE_HOME="$work/cache" XDG_STATE_HOME="$work/state"
 export GSETTINGS_BACKEND=memory GSK_RENDERER=cairo vblank_mode=0
 mkdir -p "$work/laterstep"
 mkdir -p "$work/autostart"
 printf '[Desktop Entry]\nType=Application\nName=Example\nExec=/usr/bin/true\n' >"$work/autostart/example.desktop"
 printf 'broken' >"$work/autostart/broken.desktop"
 export XDG_DATA_HOME="$work/data"
+/usr/bin/python3 -I tests/update_fixture.py "$work"
 mkdir -p "$XDG_DATA_HOME/applications"
 for id in probe-menu probe-dock probe-clip probe-manual; do
     printf '[Desktop Entry]\nType=Application\nName=000 %s\nExec=/usr/bin/true\n' "$id" >"$XDG_DATA_HOME/applications/$id.desktop"
@@ -42,7 +43,7 @@ print("PASS GTK theme versions")
 PYTEST
 file="$work/laterstep/appearance.ini"
 printf '[Appearance]\nPrivateProfile=true\n[Status]\nClock=false\nHiddenItems=offline;\n' >"$file"
-LATERSTEP_SMOKE=1 LATERSTEP_PREFS_TEST=1 timeout -k 2 26 target/laterstep-smoke | tee "$work/render.log"
+LATERSTEP_FIXTURE_HOME="$work" LATERSTEP_SMOKE=1 LATERSTEP_PREFS_TEST=1 timeout -k 2 26 target/laterstep-smoke | tee "$work/render.log"
 grep -Fxq "background-ready fit" "$work/render.log"
 grep -Fxq "background-ready horizontal" "$work/render.log"
 for entry in Count=7 Name7=資料 RememberApps=true First=probe-menu Hidden=probe-dock Left=true ButtonStyle=color History=33 MenuTransparency=true Placement=bottom,17,0,left,0,0,right,0,50,0 Panels=maximized MenuStyle=classic GroupMinimized=true DesktopCorner=false Reveal=dwell AlwaysVisible=running Clock=true Bell=false HiddenItems=offline Order=Network,IME,Clock,Volume,Battery,Bluetooth,Bell,Tray PrivateProfile=true \

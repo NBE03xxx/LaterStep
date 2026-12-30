@@ -1,5 +1,7 @@
 """One-shot release lookup. No credentials, telemetry or periodic polling."""
 import datetime
+from contextlib import contextmanager
+import stat
 import fcntl
 import http.client
 import json
@@ -49,10 +51,75 @@ def save_state(name, data):
             Path(f.name).unlink(missing_ok=True)
 
 
-def record(old, version, dest):
+@contextmanager
+def history_lock():
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (STATE / "history.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def history_entries():
     entries = read_state("history").get("entries")
-    entries = entries if isinstance(entries, list) else []
-    save_state("history", {"entries": [[timestamp(), old, version, str(dest)]] + entries[:19]})
+    return entries if isinstance(entries, list) else []
+
+
+def record(old, version, dest):
+    with history_lock():
+        rows = [[timestamp(), old, version, str(dest)]] + history_entries()[:19]
+        save_state("history", {"entries": rows})
+
+
+def forget_updates(expected, index):
+    # History strings are display data only. Never follow a path from this file.
+    with history_lock():
+        rows = history_entries()
+        if rows != expected:
+            raise ValueError("History changed")
+        if index is None:
+            rows.clear()
+        else:
+            del rows[index]
+        save_state("history", {"entries": rows})
+
+
+ROLLBACK_NAME = re.compile(r"LaterStep-rollback-before-0\.2\.(?:0|[1-9][0-9]{0,8})(?:-tmp[a-z0-9_]{8})?")
+ROLLBACK_FILES = ("laterstep-session.deb", "laterstep-session.deb.sha256", "settings.json")
+
+
+def rollback_identity(path):
+    # Only the updater's own private directories directly under HOME qualify.
+    if path.parent != Path.home() or not ROLLBACK_NAME.fullmatch(path.name):
+        return None
+    try:
+        folder = path.lstat()
+        if (not stat.S_ISDIR(folder.st_mode) or folder.st_uid != os.getuid()
+                or folder.st_mode & 0o077 or {p.name for p in path.iterdir()} != set(ROLLBACK_FILES)):
+            return None
+        files = [(path / name).lstat() for name in ROLLBACK_FILES]
+        if any(not stat.S_ISREG(f.st_mode) or f.st_uid != os.getuid() for f in files):
+            return None
+        return tuple((f.st_dev, f.st_ino, f.st_ctime_ns, f.st_size) for f in [folder, *files])
+    except OSError:
+        return None
+
+
+def rollback_folders():
+    # Include backups older than the 20 retained history entries.
+    rows = {}
+    for path in Path.home().glob("LaterStep-rollback-before-*"):
+        identity = rollback_identity(path)
+        if identity:
+            rows[path] = identity
+    return dict(sorted(rows.items(), key=lambda entry: entry[1][0][2], reverse=True))
+
+
+def trash_rollback(path, expected):
+    if not expected or rollback_identity(path) != expected:
+        raise ValueError("Backup changed")
+    from gi.repository import Gio
+    if not Gio.File.new_for_path(str(path)).trash(None):
+        raise OSError("Trash unavailable")
 
 
 class SecureRedirect(urllib.request.HTTPRedirectHandler):

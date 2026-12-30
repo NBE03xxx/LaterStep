@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.2.8（未公開）
+
+[リリースノート](docs/notes-0.2.8.md) · [導入ガイド](docs/install-0.2.8.md)
+
+- デスクトップ設定の末尾に「その他」を追加し、「LaterStep について」と「ヘルプ」をまとめました。更新履歴の削除と、退避先のゴミ箱への移動を個別に行えます。
+
 ## [0.2.7](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.7)（2026-12-30 日本時間）
 
 [リリースノート](docs/notes-0.2.7.md) · [導入ガイド](docs/install-0.2.7.md)

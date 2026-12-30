@@ -2,6 +2,12 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.2.8 (Unreleased)
+
+[Release notes](docs/notes-0.2.8.en.md) · [Installation guide](docs/install-0.2.8.en.md)
+
+- Find About LaterStep and Help under Other at the end of Desktop Settings. Remove update records and move backup folders to Trash independently.
+
 ## [0.2.7](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.7) (2026-12-30 JST)
 
 [Release notes](docs/notes-0.2.7.en.md) · [Installation guide](docs/install-0.2.7.en.md)

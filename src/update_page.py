@@ -45,14 +45,110 @@ class UpdatePage:
         accept.connect("clicked", lambda *_: self.start(True))
         buttons.append(accept)
         page.append(self.question)
-        self.confirm(False)
         self.message = label("")
         page.append(self.message)
-        page.append(label(tr("更新履歴と退避先"), "heading"))
-        self.history = label("", "detail")
-        self.history.set_selectable(True)
-        self.history.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
-        page.append(self.history)
+        self.management = box(True)
+        page.append(self.management)
+        self.history, self.remove = self.section("更新履歴", "削除…", "one")
+        self.clear = Gtk.Button(label=tr("すべて削除…"))
+        self.clear.connect("clicked", self.ask, "all")
+        self.history.get_parent().append(self.clear)
+        self.destination = self.detail()
+        self.history.connect("changed", self.show_destination)
+        self.backups, self.trash = self.section("退避先", "ゴミ箱へ…", "backup")
+        self.location = self.detail()
+        self.backups.connect("changed", self.show_location)
+        self.review = box(True)
+        page.append(self.review)
+        self.warning = label("")
+        self.warning.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.review.append(self.warning)
+        buttons = box()
+        self.review.append(buttons)
+        self.cancel = Gtk.Button(label=tr("キャンセル"))
+        self.cancel.connect("clicked", lambda *_: self.confirm(False))
+        buttons.append(self.cancel)
+        self.accept = Gtk.Button()
+        self.accept.add_css_class("destructive-action")
+        self.accept.connect("clicked", self.apply_removal)
+        buttons.append(self.accept)
+        self.confirm(False)
+
+    def section(self, title, action, kind):
+        self.management.append(label(tr(title), "heading"))
+        row = box()
+        self.management.append(row)
+        choice = SettingsChoice(max_chars=32, hexpand=True)
+        row.append(choice)
+        button = Gtk.Button(label=tr(action))
+        button.connect("clicked", self.ask, kind)
+        row.append(button)
+        return choice, button
+
+    def detail(self):
+        text = label("", "detail")
+        text.set_selectable(True)
+        text.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.management.append(text)
+        return text
+
+    def show_destination(self, choice):
+        key = choice.get_active_id()
+        self.destination.set_text(tr("更新時の退避先") + "  " + self.rows[key][3] if key is not None else "")
+
+    def show_location(self, choice):
+        path = choice.get_active_id()
+        self.location.set_text(str(path) if path else "")
+
+    def refresh_records(self):
+        self.rows = history_entries()
+        items = {i: f"{row[0]}    {row[1]} → {row[2]}" for i, row in enumerate(self.rows[:20])
+                 if isinstance(row, list) and len(row) == 4 and all(isinstance(x, str) for x in row)}
+        self.history.replace_options(items or {None: tr("更新履歴はありません")})
+        for widget in (self.history, self.remove, self.clear):
+            widget.set_sensitive(bool(items))
+        selected = self.backups.get_active_id()
+        self.folders = rollback_folders()
+        items = {path: f"{path.name}    {sum(f[3] for f in files[1:]) / 1048576:.1f} MiB"
+                 for path, files in self.folders.items()}
+        self.backups.replace_options(items or {None: tr("退避先はありません")}, selected)
+        self.backups.set_sensitive(bool(items))
+        self.trash.set_sensitive(bool(items))
+
+    def ask(self, button, kind):
+        if self.busy or self.question.get_visible() or self.pending:
+            return
+        if kind == "backup":
+            path = self.backups.get_active_id()
+            self.pending = (trash_rollback, path, self.folders[path])
+            text = str(path) + "\n" + tr("旧版と設定をゴミ箱へ移しますか？ 元に戻すまで、この退避先から復旧できません。更新履歴は残ります。")
+            self.accept.set_label(tr("ゴミ箱へ移す"))
+        else:
+            index = self.history.get_active_id() if kind == "one" else None
+            self.pending = (forget_updates, self.rows, index)
+            text = tr("更新履歴をすべて削除しますか？") if index is None else (
+                self.history.get_selected_item().get_string() + "\n" + tr("この更新履歴を削除しますか？"))
+            text += "\n" + tr("退避した旧版と設定は残ります。")
+            self.accept.set_label(tr("削除する"))
+        self.warning.set_text(text)
+        self.message.set_text("")
+        self.actions.set_sensitive(False)
+        self.management.set_visible(False)
+        self.review.set_visible(True)
+        self.cancel.grab_focus()
+
+    def apply_removal(self, button):
+        if not self.pending or self.busy:
+            return
+        action, target, expected = self.pending
+        self.confirm(False)
+        try:
+            action(target, expected)
+            result = "ゴミ箱へ移しました" if action is trash_rollback else "更新履歴を削除しました"
+        except (OSError, ValueError, GLib.Error):
+            result = "処理できませんでした。対象とアクセス権を確認してください。"
+        self.refresh_records()
+        self.message.set_text(tr(result))
 
     def toggle(self, button):
         try:
@@ -96,14 +192,14 @@ class UpdatePage:
         elif known and installed == version:
             text += "    " + tr("最新です")
         self.info.set_text(text)
-        entries = read_state("history").get("entries")
-        rows = []
-        for row in entries[:20] if isinstance(entries, list) else []:
-            if isinstance(row, list) and len(row) == 4 and all(isinstance(x, str) for x in row):
-                rows.append(f"{row[0]}    {row[1]} → {row[2]}\n{row[3]}")
-        self.history.set_text("\n\n".join(rows) or tr("更新履歴はありません"))
+        self.refresh_records()
 
     def confirm(self, show):
+        self.pending = None
+        self.review.set_visible(False)
+        self.management.set_visible(True)
+        self.management.set_sensitive(not (self.busy or show))
+        self.actions.set_sensitive(not self.busy)
         self.actions.set_visible(not show)
         self.question.set_visible(show)
         if show:
@@ -121,7 +217,6 @@ class UpdatePage:
         self.busy = True
         self.installing = install
         self.confirm(False)
-        self.actions.set_sensitive(False)
         self.message.set_text(tr("更新を準備しています…" if install else "確認しています…"))
         installed, target = self.installed, self.target
 
@@ -144,7 +239,6 @@ class UpdatePage:
     def finish(self, result):
         install = self.installing
         self.busy = self.installing = False
-        self.actions.set_sensitive(True)
         self.refresh()
         if result == 126:
             text = "認証をキャンセルしました"

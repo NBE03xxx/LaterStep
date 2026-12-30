@@ -55,6 +55,40 @@ class UpdateChecks(unittest.TestCase):
         for name in ("latest", "history"):
             self.assertEqual((self.env["STATE"]/name).stat().st_mode & 0o777, 0o600)
 
+    def test_history_snapshot(self):
+        self.env["record"]("0.2.4", "0.2.5", self.base)
+        snapshot = self.env["history_entries"]()
+        self.env["record"]("0.2.5", "0.2.6", self.base)
+        with self.assertRaises(ValueError):
+            self.env["forget_updates"](snapshot, None)
+        self.env["forget_updates"](self.env["history_entries"](), 0)
+        self.assertEqual(self.env["history_entries"](), snapshot)
+        self.env["forget_updates"](snapshot, None)
+        self.assertEqual(self.env["history_entries"](), [])
+        self.assertTrue(self.base.is_dir())
+
+    def test_backup_discovery_and_changes(self):
+        path = self.base / "LaterStep-rollback-before-0.2.5-tmp12345678"
+        path.mkdir(mode=0o700)
+        for name in self.env["ROLLBACK_FILES"]:
+            (path / name).write_text("fixture")
+        folders = self.env["rollback_folders"]
+        with patch.dict("os.environ", HOME=str(self.base)):
+            (self.base / "LaterStep-rollback-before-0.2.6").symlink_to(path)
+            self.assertEqual(list(folders()), [path])
+            expected = folders()[path]
+            other = path / "other"
+            other.touch()
+            self.assertFalse(folders())
+            other.unlink()
+            settings = path / "settings.json"
+            settings.write_text("changed")
+            with self.assertRaises(ValueError):
+                self.env["trash_rollback"](path, expected)
+            settings.unlink()
+            settings.symlink_to(path / "laterstep-session.deb")
+            self.assertFalse(folders())
+
     def test_transfer(self):
         files = []
         self.env["fetch"] = lambda url, limit: files.append(url) or b"file"

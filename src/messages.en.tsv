@@ -663,3 +663,22 @@ GitHub に接続し、新しい正式版があれば通知します。自動で�
 中身を戻して引き出しを削除	Return pins and remove drawer
 空	Empty
 マウスが離れたら自動的に閉じる	Close automatically when the pointer leaves
+同梱のヘルプをブラウザーで開きます。設定画面では F1 で表示中の項目の説明を読めます。	Open the built-in help in your browser. Press F1 in Settings for help with the current page.
+ヘルプの目次	Help contents
+基本操作	Opening apps
+キーボードショートカット	Keyboard shortcuts
+困ったとき	Troubleshooting
+更新履歴	Update history
+すべて削除…	Remove all…
+退避先	Backups
+ゴミ箱へ…	Move to Trash…
+退避先はありません	No backups found.
+旧版と設定をゴミ箱へ移しますか？ 元に戻すまで、この退避先から復旧できません。更新履歴は残ります。	Move the previous version and settings to Trash? Restore the folder before using it for recovery. Update history will be kept.
+ゴミ箱へ移す	Move to Trash
+更新履歴をすべて削除しますか？	Remove all update history?
+この更新履歴を削除しますか？	Remove this update record?
+退避した旧版と設定は残ります。	The previous version and settings will remain in the backup folder.
+ゴミ箱へ移しました	Moved to Trash.
+更新履歴を削除しました	Update history removed.
+処理できませんでした。対象とアクセス権を確認してください。	Could not complete the operation. Check the selected item and its permissions.
+更新時の退避先	Backup location at update time

@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = (
     "README", "CHANGELOG", "docs/images/README", "docs/gdm", "docs/quickstart",
+    "docs/install-0.2.8", "docs/notes-0.2.8",
     "docs/install-0.2.7", "docs/notes-0.2.7",
     "docs/install-0.2.6", "docs/notes-0.2.6",
     "docs/install-0.2.5", "docs/notes-0.2.5",

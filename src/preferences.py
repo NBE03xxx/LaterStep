@@ -353,6 +353,9 @@ class Preferences:
             nav = Gtk.ScrolledWindow(propagate_natural_width=True, hexpand=False)
             nav.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
             nav.set_child(tabs)
+            # A notification can open the last category before the first layout.
+            self.navigation = nav.get_vadjustment()
+            self.navigation.connect("changed", self.reveal_info)
             body.append(nav)
         tabs.add_css_class("tabs")
         scroll = Gtk.ScrolledWindow(vexpand=True)
@@ -403,7 +406,8 @@ class Preferences:
                                     ("セッション", "system-log-out", {}),
                                     *((title, icon, {}) for title, icon in EXTRA_PAGES),
                                     ("テーマ", "preferences-desktop-theme", {}),
-                                    ("LaterStep について", "help-about", {})]:
+                                    ("LaterStep について", "help-about", {}),
+                                    ("ヘルプ", "help-browser", {})]:
             tab = Gtk.ToggleButton()
             content = box(False, 8)
             tab.set_hexpand(True)
@@ -425,6 +429,15 @@ class Preferences:
                 page.append(label(tr(name), "heading"))
             elif name == "LaterStep について":
                 self.updates = UpdatePage(page)
+            elif name == "ヘルプ":
+                page.append(label(tr("ヘルプ"), "heading"))
+                page.append(label(tr("同梱のヘルプをブラウザーで開きます。設定画面では F1 で表示中の項目の説明を読めます。"), "detail"))
+                for title, topic in [("ヘルプの目次", "home"), ("基本操作", "basics"),
+                                     ("デスクトップ設定", "settings"), ("キーボードショートカット", "shortcuts"),
+                                     ("困ったとき", "trouble")]:
+                    button = Gtk.Button(label=tr(title))
+                    button.connect("clicked", open_help_topic, topic)
+                    page.append(button)
             elif name == "テーマ":
                 self.themes = ThemePage(self, page)
             elif len(self.tabs) > 12:
@@ -493,7 +506,7 @@ class Preferences:
                 page.append(label(tr("各辺の両端からアイコン1個分を除いた範囲で呼び出せます。")))
                 page.append(label(tr("常に表示する場合は呼び出し不要です。GNOME 上の試作では待機操作を使います。"), "detail"))
             tab.connect("toggled", self.switch, name)
-        groups = [("Dock と Clip", [0, 1, 2, 6]), ("デスクトップ", [12, 13, 3, 15, 11, 18]), ("外観と背景", [4, 5, 14, 16, 17]), ("機器と電源", [7, 8, 9, 10])]
+        groups = [("Dock と Clip", [0, 1, 2, 6]), ("デスクトップ", [12, 13, 3, 15, 11]), ("外観と背景", [4, 5, 14, 16, 17]), ("機器と電源", [7, 8, 9, 10]), ("その他", [18, 19])]
         for group, indices in groups:
             heading = label(tr(group), "category")
             tabs.append(heading)
@@ -506,7 +519,8 @@ class Preferences:
         footer = box()
         footer.add_css_class("footer")
         root.append(footer)
-        self.help = help_button(self.win, lambda: "settings-" + HELP_TOPICS[self.stack.get_visible_child_name()])
+        self.help = help_button(self.win, lambda: "home" if self.stack.get_visible_child_name() == "ヘルプ"
+                                else "settings-" + HELP_TOPICS[self.stack.get_visible_child_name()])
         footer.append(self.help)
         self.status = label("")
         self.status.set_hexpand(True)
@@ -536,6 +550,9 @@ class Preferences:
         show_updates = os.getenv("LATERSTEP_ABOUT") == "1" or self.updates.preview
         self.tabs[18 if show_updates else 4 if start_appearance else 0].set_active(True)
         GLib.io_add_watch(0, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.reply)
+        if self.updates.preview and self.tabs[18].get_active():
+            self.updates.management.connect("map", lambda *_: print(
+                "settings-cleanup-ready", file=sys.stderr, flush=True))
         self.win.present()
 
     def build_layout(self, page):
@@ -602,6 +619,10 @@ class Preferences:
             values.extend([self.edges[i], str(gap.get_value_as_int()), self.offsets[i]])
         return ",".join([*values, str(self.angle.get_active())])
 
+    def reveal_info(self, adjustment):
+        if getattr(self, "info_page", False):
+            adjustment.set_value(adjustment.get_upper() - adjustment.get_page_size())
+
     def switch(self, tab, name):
         if tab.get_active():
             self.theme_page = name == "テーマ"
@@ -615,12 +636,15 @@ class Preferences:
             self.session.clear_confirmation()
             self.power_page = tab == self.tabs[10]
             self.input_page = tab in self.tabs[8:10]
-            self.about_page = name == "LaterStep について"
-            if self.about_page:
+            self.info_page = name in ("LaterStep について", "ヘルプ")
+            if hasattr(self, "navigation"):
+                self.reveal_info(self.navigation)
+            self.help.set_visible(name != "ヘルプ")
+            if name == "LaterStep について":
                 self.updates.refresh()
             self.display_page = tab == self.tabs[7]
             for w in (self.save, self.reset, self.revert):
-                w.set_visible(not self.display_page and not self.about_page)
+                w.set_visible(not self.display_page and not self.info_page)
             self.save.set_label(tr("電源設定を保存" if self.power_page else "入力を保存" if self.input_page else "保存"))
             self.refresh()
             self.selector.set_active_id(str(self.tabs.index(tab)))
@@ -731,7 +755,7 @@ class Preferences:
             dirty = wire != self.hardware.saved
         elif getattr(self, "power_page", False):
             dirty, error = self.hardware.power_wire() != self.hardware.power_saved, None
-        elif getattr(self, "display_page", False) or getattr(self, "about_page", False):
+        elif getattr(self, "display_page", False) or getattr(self, "info_page", False):
             dirty, error = False, None
         self.save.set_sensitive(dirty and not error)
         self.revert.set_sensitive(dirty)

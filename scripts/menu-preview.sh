@@ -5,6 +5,9 @@ cd "$(dirname "$0")/.."
 mode=${1:-menu}
 if [[ $mode == isolated ]]; then mode=${2:-menu}; fi
 features=()
+# Keep preview artifacts separate from release checkouts sharing target/.
+build="$PWD/target/menu-preview-build"
+exe="$build/debug/laterstep"
 if [[ $mode == external-drm || $mode == v026-drm ]]; then
     [[ $(tty) =~ ^/dev/tty[0-9]+$ && -z ${DISPLAY-}${WAYLAND_DISPLAY-}${WAYLAND_SOCKET-} && $EUID != 0 ]] ||
         { echo 'Log in on a free text VT first.' >&2; exit 1; }
@@ -21,7 +24,7 @@ if [[ $mode == power || $mode == updates ]]; then
     features=(--features power-preview)
 fi
 if [[ ${1:-} != isolated ]]; then
-    cargo build --locked --quiet "${features[@]}"
+    cargo build --locked --quiet --target-dir "$build" "${features[@]}"
     exec dbus-run-session -- bash scripts/menu-preview.sh isolated "${1:-menu}"
 fi
 work=$(mktemp -d)
@@ -57,6 +60,9 @@ with (cfg / "pins").open("w") as pins, (cfg / "pin-options.ini").open("w") as op
         print("4", pin, file=pins)
         print(f"[Dock {pin}]\nOptions={token}\\n0\\n{icon}\\ntrue",file=options)
 PYTHON
+elif [[ $mode == cleanup ]]; then
+    export LATERSTEP_UPDATE_DRY_RUN=1 LATERSTEP_LOCALE_TEST=1 LATERSTEP_LOCALE_PAGE=appearance
+    /usr/bin/python3 -I tests/update_fixture.py "$work"
 elif [[ $mode == updates ]]; then
     export LATERSTEP_UPDATE_PREVIEW=1 LATERSTEP_UPDATE_DRY_RUN=1
     mkdir -p "$XDG_STATE_HOME/laterstep/updates"
@@ -137,7 +143,7 @@ if [[ $mode == v026-drm ]]; then
     echo "Click the monitor below RAM. Wait 70s. Click again and wait 70s. Ctrl+Alt+Esc exits. Timeout 300s."
     echo "IME: Super -> LaterStep Demo. Log: $log"
     status=0
-    timeout -k 5 300 target/debug/laterstep --drm >"$work/session.log" 2>&1 || status=$?
+    timeout -k 5 300 "$exe" --drm >"$work/session.log" 2>&1 || status=$?
     grep -E '^(idle=|idle display off:|output=.* renderer=)' "$work/session.log" >"$log" || true
     echo "exit=$status" >>"$log"
     cat "$log"
@@ -160,7 +166,7 @@ if [[ $mode == external-drm ]]; then
         echo "$renderer: click the eyedropper, then the blue background (#336699)."
         echo "Move pointer and open the right-click menu. Ctrl+Alt+Esc exits. Timeout 75s."
         status=0
-        LATERSTEP_RENDERER=$renderer LATERSTEP_LATENCY=1 timeout -k 5 75 target/debug/laterstep --drm >"$log" 2>&1 || status=$?
+        LATERSTEP_RENDERER=$renderer LATERSTEP_LATENCY=1 timeout -k 5 75 "$exe" --drm >"$log" 2>&1 || status=$?
         echo "exit=$status log=$log"
         if [[ $status != 0 && $status != 124 ]]; then tail -10 "$log"; exit "$status"; fi
         grep '^output=.* renderer=' "$log" || true
@@ -178,7 +184,7 @@ for pass in 1 2; do
         export LATERSTEP_LOCALE_TEST=1 LATERSTEP_LOCALE_PAGE=appearance
         rm -f "$XDG_STATE_HOME/laterstep/updates/latest"
     fi
-    target/debug/laterstep >"$work/log" 2>&1 &
+    "$exe" >"$work/log" 2>&1 &
     # The process writes the socket name when it is ready.
     server=$!
     for ((i=0;i<100;i++)); do
@@ -186,7 +192,19 @@ for pass in 1 2; do
         if ! kill -0 "$server" 2>/dev/null; then tail -10 "$work/log"; exit 1; fi
         sleep .05
     done
-    if [[ $mode == drawer-auto ]]; then
+    if [[ $mode == cleanup ]]; then
+        for ((i=0;i<200;i++)); do
+            if grep -Fxq 'settings-cleanup-ready' "$work/log"; then break; fi
+            if ! kill -0 "$server" 2>/dev/null; then break; fi
+            sleep .05
+        done
+        if ! grep -Fxq 'settings-cleanup-ready' "$work/log"; then
+            echo "更新履歴と退避先の試験画面を確認できませんでした。" >&2
+            tail -10 "$work/log" >&2
+            exit 1
+        fi
+        echo "試験 $pass/2　「その他」の更新履歴と退避先を表示しました。端末の Enter で進みます。"
+    elif [[ $mode == drawer-auto ]]; then
         echo "試験 $pass/2　右上の5列×3段の中央段に引き出しがあります。端末の Enter で次へ進みます。"
     elif [[ $mode == drawer ]]; then
         echo "試験 $pass/2　ミキサー直下に引き出しを用意しました。端末の Enter で次へ進みます。"
