@@ -4,7 +4,7 @@
 電源とログアウト  ›	Power and Sign Out  ›
 画面をロック	Lock Screen
 ネットワーク     ×	Network     ×
-ネットワーク設定…	Network Settings…
+ネットワークの詳細設定…	Advanced Network Settings…
 デバイス設定  ›	Device Settings  ›
 デスクトップ設定…	Desktop Settings…
 通知  ›	Notifications  ›
@@ -702,7 +702,7 @@ NetworkManager の管理対象外です。	This device is not managed by Network
 暗号化なし	Unencrypted
 詳細設定が必要	Advanced settings required
 登録済み	Saved
-企業向け認証や非公開の Wi-Fi は「ネットワーク設定…」で設定できます。	Use Network Settings… for enterprise authentication or hidden Wi-Fi networks.
+企業向け認証や非公開の Wi-Fi は「ネットワークの詳細設定…」で設定できます。	Use Advanced Network Settings… for enterprise authentication or hidden Wi-Fi networks.
 すべての Wi-Fi 接続が切断されます。	This will disconnect all Wi-Fi connections.
 通信が途切れます。接続設定は残ります。	This will interrupt traffic. Connection settings will be kept.
 接続する	Connect

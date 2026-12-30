@@ -133,6 +133,6 @@ appearance.ini の [Appearance] に `MenuStyle=modern` または `MenuStyle=clas
 5. 登録済みの接続を使って切り替える。
 6. 新規の家庭用 Wi-Fi ではパスワードをマスクして入力し、NetworkManager に渡す。
 7. 有線の接続・切断とケーブル状態を扱う。
-8. IP、DNS、企業向け認証などは従来の nm-connection-editor で編集する。
+8. IP、DNS、企業向け認証などは「ネットワークの詳細設定…」から従来の nm-connection-editor で編集する。
 
 操作画面を開いたときだけ libnm でシステムバスに接続する。接続切り替えや切断で通信が途切れることを明示し、処理結果は実際の接続状態で判断する。デスクトップから権限規則や他環境の自動起動設定を変更しない。

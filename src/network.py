@@ -231,7 +231,7 @@ class NetworkWindow(Gtk.ApplicationWindow):
                 row.get_child().set_xalign(0)
                 row.set_sensitive(bool(p) or kind != "other")
                 add(row)
-        add(label(tr("企業向け認証や非公開の Wi-Fi は「ネットワーク設定…」で設定できます。")))
+        add(label(tr("企業向け認証や非公開の Wi-Fi は「ネットワークの詳細設定…」で設定できます。")))
 
     def confirm(self, action, name, profile=None, ap=None):
         c, d = self.client, self.device

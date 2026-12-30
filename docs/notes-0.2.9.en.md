@@ -2,15 +2,15 @@
 
 [日本語](notes-0.2.9.md) · [Changelog](../CHANGELOG.en.md)
 
-## Disconnect and keep your saved settings
+## Improved network controls
 
-Through 0.2.8, Network Settings opened a profile editor. In 0.2.9, select the network indicator on the Dock or Network in Control Center to connect or disconnect Wi-Fi and Ethernet devices.
+In 0.2.8, you could edit saved connections from the network menu, but disconnecting required a separate tool. In 0.2.9, select the network indicator on the Dock or **Network** in Control Center to access these controls.
 
-Disconnect affects the selected device. To reconnect, choose a network from the list. Turn Off Wi-Fi affects all Wi-Fi connections. Both actions ask for confirmation.
+- **Choose a network.** Compare nearby Wi-Fi networks by name and signal strength. If your network is missing, select **Refresh Nearby Wi-Fi Networks**.
+- **Disconnect and reconnect.** Disconnect a single Wi-Fi or Ethernet device without losing its saved settings. To reconnect, select a network from the list.
+- **Turn Wi-Fi on or off.** Turning off Wi-Fi disconnects all Wi-Fi devices and leaves Ethernet connections active.
 
-## Choose a nearby Wi-Fi network
-
-Compare network names and signal strength, then select a network. If it is missing, choose Refresh Nearby Wi-Fi Networks. NetworkManager saves new connections. Use Network Settings… for enterprise authentication or IP addresses.
+**Disconnect** and **Turn Off Wi-Fi** both ask for confirmation. NetworkManager saves new connections. Use **Advanced Network Settings…** for enterprise authentication or IP addresses.
 
 ## Installation and updates
 

@@ -98,7 +98,7 @@ Click the clock or a status symbol in the Dock. If one is missing, check [Status
 
 - **Clock** opens the calendar. Scroll to change months and choose This Month to return.
 - **Network** — Select “Connect or Disconnect Wi-Fi…” or “Connect or Disconnect Ethernet…”. Disconnect keeps your saved settings. To reconnect, select the network from the list. Turning off Wi-Fi disconnects all Wi-Fi devices.
-- **Switch Wi-Fi networks** — Check the signal strength and select a network. NetworkManager saves new connections. Use Network Settings… for enterprise authentication or IP addresses.
+- **Switch Wi-Fi networks** — Check the signal strength and select a network. NetworkManager saves new connections. Use Advanced Network Settings… for enterprise authentication or IP addresses.
 - **Bluetooth** — Check the status and open device management.
 - **Volume and battery** let you adjust sound and choose an available power mode.
 - **Input Mode** switches between direct input and Japanese modes. [Type in Japanese](#ime)

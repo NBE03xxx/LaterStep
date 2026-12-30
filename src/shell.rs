@@ -1013,7 +1013,7 @@ impl App {
                                     Control::WiredConnections,
                                 ),
                                 (
-                                    crate::i18n::tr("ネットワーク設定…"),
+                                    crate::i18n::tr("ネットワークの詳細設定…"),
                                     Control::NetworkSettings,
                                 ),
                             ],

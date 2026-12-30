@@ -267,7 +267,7 @@ impl App {
                 add(tr("ヘルプ"), Help);
             }
             Connection => {
-                add(tr("ネットワーク設定…"), NetworkSettings);
+                add(tr("ネットワークの詳細設定…"), NetworkSettings);
                 if dev.manager_ready() {
                     add(tr("Bluetooth 機器の設定…"), BluetoothSettings);
                 }

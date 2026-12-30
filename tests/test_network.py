@@ -11,7 +11,7 @@ class Messages(unittest.TestCase):
     def test_translations(self):
         keys = {line.split("\t")[0] for line in (SRC / "messages.en.tsv").read_text().splitlines()}
         labels = re.findall(r'tr\("([^"]+)"\)', (SRC / "network.py").read_text())
-        self.assertFalse(set(labels + ["Wi-Fi の接続・切断…", "有線の接続・切断…"]) - keys)
+        self.assertFalse(set(labels + ["Wi-Fi の接続・切断…", "有線の接続・切断…", "ネットワークの詳細設定…"]) - keys)
 
 
 class Networks(unittest.TestCase):
