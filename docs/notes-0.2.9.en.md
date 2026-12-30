@@ -14,4 +14,4 @@ In 0.2.8, you could edit saved connections from the network menu, but disconnect
 
 ## Installation and updates
 
-LaterStep targets Ubuntu 26.04 LTS (amd64) with GDM. Once 0.2.9 is available, users of the **official 0.2.8 deb** can open Desktop Settings → Other → About LaterStep → Check Now. Save your work before updating and sign in again. See the [upgrade guide](update.en.md) or [installation guide](install-0.2.9.en.md).
+LaterStep targets Ubuntu 26.04 LTS (amd64) with GDM. If you use the **official 0.2.8 deb**, open Desktop Settings → Other → About LaterStep → Check Now. Save your work before updating and sign in again. See the [upgrade guide](update.en.md) or [installation guide](install-0.2.9.en.md).

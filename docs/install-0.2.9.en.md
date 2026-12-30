@@ -2,8 +2,6 @@
 
 [日本語](install-0.2.9.md) · [Release notes](notes-0.2.9.en.md)
 
-The release page and update will be available after v0.2.9 is published.
-
 For Ubuntu 26.04 LTS (amd64) with GDM, we recommend the **prebuilt deb**. Verify the files below before choosing an installation method.
 
 ## Verify the download
