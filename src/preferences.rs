@@ -290,7 +290,12 @@ impl State {
                     if result.status.success()
                         && version
                             .strip_prefix("0.2.")
-                            .is_some_and(|n| n.parse::<u32>().is_ok())
+                            .or_else(|| version.strip_prefix("0.3."))
+                            .is_some_and(|n| {
+                                (1..=9).contains(&n.len())
+                                    && (n == "0" || !n.starts_with('0'))
+                                    && n.bytes().all(|b| b.is_ascii_digit())
+                            })
                     {
                         let _ = tx.send(Event::Update(version.into()));
                     }

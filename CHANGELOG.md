@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.2.10（未公開）
+
+[リリースノート](docs/notes-0.2.10.md) · [導入ガイド](docs/install-0.2.10.md)
+
+- 今後の 0.3 系への更新に対応しました。系列が変わるときは、更新前に設定の引き継ぎと復旧方法を案内します。通信できない場合と更新対象外の場合を区別して表示します。
+
 ## [0.2.9](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.2.9)（2026-12-30 日本時間）
 
 [リリースノート](docs/notes-0.2.9.md) · [導入ガイド](docs/install-0.2.9.md)

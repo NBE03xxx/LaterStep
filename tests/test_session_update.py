@@ -121,11 +121,59 @@ class UpdateTest(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 stage(self.old, self.root / "invalid", "amd64")
 
+    def test_signed_migration_and_recovery(self):
+        from argparse import Namespace
+        from unittest.mock import Mock
+        key = self.root / "testkey"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key], check=True)
+        pub = key.with_suffix(".pub").read_text()
+        for folder, version in [(self.old, "0.2.10"), (self.new, "0.3.0")]:
+            (folder / "laterstep-release.pub").write_text(pub)
+            name = f"laterstep-session_{version}_amd64.deb"
+            meta = folder / "DEBIAN/control"
+            meta.write_text(f"Package: laterstep-session\nVersion: {version}\nArchitecture: amd64\n"
+                            "Description: fixture\nMaintainer: Test <test@example.org>\n")
+            subprocess.run(["dpkg-deb", "--root-owner-group", "--build", ".", name], cwd=folder, check=True)
+            sums = folder / "SHA256SUMS"
+            sums.write_bytes(subprocess.check_output(["sha256sum", name], cwd=folder))
+            subprocess.run(["ssh-keygen", "-Y", "sign", "-f", key, "-n", "laterstep-release", sums], check=True)
+        live = update["live"]
+        args = Namespace(old=self.old, new=self.new, check_only=False, confirm_migration=False)
+        pins = self.cfg / "pins"
+        pins.write_text("4 example\n")
+        mod = update["updates"]
+        plan = Mock(return_value=["unused"])
+        with patch.dict(live.__globals__, RELEASE_KEY=" ".join(pub.split()[:2]), apt_plan=plan), \
+                patch.dict(mod, require_platform=Mock()):
+            with self.assertRaisesRegex(ValueError, "confirm-migration"):
+                live(self.cfg, args, "0.2.10", "amd64")
+            plan.assert_not_called()
+            args.check_only = True
+            live(self.cfg, args, "0.2.10", "amd64")
+            plan.assert_called_once()
+            old, new = self.root/"signed-old", self.root/"signed-new"
+            self.assertEqual(update["stage"](self.old, old, "amd64"), "0.2.10")
+            self.assertEqual(update["stage"](self.new, new, "amd64"), "0.3.0")
+            with self.assertRaisesRegex(ValueError, "architecture"):
+                update["stage"](self.new, self.root/"wrong-arch", "arm64")
+        dest = self.root / "LaterStep-rollback-before-0.3.0"
+        update["prepare"](self.cfg, old, new, dest, "0.2.10", "amd64")
+        self.assertEqual(pins.read_text(), "4 example\n")
+        with patch.object(Path, "home", return_value=self.root), \
+                patch.dict(mod["record"].__globals__, STATE=self.root/"state"):
+            mod["record"]("0.2.10", "0.3.0", dest)
+            self.assertEqual(mod["history_entries"]()[0][1:], ["0.2.10", "0.3.0", str(dest)])
+            self.assertIn(dest, mod["rollback_folders"]())
+        pins.write_text("4 updated\n")
+        update["restore"](self.cfg, dest, "0.2.10", "amd64")
+        update["backup"]["apply_pending"](self.cfg)
+        self.assertEqual(pins.read_text(), "4 example\n")
+
     def test_live_update_order(self):
         from argparse import Namespace
         from unittest.mock import Mock
         live = update["live"]
-        args = Namespace(old=self.old, new=self.new, check_only=False)
+        args = Namespace(old=self.old, new=self.new, check_only=False, confirm_migration=False)
         calls = []
         def stage(source, target, arch):
             shutil.copytree(source, target)
@@ -147,7 +195,8 @@ class UpdateTest(unittest.TestCase):
             if change:
                 (root / "pins").write_text("updated")
 
-        with patch.dict(live.__globals__, stage=stage, prepare=save, run=run, expose_package=Mock(), updates={"record": Mock()},
+        with patch.dict(live.__globals__, stage=stage, prepare=save, run=run, expose_package=Mock(), updates={"record": Mock(), "newer": Mock(return_value=True),
+                        "require_platform": Mock(), "migration": Mock(return_value=False)},
                         installed_version=lambda: "2", notify=notify), \
                 patch.object(Path, "home", return_value=self.root), patch.object(subprocess, "run") as process:
             change = True

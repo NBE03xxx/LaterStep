@@ -2,6 +2,7 @@
 """Upgrade signed releases in-session, prepare an offline backup or queue a restore."""
 import argparse
 import hashlib
+import http.client
 import os
 from pathlib import Path
 import re
@@ -10,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
 
 here = Path(__file__).resolve().parent
 helper = "libexec/laterstep/backup.py" if here.name == "bin" else "src/backup.py"
@@ -94,10 +96,11 @@ def stage(source, directory, arch):
     subprocess.run(["/usr/bin/ssh-keygen", "-Y", "verify", "-f", allowed,
                     "-I", "NBE03xxx", "-n", "laterstep-release", "-s", sig],
                    input=manifest, check=True)
-    matches = re.findall(r"^([0-9a-f]{64})  (laterstep-session_(0\.2\.[0-9]+)_amd64\.deb)$",
+    pattern = updates["VERSION"].pattern
+    matches = re.findall(rf"^([0-9a-f]{{64}})  (laterstep-session_({pattern})_amd64\.deb)$",
                          manifest.decode(), re.M)
     if len(matches) != 1:
-        raise ValueError("Expected one stable 0.2.x deb / 0.2.x の配布版が必要です")
+        raise ValueError("Expected one stable deb / 0.2 系または 0.3 系の正式版 deb が1件必要です")
     digest, filename, version = matches[0]
     package = source / filename
     if package.is_symlink() or not package.is_file():
@@ -188,6 +191,7 @@ def apply_signed(installed, version):
     os.chdir("/")
     os.environ.clear()
     os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C", DEBIAN_FRONTEND="noninteractive")
+    updates["require_platform"]()
     if installed_version() != installed or not updates["newer"](version, installed):
         raise ValueError("Installed version changed")
     with tempfile.TemporaryDirectory(dir="/var/tmp") as temp:
@@ -200,18 +204,27 @@ def apply_signed(installed, version):
         subprocess.run([apt[0], "-y", *apt[1:]], check=True, stdin=subprocess.DEVNULL)
 
 
-def online(root, installed, arch, version):
+def confirm_migration(installed, version, confirmed):
+    if updates["migration"](installed, version) and not confirmed:
+        raise ValueError("Review the 0.3 release notes and pass --confirm-migration / "
+                         "0.3 系の変更内容を確認し、--confirm-migration を指定してください")
+
+
+def online(root, installed, arch, version, confirmed=False):
+    updates["require_platform"](arch)
+    confirm_migration(installed, version, confirmed)
     if not updates["newer"](version, installed) or updates["latest"]() != version:
         raise ValueError("Check the latest version again")
     with tempfile.TemporaryDirectory() as temp:
         old, new = Path(temp)/"old", Path(temp)/"new"
         updates["download"](installed, old)
         updates["download"](version, new)
-        live(root, argparse.Namespace(old=old, new=new, check_only=False, requested=version),
+        live(root, argparse.Namespace(old=old, new=new, check_only=False, requested=version, confirm_migration=confirmed),
              installed, arch)
 
 
 def live(root, args, installed, arch):
+    updates["require_platform"](arch)
     with tempfile.TemporaryDirectory(dir="/tmp") as temp:
         work = Path(temp)
         old, new = work / "old", work / "new"
@@ -221,6 +234,10 @@ def live(root, args, installed, arch):
         requested = getattr(args, "requested", None)
         if requested and version != requested:
             raise ValueError("Release changed")
+        if not updates["newer"](version, installed):
+            raise ValueError("Expected a newer stable release / 新しい正式版を指定してください")
+        if not args.check_only:
+            confirm_migration(installed, version, args.confirm_migration)
         expose_package(new)
         apt = apt_plan(new / DEB, installed, version)
         parent = work if args.check_only else Path.home()
@@ -271,7 +288,11 @@ def main():
     upgrade.add_argument("--check-only", action="store_true")
     commands.add_parser("check")
     commands.add_parser("login")
-    commands.add_parser("upgrade").add_argument("version")
+    online_parser = commands.add_parser("upgrade")
+    online_parser.add_argument("version")
+    for command in (upgrade, online_parser):
+        command.add_argument("--confirm-migration", action="store_true",
+                             help="Confirm the move from 0.2.x to 0.3.x")
     privileged = commands.add_parser("apply", help="internal authenticated install")
     privileged.add_argument("installed")
     privileged.add_argument("version")
@@ -293,7 +314,7 @@ def main():
     version = installed_version()
     arch = run("dpkg", "--print-architecture")
     if args.action == "upgrade":
-        online(root, version, arch, args.version)
+        online(root, version, arch, args.version, args.confirm_migration)
     elif args.action == "live":
         live(root, args, version, arch)
     elif args.action == "prepare":
@@ -305,5 +326,11 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+    except updates["UnsupportedUpdate"] as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(65)
+    except (ConnectionError, TimeoutError, http.client.HTTPException, urllib.error.URLError) as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(69)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
         sys.exit(f"Stopped / 中止: {exc}")

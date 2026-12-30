@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = (
     "README", "CHANGELOG", "docs/images/README", "docs/gdm", "docs/quickstart",
+    "docs/install-0.2.10", "docs/notes-0.2.10",
     "docs/install-0.2.9", "docs/notes-0.2.9",
     "docs/install-0.2.8", "docs/notes-0.2.8",
     "docs/install-0.2.7", "docs/notes-0.2.7",
@@ -73,4 +74,6 @@ class GuideLanguages(unittest.TestCase):
             for guide in (ROOT / "docs").glob("install-0.2.*.md"):
                 name = re.search(r"`(laterstep-session_[0-9.]+_amd64\.deb)`", guide.read_text())[1]
                 self.assertRegex(name, pattern)
+            self.assertRegex("laterstep-session_0.3.0_amd64.deb", pattern)
+            self.assertNotRegex("laterstep-session_0.4.0_amd64.deb", pattern)
             self.assertNotRegex("laterstep-session_0.2.2~local_amd64.deb", pattern)

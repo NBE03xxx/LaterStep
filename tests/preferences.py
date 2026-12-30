@@ -54,7 +54,14 @@ def exercise():
         assert (view.session.root / "disable-update-check").is_file()
         page.automatic.set_active(True)
         assert not (view.session.root / "disable-update-check").exists()
+        page.installed, page.target = "0.2.10", "0.3.0"
         page.install.emit("clicked")
+        assert "0.2.10 → 0.3.0" in page.prompt.get_text() and "0.3" in page.prompt.get_text().split("\n")[1]
+        page.confirm(False)
+        page.target = "0.2.11"
+        page.install.emit("clicked")
+        assert "0.3" not in page.prompt.get_text()
+        print("PASS migration and patch prompts", file=sys.stderr)
         assert page.question.get_visible()
         page.question.get_last_child().get_first_child().emit("clicked")
         assert not page.question.get_visible() and not page.installing

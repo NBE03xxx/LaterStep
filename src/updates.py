@@ -2,6 +2,8 @@
 import datetime
 from contextlib import contextmanager
 import stat
+import platform
+import subprocess
 import fcntl
 import http.client
 import json
@@ -15,7 +17,7 @@ import urllib.parse
 PROJECT = "NBE03xxx/LaterStep"
 API = "https://api.github.com/repos/" + PROJECT + "/releases/latest"
 RELEASES = "https://github.com/" + PROJECT + "/releases/"
-VERSION = re.compile(r"0\.2\.(0|[1-9][0-9]{0,8})")
+VERSION = re.compile(r"0\.[23]\.(?:0|[1-9][0-9]{0,8})")
 CONFIG = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "laterstep"
 STATE = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "laterstep" / "updates"
 OFF = CONFIG / "disable-update-check"
@@ -23,7 +25,27 @@ OFF = CONFIG / "disable-update-check"
 
 def newer(candidate, installed):
     return bool(VERSION.fullmatch(candidate) and VERSION.fullmatch(installed)
-                and int(candidate.split(".")[-1]) > int(installed.split(".")[-1]))
+                and tuple(map(int, candidate.split("."))) > tuple(map(int, installed.split("."))))
+
+
+class UnsupportedUpdate(ValueError):
+    pass
+
+
+def require_platform(arch=None):
+    try:
+        os_info = platform.freedesktop_os_release()
+        if arch is None:
+            arch = subprocess.check_output(
+                ["/usr/bin/dpkg", "--print-architecture"], text=True, timeout=3).strip()
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise UnsupportedUpdate("Cannot determine system") from exc
+    if (os_info.get("ID"), os_info.get("VERSION_ID"), arch) != ("ubuntu", "26.04", "amd64"):
+        raise UnsupportedUpdate("Requires Ubuntu 26.04 amd64 / Ubuntu 26.04 amd64 が必要です")
+
+
+def migration(installed, version):
+    return installed.startswith("0.2.") and version.startswith("0.3.")
 
 
 def timestamp():
@@ -83,7 +105,7 @@ def forget_updates(expected, index):
         save_state("history", {"entries": rows})
 
 
-ROLLBACK_NAME = re.compile(r"LaterStep-rollback-before-0\.2\.(?:0|[1-9][0-9]{0,8})(?:-tmp[a-z0-9_]{8})?")
+ROLLBACK_NAME = re.compile(r"LaterStep-rollback-before-" + VERSION.pattern + r"(?:-tmp[a-z0-9_]{8})?")
 ROLLBACK_FILES = ("laterstep-session.deb", "laterstep-session.deb.sha256", "settings.json")
 
 
@@ -148,7 +170,7 @@ def latest():
         raise ValueError("Not a stable release")
     tag = release.get("tag_name")
     if not isinstance(tag, str) or not tag.startswith("v") or not VERSION.fullmatch(tag[1:]):
-        raise ValueError("Unsupported release")
+        raise UnsupportedUpdate("Unsupported release")
     return tag[1:]
 
 
@@ -156,6 +178,9 @@ def check(installed, login=False):
     if login and OFF.exists():
         return ""
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    require_platform()
+    if not VERSION.fullmatch(installed):
+        raise UnsupportedUpdate("Expected a stable 0.2.x or 0.3.x package")
     with (STATE / "check.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         version = latest()

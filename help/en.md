@@ -191,6 +191,8 @@ Check for updates once at login is on by default. LaterStep contacts GitHub abou
 
 Click an update notification or open **Other → About LaterStep** in Desktop Settings. Read the release notes, save your work and choose **Update…**. **Download and update** starts signature checks and backs up the previous version and settings. Review the authentication prompt before proceeding. Sign out and back in to use the new version.
 
+Before moving from 0.2.x to 0.3.x, review the version and release notes. Your settings carry over. To go back, note the folder under **Backups**, sign in to Ubuntu, check the saved deb against its checksum and reinstall it. To restore settings, see **Restore settings only if necessary** in `docs/update.en.md` in the source archive.
+
 Under **Update history**, remove one record or all records. This keeps the previous versions and settings on disk.
 
 Under **Backups**, select a folder, choose **Move to Trash…** and check its path. You can also select backups that no longer appear in the history. Keep any backups needed for recovery. To reclaim disk space, permanently delete the selected folder from Trash.

@@ -12,6 +12,7 @@ class UpdatePage:
         self.preview = os.getenv("LATERSTEP_UPDATE_DRY_RUN") == "1"
         self.busy = self.installing = False
         self.target = None
+        self.lookup_failed = False
         page.append(label(tr("LaterStep について"), "heading"))
         self.versions = label("")
         page.append(self.versions)
@@ -172,6 +173,13 @@ class UpdatePage:
                 stderr=subprocess.DEVNULL, text=True, timeout=3).removeprefix("installed ").strip()
         except (OSError, subprocess.SubprocessError):
             installed = "—"
+        supported = True
+        try:
+            require_platform()
+        except UnsupportedUpdate:
+            supported = False
+        if self.preview and os.getenv("LATERSTEP_MIGRATION_PREVIEW") == "1":
+            running = installed = "0.2.10"
         self.installed = installed
         pending = newer(installed, running)
         self.versions.set_text(tr("起動中") + "  " + running + "     " + tr("導入済み") + "  " + installed
@@ -179,7 +187,10 @@ class UpdatePage:
         cache = read_state("latest")
         version = cache.get("version")
         known = isinstance(version, str) and VERSION.fullmatch(version)
-        self.target = version if known and newer(version, installed) and not pending else None
+        eligible = supported and VERSION.fullmatch(installed)
+        self.lookup.set_sensitive(bool(eligible) and not (self.preview and os.getenv("LATERSTEP_MIGRATION_PREVIEW") == "1"))
+        self.target = (version if eligible and known and not pending and not self.lookup_failed
+                       and newer(version, installed) else None)
         self.install.set_visible(bool(self.target))
         self.notes.set_visible(bool(known) and cache.get("checked") != "TEST")
         if known:
@@ -187,9 +198,9 @@ class UpdatePage:
         text = tr("最終確認") + "  " + str(cache.get("checked", "—"))
         if known:
             text += "\n" + tr("公開版") + "  " + version
-        if not VERSION.fullmatch(installed):
-            text += "\n" + tr("手動更新は 0.2 系の正式版パッケージで利用できます。")
-        elif known and installed == version:
+        if not eligible:
+            text += "\n" + tr("更新対象は Ubuntu 26.04 amd64 用の 0.2 系・0.3 系の正式版です。")
+        elif known and installed == version and not self.lookup_failed:
             text += "    " + tr("最新です")
         self.info.set_text(text)
         self.refresh_records()
@@ -202,9 +213,12 @@ class UpdatePage:
         self.actions.set_sensitive(not self.busy)
         self.actions.set_visible(not show)
         self.question.set_visible(show)
-        if show:
+        if show and self.target:
             self.message.set_text("")
-            self.prompt.set_text(f"{self.installed} → {self.target}\n" + tr(
+            notice = ""
+            if migration(self.installed, self.target):
+                notice = tr("0.3 系に移行します。変更内容を確認してください。設定は引き継がれます。旧版に戻すには退避先とヘルプの復旧手順を使います。") + "\n"
+            self.prompt.set_text(f"{self.installed} → {self.target}\n" + notice + tr(
                 "作業を保存してください。署名を確認し、旧版と設定を退避してから管理者認証を求めます。更新中は設定を変更しないでください。"))
 
     def start(self, install):
@@ -224,26 +238,38 @@ class UpdatePage:
             result = 1
             try:
                 if install:
-                    result = subprocess.run(["/usr/bin/laterstep-update", "upgrade", target],
+                    command = ["/usr/bin/laterstep-update", "upgrade", target]
+                    if migration(installed, target):
+                        command.append("--confirm-migration")
+                    result = subprocess.run(command,
                                             env={**os.environ, "XDG_CONFIG_HOME": str(self.root.parent)},
                                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                             stderr=subprocess.DEVNULL).returncode
                 else:
                     check(installed)
                     result = 0
-            except (OSError, ValueError, http.client.HTTPException):
-                pass
+            except UnsupportedUpdate:
+                result = 65
+            except (OSError, http.client.HTTPException):
+                result = 69
+            except ValueError:
+                result = 1
             GLib.idle_add(self.finish, result)
         threading.Thread(target=work, daemon=True).start()
 
     def finish(self, result):
         install = self.installing
         self.busy = self.installing = False
+        self.lookup_failed = result not in (0, 126)
         self.refresh()
-        if result == 126:
+        if result == 65:
+            text = "この環境または公開版は更新対象外です。"
+        elif result == 69:
+            text = "確認できませんでした。接続後にもう一度お試しください。"
+        elif result == 126:
             text = "認証をキャンセルしました"
         elif result:
-            text = "更新を完了できませんでした。導入済みの版と通信状態を確認してください。" if install else "確認できませんでした。接続後にもう一度お試しください。"
+            text = "更新を完了できませんでした。導入済みの版と通信状態を確認してください。" if install else "公開版の情報を確認できませんでした。"
         else:
             text = "再ログインすると更新が反映されます。" if install else "確認しました"
         self.message.set_text(tr(text))

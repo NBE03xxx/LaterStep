@@ -1,4 +1,4 @@
-# LaterStep 0.2.x への更新と旧版への復旧
+# LaterStep の更新と旧版への復旧
 
 [English](update.en.md) · [導入と削除](gdm.md) · [設定の復元対象](session.md#設定の退避と復元)
 
@@ -6,7 +6,7 @@
 
 ## デスクトップ設定で更新する（0.2.4 以降）
 
-0.2.3 からの初回更新には次の端末手順を使います。設定画面の更新対象は同じ 0.2 系の正式な配布パッケージです。通信に失敗した場合は再接続後に手動で確認してください。自動確認でパッケージの取得や管理者認証は行いません。
+0.2.3 からの初回更新には次の端末手順を使います。0.2.9 までの設定画面で更新できるのは 0.2 系の正式版です。通信に失敗した場合は再接続後に手動で確認してください。自動確認でパッケージの取得や管理者認証は行いません。
 
 「ログイン時に一度だけ更新を確認する」は初期状態でオンです。LaterStep にログインして約30秒後に GitHub へ接続します。変更はすぐに保存されます。オフでも「今すぐ確認」を使えます。
 
@@ -18,9 +18,22 @@
 
 「退避先」では、不要なフォルダーを選んで「ゴミ箱へ…」を押し、パスを確認します。履歴に残っていない退避先も選べます。復旧に使うものは残してください。空き容量を増やすには、ゴミ箱で対象を確認して完全に削除します。
 
+## 0.2 系から 0.3 系へ移るとき
+
+Ubuntu 26.04 amd64 用の 0.3 系正式版が公開されたら、まず 0.2.10 に更新してログインし直します。「今すぐ確認」を押し、移行先と変更内容を確認してから更新します。設定はそのまま引き継ぎます。正常に使えることを確認するまで、移行前の退避先を残してください。
+
+0.2.9 以前は最新版が 0.3 系になると更新を確認できません。その場合は [配布一覧](https://github.com/NBE03xxx/LaterStep/releases)から 0.2.10 を選び、下の端末手順で更新してください。0.2.10 を経由できない場合は、導入済みの正式版と移行先の配布物をそれぞれ検証し、移行先の検証済みソースを展開します。下の手順と同じく旧版を `~/old`、新版を `~/new` に置き、次を実行します。
+
+```bash
+python3 -I ~/new/LaterStep/scripts/session-update.py live ~/old ~/new --check-only &&
+  python3 -I ~/new/LaterStep/scripts/session-update.py live ~/old ~/new --confirm-migration
+```
+
+0.2.10 の同梱コマンドで系列をまたぐ場合も、実行時だけ末尾に `--confirm-migration` を追加します。対象外の OS や CPU では Ubuntu 用 deb を使わず、対応版を待ってください。
+
 ## LaterStep を使いながら更新する
 
-0.2.x の配布用 deb から、同じ系列の新しい配布用 deb に更新できます。導入済みの版の deb、`SHA256SUMS`、`SHA256SUMS.sig`、`laterstep-release.pub` を `~/old` に、更新先の配布9点を `~/new` に用意します。作業前に更新先の導入ガイド（[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)）で署名とファイルを確認してください。
+同じ系列の新しい配布用 deb に更新できます。導入済みの版の deb、`SHA256SUMS`、`SHA256SUMS.sig`、`laterstep-release.pub` を `~/old` に、更新先の配布9点を `~/new` に用意します。作業前に更新先の導入ガイド（[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)）で署名とファイルを確認してください。
 
 **0.2.2 以前から初めて更新する場合**は、更新先の検証済みソースを展開し、その中のツールを使います。以下は一般ユーザーで実行してください。最初の事前確認が成功した場合だけ、最後の行で更新に進みます。
 
@@ -53,7 +66,7 @@ laterstep-update live ~/old ~/new --check-only &&
 
 旧版の `target` にある `laterstep-session.deb` と `laterstep-session.deb.sha256` を残してください。例では旧版のソースを `~/LaterStep-old` とします。**同じ場所でビルドすると旧版を上書きします。** 旧版のファイルがなければ、この手順で元のパッケージに戻せません。
 
-更新先の版（[0.2.0](install-0.2.0.md)、[0.2.1](install-0.2.1.md)、[0.2.2](install-0.2.2.md)、[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)）の署名とファイルを確認し、次のどちらか一方で新版を用意します。
+更新先の版（[0.2.0](install-0.2.0.md)、[0.2.1](install-0.2.1.md)、[0.2.2](install-0.2.2.md)、[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)）の署名とファイルを確認し、次のどちらか一方で新版を用意します。
 
 ### 配布用 deb を使う場合
 
@@ -65,7 +78,7 @@ laterstep-update live ~/old ~/new --check-only &&
   test ! -e LaterStep
   tar -xf LaterStep.tar.gz
   mkdir LaterStep/target
-  deb=$(awk '$2 ~ /^laterstep-session_0[.]2[.][0-9]+_amd64[.]deb$/ {print $2}' SHA256SUMS)
+  deb=$(awk '$2 ~ /^laterstep-session_0[.][23][.][0-9]+_amd64[.]deb$/ {print $2}' SHA256SUMS)
   test -f "$deb"
   sha256sum --strict -c SHA256SUMS
   cp "$deb" LaterStep/target/laterstep-session.deb

@@ -64,9 +64,9 @@ elif [[ $mode == cleanup ]]; then
     export LATERSTEP_UPDATE_DRY_RUN=1 LATERSTEP_LOCALE_TEST=1 LATERSTEP_LOCALE_PAGE=appearance
     /usr/bin/python3 -I tests/update_fixture.py "$work"
 elif [[ $mode == updates ]]; then
-    export LATERSTEP_UPDATE_PREVIEW=1 LATERSTEP_UPDATE_DRY_RUN=1
+    export LATERSTEP_UPDATE_PREVIEW=1 LATERSTEP_UPDATE_DRY_RUN=1 LATERSTEP_MIGRATION_PREVIEW=1
     mkdir -p "$XDG_STATE_HOME/laterstep/updates"
-    echo '{"version":"0.2.4","checked":"TEST"}' >"$XDG_STATE_HOME/laterstep/updates/latest"
+    echo '{"version":"0.3.0","checked":"TEST"}' >"$XDG_STATE_HOME/laterstep/updates/latest"
 elif [[ $mode == drawer-auto ]]; then
     cfg="$XDG_CONFIG_HOME/laterstep"
     handle=org.laterstep.DockApp.Drawer.demo
@@ -189,7 +189,7 @@ for pass in 1 2; do
     if [[ $mode == updates && $pass == 2 ]]; then
         unset LATERSTEP_UPDATE_PREVIEW
         export LATERSTEP_LOCALE_TEST=1 LATERSTEP_LOCALE_PAGE=appearance
-        rm -f "$XDG_STATE_HOME/laterstep/updates/latest"
+        echo '{"version":"0.2.11","checked":"TEST"}' >"$XDG_STATE_HOME/laterstep/updates/latest"
     fi
     "$exe" >"$work/log" 2>&1 &
     # The process writes the socket name when it is ready.

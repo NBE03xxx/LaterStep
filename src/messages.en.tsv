@@ -615,7 +615,10 @@ GitHub に接続し、新しい正式版があれば通知します。自動で�
 再ログインすると更新が反映されます。	Sign out and back in to use the update.
 最終確認	Last checked
 公開版	Published version
-手動更新は 0.2 系の正式版パッケージで利用できます。	Manual updates require a stable 0.2.x package.
+更新対象は Ubuntu 26.04 amd64 用の 0.2 系・0.3 系の正式版です。	Updates require a stable 0.2.x or 0.3.x package for Ubuntu 26.04 amd64.
+この環境または公開版は更新対象外です。	This system or release is not supported by the updater.
+公開版の情報を確認できませんでした。	Could not verify the release information.
+0.3 系に移行します。変更内容を確認してください。設定は引き継がれます。旧版に戻すには退避先とヘルプの復旧手順を使います。	Moving to 0.3.x. Review the release notes first. Your settings will carry over. To go back, use the backup and the recovery instructions in Help.
 最新です	Up to date
 更新履歴はありません	No updates recorded.
 作業を保存してください。署名を確認し、旧版と設定を退避してから管理者認証を求めます。更新中は設定を変更しないでください。	Save your work. After verifying signatures and backing up the previous version and settings, LaterStep will ask for administrator authentication. Avoid changing settings during the update.

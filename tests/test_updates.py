@@ -18,12 +18,13 @@ class UpdateChecks(unittest.TestCase):
         self.cli = runpy.run_path(str(ROOT / "scripts/session-update.py"))
         self.check = self.cli["updates"]["check"]
         self.env = self.check.__globals__
+        self.env["require_platform"] = Mock()
         self.env.update(STATE=self.base / "state", OFF=self.base / "off")
 
     def test_stable(self):
         newer = self.env["newer"]
         self.assertTrue(newer("0.2.10", "0.2.9"))
-        for bad in ("0.2.2", "0.2.3", "0.2.4-rc.1", "0.3.1", "0.2.04", "../0.2.4"):
+        for bad in ("0.2.2", "0.2.3", "0.2.4-rc.1", "0.4.1", "0.3.01", "0.2.04", "../0.2.4"):
             self.assertFalse(newer(bad, "0.2.3"))
         self.assertFalse(newer("0.2.4", "0.2.3~stable~local"))
         data = dict(tag_name="v0.2.4", draft=False, prerelease=False)
@@ -32,6 +33,36 @@ class UpdateChecks(unittest.TestCase):
         for flags in ({"draft": True}, {"prerelease": True}, {"tag_name": "v0.2.4-beta"}):
             with patch.dict(data, flags), self.assertRaises(ValueError):
                 self.env["latest"]()
+
+    def test_transition(self):
+        newer = self.env["newer"]
+        self.assertTrue(newer("0.3.0", "0.2.10"))
+        self.assertTrue(newer("0.3.10", "0.3.9"))
+        self.assertFalse(newer("0.2.99", "0.3.0"))
+        self.env["latest"] = Mock(return_value="0.3.0")
+        self.assertEqual(self.check("0.2.10", True), "0.3.0")
+        self.assertEqual(self.check("0.2.10", True), "")
+        self.env["require_platform"].side_effect = self.env["UnsupportedUpdate"]("OS")
+        with self.assertRaises(self.env["UnsupportedUpdate"]):
+            self.check("0.2.10")
+        self.assertEqual(self.env["latest"].call_count, 2)
+        mod = self.cli["updates"]
+        with patch.dict(mod, require_platform=Mock(), latest=Mock(), download=Mock()):
+            with self.assertRaisesRegex(ValueError, "confirm-migration"):
+                self.cli["online"](self.base, "0.2.10", "amd64", "0.3.0")
+            mod["latest"].assert_not_called()
+            mod["download"].assert_not_called()
+
+    def test_platform(self):
+        require = self.cli["updates"]["require_platform"]
+        with patch("platform.freedesktop_os_release", return_value={"ID":"ubuntu", "VERSION_ID":"26.04"}) as os_info:
+            require("amd64")
+            with self.assertRaises(ValueError):
+                require("arm64")
+            for system, version in [("debian", "13"), ("ubuntu", "24.04")]:
+                os_info.return_value = {"ID": system, "VERSION_ID": version}
+                with self.assertRaises(ValueError):
+                    require("amd64")
 
     def test_once_private_and_opt_out(self):
         request = self.env["latest"] = Mock(return_value="0.2.4")
@@ -120,7 +151,7 @@ class UpdateChecks(unittest.TestCase):
 
     def test_version_change_stops_before_download(self):
         mod = self.cli["updates"]
-        with patch.dict(mod, latest=lambda: "0.2.5", download=Mock()) as env:
+        with patch.dict(mod, require_platform=Mock(), latest=lambda: "0.2.5", download=Mock()) as env:
             with self.assertRaises(ValueError):
                 self.cli["online"](self.base, "0.2.3", "amd64", "0.2.4")
             env["download"].assert_not_called()
