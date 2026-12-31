@@ -4,7 +4,7 @@
 
 [Debian 13 の再構築試験](rebuild-debian.md)
 
-Ubuntu 26.04 amd64 向けの再構築資料です。対象は deb 内の `/usr/libexec/laterstep/laterstep` です。MATE 認証エージェントは独立した実行ファイルで、対応ソースは別添です。対象の版（[0.2.0](install-0.2.0.md)、[0.2.1](install-0.2.1.md)、[0.2.2](install-0.2.2.md)、[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)）の署名を検証してください。
+Ubuntu 26.04 amd64 向けの再構築資料です。対象は deb 内の `/usr/libexec/laterstep/laterstep` です。MATE 認証エージェントは独立した実行ファイルで、対応ソースは別添です。対象の版（[0.2.0](install-0.2.0.md)、[0.2.1](install-0.2.1.md)、[0.2.2](install-0.2.2.md)、[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)）の署名を検証してください。
 
 ## 準備
 

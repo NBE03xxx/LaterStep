@@ -179,6 +179,8 @@ enum Event {
     Closed(bool),
 }
 pub struct State {
+    #[cfg(feature = "kms")]
+    pub sticks: kms::sticks::Sticks,
     pub input: equipment::Input,
     pub idle: idle::Policy,
     pub displays: equipment::Displays,
@@ -257,6 +259,8 @@ impl State {
             _ => {}
         })?;
         Ok(Self {
+            #[cfg(feature = "kms")]
+            sticks: Default::default(),
             input,
             displays: equipment::Displays::load(),
             idle: idle::Policy::load(),
@@ -324,6 +328,9 @@ impl State {
         let status = self.status.clone();
         let design = self.design.clone();
         let mut cmd = Command::new("/usr/bin/python3");
+        cmd.env_remove("LATERSTEP_STICK");
+        #[cfg(feature = "kms")]
+        cmd.env("LATERSTEP_STICK", self.sticks.capability());
         let script = concat!(
             include_str!("settings_i18n.py"),
             "\n",
@@ -347,6 +354,9 @@ impl State {
         );
         #[cfg(feature = "smoke-test")]
         let script = if std::env::var_os("LATERSTEP_PREFS_TEST").is_some() {
+            if let Ok(mode) = std::env::var("LATERSTEP_TEST_STICK") {
+                cmd.env("LATERSTEP_STICK", mode);
+            }
             format!(
                 "__name__='test'\n{script}\n{}",
                 include_str!("../tests/preferences.py")

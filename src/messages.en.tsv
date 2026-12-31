@@ -715,3 +715,16 @@ Wi-Fi パスワード	Wi-Fi password
 接続状態が変わりました。もう一度選んでください。	The connection state changed. Please select again.
 パスワードの形式を確認してください。	Check the password format.
 操作に失敗しました。機器の状態と権限を確認してください。	Operation failed. Check device status and permissions.
+トラックポイント	TrackPoint
+マウスとは別に調整する	Use separate settings for the TrackPoint
+軽く押したときの感度	Light-touch sensitivity
+100% が標準です。強く押したときの速さは変わりません。	The default is 100%. This does not change the speed when you press firmly.
+スクロールの方向を反転する	Reverse scrolling direction
+中央ボタンを押しながらスクロールする	Hold the middle button to scroll
+共通設定に戻すには「マウスとは別に調整する」をオフにして保存します。	To use the mouse settings again, turn off separate settings and save.
+配色	Colors
+モードとテーマ	Mode and theme
+文字	Text
+アイコンとカーソル	Icons and cursors
+カーソル寸法	Cursor size
+設定の反映時期と表示倍率	When changes take effect and how scaling works

@@ -3,6 +3,7 @@ use super::*;
 pub mod bench;
 mod cursor;
 pub mod dmabuf;
+pub mod sticks;
 use std::cell::RefCell;
 mod render;
 pub mod screenshot;
@@ -336,6 +337,19 @@ impl Kms {
         let pointer = cursor.clone();
         let input_revoked = revoked.clone();
         handle.insert_source(events, move |event, _, app| {
+            // Device notifications may precede the first visible frame or
+            // arrive while switching VTs. Process them before input gating.
+            match event {
+                InputEvent::DeviceAdded { device } => {
+                    app.preferences.sticks.add(device, &app.preferences.input);
+                    return;
+                }
+                InputEvent::DeviceRemoved { device } => {
+                    app.preferences.sticks.remove(&device);
+                    return;
+                }
+                _ => (),
+            }
             if input_revoked.get() || !vt.is_active() {
                 return;
             }
@@ -420,7 +434,14 @@ impl Kms {
                             _ => (),
                         }
                     }
-                    app.scroll(
+                    let stick = app
+                        .preferences
+                        .input
+                        .stick
+                        .as_ref()
+                        .filter(|_| app.preferences.sticks.contains(&event.device()));
+                    app.scroll_scaled(
+                        stick.map(equipment::Stick::scroll_factor),
                         event.time_msec(),
                         event.source(),
                         axes.map(|a| event.amount(a)),
@@ -429,12 +450,26 @@ impl Kms {
                 }
                 InputEvent::PointerMotion { event } => {
                     let prefs = &app.preferences.input;
-                    let delta = if prefs.accel {
-                        event.delta()
+                    let stick = prefs
+                        .stick
+                        .as_ref()
+                        .filter(|_| app.preferences.sticks.contains(&event.device()));
+                    let (delta, factor) = if let Some(s) = stick {
+                        let raw = event.delta_unaccel();
+                        (
+                            if s.accel { event.delta() } else { raw },
+                            s.gain(raw.x.hypot(raw.y)),
+                        )
                     } else {
-                        event.delta_unaccel()
+                        (
+                            if prefs.accel {
+                                event.delta()
+                            } else {
+                                event.delta_unaccel()
+                            },
+                            prefs.speed as f64 / 100.,
+                        )
                     };
-                    let factor = prefs.speed as f64 / 100.;
                     let delta = Point::from((delta.x * factor, delta.y * factor));
                     move_pointer(
                         app,

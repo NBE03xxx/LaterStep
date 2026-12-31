@@ -85,6 +85,14 @@ class Equipment:
         for action in (tr("デスクトップ表示"), tr("パネル表示"), tr("最大化・復元"), tr("最小化")):
             select(action, letters)
         keyboard.append(label(tr("文字キーは日本語・米国配列の位置です。従来の Alt 系の操作も使えます。"), "detail"))
+        capability = os.environ.get("LATERSTEP_STICK", "none")
+        self.stick = None
+        if capability in ("middle", "motion"):
+            self.stick = Gtk.Expander(label=tr("トラックポイント"))
+            self.stick.set_margin_top(8)
+            self.stick.set_margin_bottom(8)
+            mouse.append(self.stick)
+        mouse.append(Gtk.Separator())
         check(mouse, tr("画面端と四隅でウィンドウをスナップする"))
         mouse.append(label(tr("上端中央からさらに上へ押し込むと、3列の配置を選べます。Ctrl を押しながら上端か下端へドラッグしても配置できます。"), "detail"))
         check(mouse, tr("タイトルバーのダブルクリックでシェードする"))
@@ -93,10 +101,45 @@ class Equipment:
         mouse.append(label(tr("Shift を押しながら移動すると、一時的に吸着を解除できます。"), "detail"))
         check(mouse, tr("ポインターを重ねた窓を手前に出して入力する"))
         mouse.append(label(tr("オフのときはクリックした窓に入力します。"), "detail"))
+        self.common_count = len(self.controls)
+        if self.stick:
+            from gi.repository import GObject
+            panel = box(True, 8)
+            panel.set_margin_start(18)
+            panel.set_margin_top(8)
+            self.stick.set_child(panel)
+            self.custom = Gtk.CheckButton(label=tr("マウスとは別に調整する"))
+            panel.append(self.custom)
+            fields = box(True, 8)
+            panel.append(fields)
+            self.custom.bind_property("active", fields, "sensitive", GObject.BindingFlags.SYNC_CREATE)
+            self.custom.connect("toggled", lambda *_: self.view.refresh() if hasattr(self.view, "save") else None)
+            number(fields, tr("移動速度"), 25, 300, 5, "%")
+            check(fields, tr("ポインターの加速を使う"))
+            number(fields, tr("軽く押したときの感度"), 50, 150, 5, "%")
+            fields.append(label(tr("100% が標準です。強く押したときの速さは変わりません。"), "detail"))
+            scrolling = box(True, 6)
+            number(scrolling, tr("スクロール量"), 25, 300, 5, "%")
+            check(scrolling, tr("スクロールの方向を反転する"))
+            check(fields, tr("中央ボタンを押しながらスクロールする"))
+            fields.append(scrolling)
+            middle = self.controls[-1]
+            middle.set_visible(capability == "middle")
+            middle.bind_property("active", scrolling, "sensitive", GObject.BindingFlags.SYNC_CREATE)
+            scrolling.set_visible(capability == "middle")
+            self.stick_fields = self.controls[self.common_count:]
+            panel.append(label(tr("共通設定に戻すには「マウスとは別に調整する」をオフにして保存します。"), "detail"))
+            self.stick.set_expanded(len(self.saved.split(",")) > self.common_count)
         self.load_input(self.saved)
 
     def load_input(self, data):
-        for w, value in zip(self.controls, data.split(",")):
+        parts = data.split(",")
+        self.hidden_stick = parts[self.common_count:]
+        if self.stick:
+            self.custom.set_active(bool(self.hidden_stick))
+            if not self.hidden_stick:
+                parts.extend([parts[0], parts[1], "100", "100", "false", "true"])
+        for w, value in zip(self.controls, parts):
             if isinstance(w, Gtk.SpinButton):
                 w.set_value(int(value))
             elif isinstance(w, Gtk.CheckButton):
@@ -111,7 +154,12 @@ class Equipment:
             if isinstance(w, Gtk.CheckButton):
                 return str(w.get_active()).lower()
             return w.get_active_id()
-        return ",".join(map(field, self.controls))
+        values = list(map(field, self.controls[:self.common_count]))
+        if self.stick is None:
+            values.extend(self.hidden_stick)
+        elif self.custom.get_active():
+            values.extend(map(field, self.stick_fields))
+        return ",".join(values)
 
     def request(self, cmd):
         if self.pending is not None:

@@ -20,7 +20,45 @@ pub(crate) fn persist(name: &str, data: &str) -> std::io::Result<()> {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct Stick {
+    pub speed: i32,
+    pub accel: bool,
+    response: i32,
+    wheel: i32,
+    reverse: bool,
+    pub scroll: bool,
+}
+
+impl Stick {
+    fn parse(fields: &[&str]) -> Option<Self> {
+        let [speed, accel, response, wheel, reverse, scroll] = fields else {
+            return None;
+        };
+        Some(Self {
+            speed: speed.parse().ok().filter(|n| (25..=300).contains(n))?,
+            accel: accel.parse().ok()?,
+            response: response.parse().ok().filter(|n| (50..=150).contains(n))?,
+            wheel: wheel.parse().ok().filter(|n| (25..=300).contains(n))?,
+            reverse: reverse.parse().ok()?,
+            scroll: scroll.parse().ok()?,
+        })
+    }
+    #[cfg(any(feature = "kms", test))]
+    pub fn gain(&self, raw_distance: f64) -> f64 {
+        // Use raw motion only to taper the adjustment. Keep libinput's
+        // acceleration curve and full-speed travel independent of sensitivity.
+        let weight = (1. - raw_distance / 6.).max(0.);
+        self.speed as f64 / 100. * (1. + (self.response - 100) as f64 / 100. * weight)
+    }
+    #[cfg(any(feature = "kms", test))]
+    pub fn scroll_factor(&self) -> f64 {
+        self.wheel as f64 / if self.reverse { -100. } else { 100. }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Input {
+    pub stick: Option<Stick>,
     pub speed: i32,
     pub accel: bool,
     pub left: bool,
@@ -47,6 +85,14 @@ impl Input {
     }
     fn parse(data: &str) -> Option<Self> {
         let mut fields: Vec<_> = data.split(',').collect();
+        // Keep the original 17 fields intact when sharing mouse settings.
+        let stick = if fields.len() == 23 {
+            let config = Stick::parse(&fields[17..])?;
+            fields.truncate(17);
+            Some(config)
+        } else {
+            None
+        };
         let (attract, follow) = if fields.len() == 17 {
             let follow = fields.pop()?.parse().ok()?;
             (fields.pop()?.parse().ok()?, follow)
@@ -78,6 +124,7 @@ impl Input {
             return None;
         }
         Some(Self {
+            stick,
             speed: speed.parse().ok().filter(|n| (25..=300).contains(n))?,
             accel: accel.parse().ok()?,
             left: left.parse().ok()?,
@@ -95,7 +142,7 @@ impl Input {
         })
     }
     pub fn wire(&self) -> String {
-        format!(
+        let mut data = format!(
             "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
             self.speed,
             self.accel,
@@ -114,7 +161,14 @@ impl Input {
             self.shade,
             self.attract,
             self.follow
-        )
+        );
+        if let Some(s) = &self.stick {
+            data.push_str(&format!(
+                ",{},{},{},{},{},{}",
+                s.speed, s.accel, s.response, s.wheel, s.reverse, s.scroll
+            ));
+        }
+        data
     }
     pub fn xkb(&self) -> smithay::input::keyboard::XkbConfig<'_> {
         smithay::input::keyboard::XkbConfig {
@@ -321,13 +375,21 @@ impl App {
                 let old = self.preferences.input.clone();
                 let kb = self.seat.get_keyboard().unwrap();
                 if old.layout == next.layout || kb.set_xkb_config(self, next.xkb()).is_ok() {
-                    if persist("input.conf", &next.wire()).is_ok() {
+                    #[cfg(feature = "kms")]
+                    let ready = self.preferences.sticks.configure(&next);
+                    #[cfg(not(feature = "kms"))]
+                    let ready = true;
+                    if ready && persist("input.conf", &next.wire()).is_ok() {
                         kb.change_repeat_info(next.rate, next.delay);
                         self.preferences.input = next;
                         self.scroll = Default::default();
                         result = "input".into()
-                    } else if old.layout != next.layout {
-                        let _ = kb.set_xkb_config(self, old.xkb());
+                    } else {
+                        #[cfg(feature = "kms")]
+                        self.preferences.sticks.configure(&old);
+                        if old.layout != next.layout {
+                            let _ = kb.set_xkb_config(self, old.xkb());
+                        }
                     }
                 }
             }
@@ -339,6 +401,32 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn trackpoint_is_optional_and_independent() {
+        let mut prefs = Input::parse(Input::DEFAULT).unwrap();
+        assert!(prefs.stick.is_none());
+        let data = format!("{},150,false,150,75,true,false", Input::DEFAULT);
+        let mut custom = Input::parse(&data).unwrap();
+        assert_eq!(custom.wire(), data);
+        let s = custom.stick.take().unwrap();
+        assert_eq!(custom, prefs);
+        assert!(!s.accel && !s.scroll);
+        assert_eq!(s.scroll_factor(), -0.75);
+        assert!(s.gain(1.) > s.gain(4.));
+        assert_eq!(s.gain(6.), 1.5);
+        assert_eq!(s.gain(20.), 1.5);
+        for tail in [
+            "24,true,100,100,false,true",
+            "100,true,151,100,false,true",
+            "100,true,50,301,false,true",
+            "100,true,50,100,false",
+            "100,true,100,100,false,no",
+        ] {
+            assert!(Input::parse(&format!("{},{tail}", Input::DEFAULT)).is_none());
+        }
+        prefs.stick = Stick::parse(&["100", "true", "100", "100", "false", "true"]);
+        assert_eq!(prefs.stick.unwrap().gain(0.5), 1.);
+    }
     #[test]
     fn validate_input_and_keys() {
         let mut i = Input::parse(Input::DEFAULT).unwrap();

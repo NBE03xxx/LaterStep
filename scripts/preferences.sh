@@ -52,7 +52,11 @@ for entry in Count=7 Name7=資料 RememberApps=true First=probe-menu Hidden=prob
     grep -Fxq "$entry" "$file"
 done
 ! grep -q '^Workspace1=' "$file"
-grep -Fxq "115,true,false,100,false,400,30,200,jp,40,38,0,0,false,true,true,true" "$work/laterstep/input.conf"
+stick=
+if [[ ${LATERSTEP_TEST_STICK:-} == middle ]]; then
+    stick=",145,true,120,85,true,false"
+fi
+grep -Fxq "115,true,false,100,false,400,30,200,jp,40,38,0,0,false,true,true,true$stick" "$work/laterstep/input.conf"
 grep -Fxq "10,5,30,5,2,15,20" "$work/laterstep/idle.conf"
 echo "PASS power settings and icon size"
 echo "PASS input settings and shortcuts"

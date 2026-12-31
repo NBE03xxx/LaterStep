@@ -71,6 +71,16 @@ impl App {
         values: [Option<f64>; 2],
         units: [Option<f64>; 2],
     ) {
+        self.scroll_scaled(None, time, source, values, units);
+    }
+    pub fn scroll_scaled(
+        &mut self,
+        override_factor: Option<f64>,
+        time: u32,
+        source: AxisSource,
+        values: [Option<f64>; 2],
+        units: [Option<f64>; 2],
+    ) {
         if self.picker.is_some()
             || self.lock.active
             || self.drag.is_some()
@@ -80,7 +90,9 @@ impl App {
             return;
         }
         let input = &self.preferences.input;
-        let factor = if source == AxisSource::Wheel {
+        let factor = if let Some(scale) = override_factor {
+            scale
+        } else if source == AxisSource::Wheel {
             input.wheel as f64 / if input.reverse { -100. } else { 100. }
         } else {
             1.

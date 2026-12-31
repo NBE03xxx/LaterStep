@@ -2,6 +2,13 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.3.1 (Unreleased)
+
+[Release notes](docs/notes-0.3.1.en.md) · [Installation guide](docs/install-0.3.1.en.md)
+
+- Adjust TrackPoint motion independently of an external mouse. On supported devices, choose how the middle button scrolls.
+- Group appearance settings by theme, text, icons and cursors. Expand the notes to see when changes take effect.
+
 ## [0.3.0](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.3.0) (2026-12-31 JST)
 
 [Release notes](docs/notes-0.3.0.en.md) · [Installation guide](docs/install-0.3.0.en.md)

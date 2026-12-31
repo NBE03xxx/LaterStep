@@ -265,7 +265,7 @@ def exercise():
     elif step == "style":
         view.tabs[4].set_active(True)
         appearance = view.stack.get_child_by_name("外観")
-        assert view.menu_style.get_parent() == appearance.get_first_child().get_next_sibling()
+        assert view.menu_style.get_parent() == appearance.get_first_child()
         assert not view.menu_style.is_ancestor(view.stack.get_child_by_name("背景"))
         d = view.design
         english = bool(os.environ.get("LATERSTEP_MESSAGES"))
@@ -422,6 +422,34 @@ def exercise():
         assert d.monitors["A"][:3] == ["1280x800@60000","150","3"], d.monitors["A"][:3]
         d.catalog("")
         view.tabs[8].set_active(True)
+        if os.getenv("LATERSTEP_TEST_STICK") in ("middle", "motion"):
+            assert d.stick and not d.custom.get_active()
+            assert d.stick_fields[-1].get_visible() == (os.getenv("LATERSTEP_TEST_STICK") == "middle")
+            d.stick.set_expanded(True)
+            d.custom.set_active(True)
+            d.stick_fields[0].set_value(145)
+            d.stick_fields[2].set_value(120)
+            expected = d.saved + ",145,true,120,100,false,true"
+            assert d.input_wire() == expected and view.save.get_sensitive()
+            d.load_input(d.saved)
+            assert not d.custom.get_active() and d.input_wire() == d.saved
+            d.load_input(expected)
+            assert d.input_wire() == expected
+            d.custom.set_active(False)
+            assert d.input_wire() == d.saved
+        else:
+            assert d.stick is None
+            hidden = d.saved + ",120,false,50,90,true,false"
+            d.load_input(hidden)
+            assert d.input_wire() == hidden
+            d.load_input(d.saved)
+        if os.getenv("LATERSTEP_TEST_STICK") == "middle":
+            d.custom.set_active(True)
+            d.stick_fields[3].set_value(85)
+            d.stick_fields[4].set_active(True)
+            d.stick_fields[5].set_active(False)
+            assert not d.stick_fields[3].is_sensitive()
+        print("PASS trackpoint settings", file=sys.stderr)
         d.controls[0].set_value(115)
         d.controls[13].set_active(False)
         for w in d.controls[14:17]:
@@ -501,7 +529,10 @@ def exercise():
         print("PASS DockApp batch and individual changes",file=sys.stderr)
         assert "probe-manual" not in view.session.manual_items
         assert view.hardware.power_saved == "10,5,30,5,2,15,20"
-        assert view.hardware.saved.startswith("115,") and view.hardware.saved.endswith(",false,true,true,true")
+        suffix = ",false,true,true,true"
+        if os.getenv("LATERSTEP_TEST_STICK") == "middle":
+            suffix += ",145,true,120,85,true,false"
+        assert view.hardware.saved.startswith("115,") and view.hardware.saved.endswith(suffix)
         view.tabs[6].set_active(True)
         view.positions[0][0].set_active_id("bottom")
         view.positions[0][1].set_value(17)

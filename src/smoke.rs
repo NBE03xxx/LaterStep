@@ -3492,6 +3492,11 @@ impl Check {
                     }
                 );
                 assert_eq!(app.preferences.input.speed, 115);
+                if std::env::var("LATERSTEP_TEST_STICK").as_deref() == Ok("middle") {
+                    let stick = app.preferences.input.stick.as_ref().unwrap();
+                    assert_eq!(stick.speed, 145);
+                    assert!(!stick.scroll);
+                }
                 assert_eq!(app.preferences.input.rate, 30);
                 assert!(!app.preferences.input.snap);
                 assert!(!app.preferences.design.style.dark);

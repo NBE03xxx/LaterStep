@@ -429,3 +429,16 @@ bash ~/codex/LaterStep/scripts/menu-preview.sh external-drm
 `target/physical/picker-*.log` の renderer で実際の描画方式を確認する。GPU を要求しても Pixman に切り替わった場合は区別する。入力の集計には `python3 scripts/kms-latency.py` の引数に今回のログ2件を渡す。
 
 片方だけ再試験するときはコマンドの前に `LATERSTEP_PICKER_RENDERER=gpu` または `LATERSTEP_PICKER_RENDERER=pixman` を付ける。2方式を続けて試すとき、1回目の Ctrl＋Alt＋Esc の直後は別の端末に切り替えず、次の青い画面が出るまで待つ。
+
+## v0.3.1 向けの入力と外観の検証
+
+2026年12月31日、ThinkPad T16 の TPPS/2 Elan TrackPoint に udev の ID_INPUT_MOUSE と ID_INPUT_POINTINGSTICK が両方あることを確認した。機器の操作感は[専用端末の試験](equipment.md#設定と検証)で確認する。通常セッションの設定とタッチパッドの状態は変更しない。
+
+仮想画面の `scripts/preferences.sh` で以下を確認した。機器の対応状況は smoke-test ビルドの設定画面だけに与えた模擬値で、物理デバイスからの入力は含まない。
+
+- 英語、1280×800、100%、`LATERSTEP_TEST_STICK=middle`。20ページの英語表示、専用設定と共通設定の切り替え、速度145%、感度120%、スクロール量85%、方向反転、中央クリック専用の保存とマウス速度115%との分離を確認した。
+- 日本語、1280×800、125%、`LATERSTEP_TEST_STICK=motion`。機器別に中央ボタンの項目を隠し、速度と感度を調整できた。
+- 日本語、2560×1600、300%、`LATERSTEP_TEST_STICK=none`。専用項目がないときにも保存済みの値を読み戻せた。1280×800 の300%（論理427×267）では、設定の試験中に自動起動登録用の Pin(9, 1) が見つからず停止した。この小画面の条件は未解決で、論理853×533 の成功と分けて扱う。
+- 3条件とも外観の配色と見本、設定保存、デスクトップの再起動試験を通過した。外観の右欄は仮想画面で表示も確認した。
+
+2026年12月31日、利用者が ThinkPad T16 でトラックポイント専用設定と整理後の外観を確認した。外付けマウスとの同時操作など、個別の試験結果は未報告。タッチパッドは引き続き保留する。

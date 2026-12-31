@@ -8,7 +8,7 @@ features=()
 # Keep preview artifacts separate from release checkouts sharing target/.
 build="$PWD/target/menu-preview-build"
 exe="$build/debug/laterstep"
-if [[ $mode == external-drm || $mode == v026-drm ]]; then
+if [[ $mode == external-drm || $mode == v026-drm || $mode == trackpoint ]]; then
     [[ $(tty) =~ ^/dev/tty[0-9]+$ && -z ${DISPLAY-}${WAYLAND_DISPLAY-}${WAYLAND_SOCKET-} && $EUID != 0 ]] ||
         { echo 'Log in on a free text VT first.' >&2; exit 1; }
     lib="$PWD/target/kms-deps/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
@@ -105,6 +105,15 @@ elif [[ $mode == dockapps || $mode == v026 || $mode == v026-drm ]]; then
         printf '4 %s\n' "$id" >>"$cfg/pins"
         printf '[Dock %s]\nOptions=@laterstep:%s\\n0\\n\\ntrue\n' "$id" "$kind" >>"$cfg/pin-options.ini"
     done
+elif [[ $mode == trackpoint ]]; then
+    printf '4 org.laterstep.ControlCenter\n' >"$XDG_CONFIG_HOME/laterstep/pins"
+    for pass in 1 2; do
+        echo "TrackPoint test $pass/2. Desktop Settings > Mouse. Ctrl+Alt+Esc to finish this pass (180s timeout)."
+        status=0
+        timeout -k 5 180 "$exe" --drm || status=$?
+        if [[ $status != 0 && $status != 124 ]]; then exit "$status"; fi
+    done
+    exit 0
 elif [[ $2 == palette || $2 == wallpaper ]]; then
     export LATERSTEP_LOCALE_TEST=1 LATERSTEP_LOCALE_PAGE=appearance
     cat >"$XDG_CONFIG_HOME/laterstep/appearance.ini" <<'EOF'

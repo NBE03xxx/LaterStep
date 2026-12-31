@@ -456,7 +456,7 @@ class Preferences:
                 self.build_layout(page)
             elif name == "外観":
                 style_page = page
-                page.append(label(tr("外観"), "heading"))
+                page.set_spacing(10 if compact else 14)
                 self.menu_style = combo({"modern": "モダン", "classic": "クラシック"})
                 self.menu_style.connect("changed", lambda *_: self.refresh() if not self.updating else None)
                 row(page, "メニューの表示方法", self.menu_style)

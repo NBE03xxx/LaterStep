@@ -267,6 +267,10 @@ Adjust pointer speed, acceleration, button mapping and scrolling speed or direct
 
 Edge snapping and snapping to other windows are independent. Hold `Shift` to temporarily disable snapping to nearby windows. Disable focus on hover if you prefer to click before typing in a window.
 
+**TrackPoint** appears as an expandable section under Mouse when LaterStep detects a pointing stick at login. Enable separate settings to change speed and acceleration independently. Start with light-touch sensitivity at 100%. Lower it if you overshoot small targets.
+
+On supported devices, hold the middle button and move the stick to test scrolling speed and direction. Turn off “Hold the middle button to scroll” to use the button for middle clicks only. Select Save Input Settings to apply changes. To return to the shared settings, turn off separate settings and save.
+
 # Keyboard {#settings-keyboard}
 
 Set the key repeat speed and delay. A speed of zero disables repeating.
