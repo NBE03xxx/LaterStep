@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.3.4（未公開）
+
+[リリースノート](docs/notes-0.3.4.md) · [導入ガイド](docs/install-0.3.4.md)
+
+- 0.4 系の正式版を検出し、移行時に本体だけが更新されることを確認画面で案内します。
+
 ## [0.3.3](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.3.3)（2026-12-31 日本時間）
 
 [リリースノート](docs/notes-0.3.3.md) · [導入ガイド](docs/install-0.3.3.md)

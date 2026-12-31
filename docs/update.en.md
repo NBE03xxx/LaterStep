@@ -18,6 +18,14 @@ Under **Update history**, remove one record or all records. This keeps the previ
 
 Under **Backups**, select a folder, choose **Move to Trash…** and check its path. You can also select backups that no longer appear in the history. Keep any backups needed for recovery. To reclaim disk space, permanently delete the selected folder from Trash.
 
+## Moving from 0.3.x to 0.4.x
+
+Install [0.3.4](install-0.3.4.en.md) first on Ubuntu 26.04 amd64 and sign back in. When a stable 0.4.x release becomes available, open **Other → About LaterStep → Check now**. Review the changes and confirm the new series. Only the desktop is updated. Remote Access requires a separate installation.
+
+Versions through 0.3.3 cannot recognize a 0.4.x release as the latest update. In that case, choose 0.3.4 from [Releases](https://github.com/NBE03xxx/LaterStep/releases) and use the same-series terminal instructions below before signing back in. Keep the backup until you have checked the new version.
+
+For the terminal route from 0.3.4 to 0.4.x, verify the old and new release files as described below. Run `laterstep-update live ~/old ~/new --check-only`. Only after a successful check and review of the release notes, run `laterstep-update live ~/old ~/new --confirm-migration`. If APT needs additional packages, stop and follow the signed release's installation instructions after signing out.
+
 ## Moving from 0.2.x to 0.3.x
 
 Once a stable 0.3.x package is available for Ubuntu 26.04 amd64, first upgrade to 0.2.10 and sign back in. Choose **Check now**, review the destination version and release notes, then confirm. Your settings carry over. Keep the backup until you have checked the new version.
@@ -33,7 +41,7 @@ When using the installed 0.2.10 command to change series, also append `--confirm
 
 ## Upgrade while using LaterStep
 
-Use the distribution deb for your installed version and a newer release in the same series. Put the old deb, `SHA256SUMS`, `SHA256SUMS.sig` and `laterstep-release.pub` in `~/old`. Save the nine new release files in `~/new` and verify them using the guide for your destination version ([0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), [0.3.0](install-0.3.0.en.md), [0.3.1](install-0.3.1.en.md), [0.3.2](install-0.3.2.en.md), or [0.3.3](install-0.3.3.en.md)).
+Use the distribution deb for your installed version and a newer release in the same series. Put the old deb, `SHA256SUMS`, `SHA256SUMS.sig` and `laterstep-release.pub` in `~/old`. Save all files for the new release in `~/new` and verify them using the guide for your destination version ([0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), [0.3.0](install-0.3.0.en.md), [0.3.1](install-0.3.1.en.md), [0.3.2](install-0.3.2.en.md), [0.3.3](install-0.3.3.en.md), or [0.3.4](install-0.3.4.en.md)).
 
 **For your first upgrade from 0.2.2 or earlier**, extract the verified source archive for the new version and use the included tool. Run the commands as a regular user. The final line starts the upgrade only if the preflight check succeeds.
 
@@ -66,7 +74,7 @@ Sign in to Ubuntu as the same user.
 
 Keep `laterstep-session.deb` and `laterstep-session.deb.sha256` in the previous build’s `target` directory. This guide assumes the old source is in `~/LaterStep-old`. **Building in the same directory overwrites the old package.** Without these files you cannot roll back using this procedure.
 
-[Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), [0.2.2](install-0.2.2.en.md), [0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), [0.3.0](install-0.3.0.en.md), [0.3.1](install-0.3.1.en.md), [0.3.2](install-0.3.2.en.md), or [0.3.3](install-0.3.3.en.md), then choose **one** of the following methods.
+[Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), [0.2.2](install-0.2.2.en.md), [0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), [0.3.0](install-0.3.0.en.md), [0.3.1](install-0.3.1.en.md), [0.3.2](install-0.3.2.en.md), [0.3.3](install-0.3.3.en.md), or [0.3.4](install-0.3.4.en.md), then choose **one** of the following methods.
 
 ### Use the prebuilt deb
 

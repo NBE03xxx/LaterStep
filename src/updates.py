@@ -17,7 +17,7 @@ import urllib.parse
 PROJECT = "NBE03xxx/LaterStep"
 API = "https://api.github.com/repos/" + PROJECT + "/releases/latest"
 RELEASES = "https://github.com/" + PROJECT + "/releases/"
-VERSION = re.compile(r"0\.[23]\.(?:0|[1-9][0-9]{0,8})")
+VERSION = re.compile(r"0\.[234]\.(?:0|[1-9][0-9]{0,8})")
 CONFIG = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "laterstep"
 STATE = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "laterstep" / "updates"
 OFF = CONFIG / "disable-update-check"
@@ -25,6 +25,7 @@ OFF = CONFIG / "disable-update-check"
 
 def newer(candidate, installed):
     return bool(VERSION.fullmatch(candidate) and VERSION.fullmatch(installed)
+                and not (installed.startswith("0.2.") and candidate.startswith("0.4."))
                 and tuple(map(int, candidate.split("."))) > tuple(map(int, installed.split("."))))
 
 
@@ -45,7 +46,7 @@ def require_platform(arch=None):
 
 
 def migration(installed, version):
-    return installed.startswith("0.2.") and version.startswith("0.3.")
+    return newer(version, installed) and installed.rsplit(".", 1)[0] != version.rsplit(".", 1)[0]
 
 
 def timestamp():
@@ -180,10 +181,12 @@ def check(installed, login=False):
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
     require_platform()
     if not VERSION.fullmatch(installed):
-        raise UnsupportedUpdate("Expected a stable 0.2.x or 0.3.x package")
+        raise UnsupportedUpdate("Expected a stable 0.2.x, 0.3.x or 0.4.x package")
     with (STATE / "check.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         version = latest()
+        if installed.startswith("0.2.") and version.startswith("0.4."):
+            raise UnsupportedUpdate("Install 0.3.4 first / 先に 0.3.4 に更新してください")
         cache = read_state("latest")
         cache.update(version=version, checked=timestamp())
         show = (login and not OFF.exists() and newer(version, installed)

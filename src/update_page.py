@@ -179,7 +179,7 @@ class UpdatePage:
         except UnsupportedUpdate:
             supported = False
         if self.preview and os.getenv("LATERSTEP_MIGRATION_PREVIEW") == "1":
-            running = installed = "0.2.10"
+            running = installed = "0.3.4"
         self.installed = installed
         pending = newer(installed, running)
         self.versions.set_text(tr("起動中") + "  " + running + "     " + tr("導入済み") + "  " + installed
@@ -199,7 +199,7 @@ class UpdatePage:
         if known:
             text += "\n" + tr("公開版") + "  " + version
         if not eligible:
-            text += "\n" + tr("更新対象は Ubuntu 26.04 amd64 用の 0.2 系・0.3 系の正式版です。")
+            text += "\n" + tr("更新対象は Ubuntu 26.04 amd64 用の 0.2 系・0.3 系・0.4 系の正式版です。")
         elif known and installed == version and not self.lookup_failed:
             text += "    " + tr("最新です")
         self.info.set_text(text)
@@ -217,7 +217,10 @@ class UpdatePage:
             self.message.set_text("")
             notice = ""
             if migration(self.installed, self.target):
-                notice = tr("0.3 系に移行します。変更内容を確認してください。設定は引き継がれます。旧版に戻すには退避先とヘルプの復旧手順を使います。") + "\n"
+                if self.target.startswith("0.4."):
+                    notice = tr("0.4 系に移行します。設定を引き継ぎ、本体だけを更新します。リモートアクセスは別途導入できます。") + "\n"
+                else:
+                    notice = tr("0.3 系に移行します。変更内容を確認してください。設定は引き継がれます。旧版に戻すには退避先とヘルプの復旧手順を使います。") + "\n"
             self.prompt.set_text(f"{self.installed} → {self.target}\n" + notice + tr(
                 "作業を保存してください。署名を確認し、旧版と設定を退避してから管理者認証を求めます。更新中は設定を変更しないでください。"))
 

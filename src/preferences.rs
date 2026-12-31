@@ -13,6 +13,30 @@ use std::{
     sync::atomic::{AtomicU32, Ordering},
 };
 
+// Keep the login notification in sync with updates.py's stable version filter.
+fn stable_update(version: &str) -> bool {
+    matches!(version.rsplit_once('.'), Some(("0.2" | "0.3" | "0.4", n))
+        if (1..=9).contains(&n.len()) && (n == "0" || !n.starts_with('0'))
+            && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+#[test]
+fn stable_update_series() {
+    for v in ["0.2.10", "0.3.4", "0.4.0", "0.4.10"] {
+        assert!(stable_update(v));
+    }
+    for v in [
+        "0.4.",
+        "0.4.01",
+        "0.4.0-rc.1",
+        "0.4.1234567890",
+        "0.5.0",
+        "0.4.0\nextra",
+    ] {
+        assert!(!stable_update(v));
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
     pub panels: Mode,
@@ -299,16 +323,7 @@ impl State {
                 {
                     let version = String::from_utf8_lossy(&result.stdout);
                     let version = version.trim();
-                    if result.status.success()
-                        && version
-                            .strip_prefix("0.2.")
-                            .or_else(|| version.strip_prefix("0.3."))
-                            .is_some_and(|n| {
-                                (1..=9).contains(&n.len())
-                                    && (n == "0" || !n.starts_with('0'))
-                                    && n.bytes().all(|b| b.is_ascii_digit())
-                            })
-                    {
+                    if result.status.success() && stable_update(version) {
                         let _ = tx.send(Event::Update(version.into()));
                     }
                 }

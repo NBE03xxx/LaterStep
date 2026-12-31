@@ -53,6 +53,26 @@ class UpdateChecks(unittest.TestCase):
             mod["latest"].assert_not_called()
             mod["download"].assert_not_called()
 
+    def test_bridge(self):
+        newer = self.env["newer"]
+        self.assertTrue(newer("0.4.10", "0.4.9"))
+        self.assertTrue(newer("0.3.4", "0.3.3"))
+        for bad in ("0.5.0", "0.4.01", "0.4.0-rc.1", "0.4.0~dev1", "0.4.0000000000"):
+            self.assertFalse(newer(bad, "0.3.4"))
+        self.assertFalse(self.env["migration"]("0.4.0", "0.4.1"))
+        self.env["fetch"] = Mock(return_value=json.dumps(
+            dict(tag_name="v0.4.0", draft=False, prerelease=False)))
+        self.assertEqual(self.check("0.3.4", True), "0.4.0")
+        self.assertEqual(self.check("0.3.4", True), "")
+        self.assertEqual(self.check("0.3.4"), "0.4.0")
+        with self.assertRaises(self.env["UnsupportedUpdate"]):
+            self.check("0.2.10")
+        with patch.dict(self.cli["updates"], require_platform=Mock(), latest=Mock(), download=Mock()) as mod:
+            with self.assertRaisesRegex(ValueError, "0.4.*confirm-migration"):
+                self.cli["online"](self.base, "0.3.4", "amd64", "0.4.0")
+            mod["latest"].assert_not_called()
+            mod["download"].assert_not_called()
+
     def test_platform(self):
         require = self.cli["updates"]["require_platform"]
         with patch("platform.freedesktop_os_release", return_value={"ID":"ubuntu", "VERSION_ID":"26.04"}) as os_info:

@@ -1357,7 +1357,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         #[cfg(feature = "power-preview")]
         if update_preview && !app.areas.is_empty() && start.elapsed().as_secs() >= 2 {
             update_preview = false;
-            app.update_notice("0.3.0 (TEST)");
+            app.update_notice("0.4.0 (TEST)");
         }
         if open_appearance && !app.areas.is_empty() {
             open_appearance = false;

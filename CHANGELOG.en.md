@@ -2,6 +2,12 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.3.4 (unreleased)
+
+[Release notes](docs/notes-0.3.4.en.md) · [Installation guide](docs/install-0.3.4.en.md)
+
+- Recognize stable 0.4.x releases and explain the desktop-only upgrade before installation.
+
 ## [0.3.3](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.3.3) (2026-12-31 JST)
 
 [Release notes](docs/notes-0.3.3.en.md) · [Installation guide](docs/install-0.3.3.en.md)

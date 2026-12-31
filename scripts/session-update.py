@@ -50,7 +50,7 @@ def check_target(version, target):
     debian = version.endswith("+deb13")
     expected = ("debian", "13") if debian else ("ubuntu", "26.04")
     if (host != expected or (target and target != "-".join(expected))
-            or (not target and version.startswith("0.3."))):
+            or (not target and version.startswith(("0.3.", "0.4.")))):
         raise ValueError("Package target mismatch / この OS 用のパッケージではありません")
 
 
@@ -115,7 +115,7 @@ def stage(source, directory, arch):
     matches = re.findall(rf"^([0-9a-f]{{64}})  (laterstep-session_({pattern})_amd64\.deb)$",
                          manifest.decode(), re.M)
     if len(matches) != 1:
-        raise ValueError("Expected one stable deb / 0.2 系または 0.3 系の正式版 deb が1件必要です")
+        raise ValueError("Expected one stable deb / 0.2〜0.4 系の本体の正式版 deb が1件必要です")
     digest, filename, version = matches[0]
     package = source / filename
     if package.is_symlink() or not package.is_file():
@@ -221,8 +221,9 @@ def apply_signed(installed, version):
 
 def confirm_migration(installed, version, confirmed):
     if updates["migration"](installed, version) and not confirmed:
-        raise ValueError("Review the 0.3 release notes and pass --confirm-migration / "
-                         "0.3 系の変更内容を確認し、--confirm-migration を指定してください")
+        series = version.rsplit(".", 1)[0]
+        raise ValueError(f"Review the {series} release notes and pass --confirm-migration / "
+                         f"{series} 系の変更内容を確認し、--confirm-migration を指定してください")
 
 
 def online(root, installed, arch, version, confirmed=False):
@@ -307,7 +308,7 @@ def main():
     online_parser.add_argument("version")
     for command in (upgrade, online_parser):
         command.add_argument("--confirm-migration", action="store_true",
-                             help="Confirm the move from 0.2.x to 0.3.x")
+                             help="Confirm the move to the next release series")
     privileged = commands.add_parser("apply", help="internal authenticated install")
     privileged.add_argument("installed")
     privileged.add_argument("version")

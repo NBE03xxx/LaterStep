@@ -19,7 +19,7 @@ class UpdateTest(unittest.TestCase):
         with patch("platform.freedesktop_os_release", return_value={"ID":"ubuntu", "VERSION_ID":"26.04"}) as info:
             check("0.2.10", "")
             check("0.3.0", "ubuntu-26.04")
-            for version, target in [(trial, ""), ("0.3.0", ""), ("0.3.0", "debian-13")]:
+            for version, target in [(trial, ""), ("0.3.0", ""), ("0.4.0", ""), ("0.4.0", "debian-13"), ("0.3.0", "debian-13")]:
                 with self.assertRaisesRegex(ValueError, "target"):
                     check(version, target)
             info.return_value = {"ID":"debian", "VERSION_ID":"13"}
@@ -141,22 +141,32 @@ class UpdateTest(unittest.TestCase):
                 stage(self.old, self.root / "invalid", "amd64")
 
     def test_signed_migration_and_recovery(self):
+        self.check_migration("0.2.10", "0.3.0")
+
+    def test_signed_bridge_and_recovery(self):
+        self.check_migration("0.3.4", "0.4.0")
+
+    def check_migration(self, previous, target):
         from argparse import Namespace
         from unittest.mock import Mock
         key = self.root / "testkey"
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key], check=True)
         pub = key.with_suffix(".pub").read_text()
-        for folder, version in [(self.old, "0.2.10"), (self.new, "0.3.0")]:
+        for folder, version in [(self.old, previous), (self.new, target)]:
             (folder / "laterstep-release.pub").write_text(pub)
             name = f"laterstep-session_{version}_amd64.deb"
             meta = folder / "DEBIAN/control"
             meta.write_text(f"Package: laterstep-session\nVersion: {version}\nArchitecture: amd64\n"
                             "Description: fixture\nMaintainer: Test <test@example.org>\n")
-            if version == "0.3.0":
+            if not version.startswith("0.2."):
                 meta.write_text(meta.read_text() + "X-LaterStep-Platform: ubuntu-26.04\n")
             subprocess.run(["dpkg-deb", "--root-owner-group", "--build", ".", name], cwd=folder, check=True)
             sums = folder / "SHA256SUMS"
             sums.write_bytes(subprocess.check_output(["sha256sum", name], cwd=folder))
+            if version.startswith("0.4."):
+                # Only the core is requested, even when the signed release lists the add-on.
+                with sums.open("a") as f:
+                    f.write("a"*64 + f"  laterstep-rdp_{version}_amd64.deb\n")
             subprocess.run(["ssh-keygen", "-Y", "sign", "-f", key, "-n", "laterstep-release", sums], check=True)
         live = update["live"]
         args = Namespace(old=self.old, new=self.new, check_only=False, confirm_migration=False)
@@ -167,26 +177,26 @@ class UpdateTest(unittest.TestCase):
         with patch.dict(live.__globals__, RELEASE_KEY=" ".join(pub.split()[:2]), apt_plan=plan), \
                 patch.dict(mod, require_platform=Mock()):
             with self.assertRaisesRegex(ValueError, "confirm-migration"):
-                live(self.cfg, args, "0.2.10", "amd64")
+                live(self.cfg, args, previous, "amd64")
             plan.assert_not_called()
             args.check_only = True
-            live(self.cfg, args, "0.2.10", "amd64")
+            live(self.cfg, args, previous, "amd64")
             plan.assert_called_once()
             old, new = self.root/"signed-old", self.root/"signed-new"
-            self.assertEqual(update["stage"](self.old, old, "amd64"), "0.2.10")
-            self.assertEqual(update["stage"](self.new, new, "amd64"), "0.3.0")
+            self.assertEqual(update["stage"](self.old, old, "amd64"), previous)
+            self.assertEqual(update["stage"](self.new, new, "amd64"), target)
             with self.assertRaisesRegex(ValueError, "architecture"):
                 update["stage"](self.new, self.root/"wrong-arch", "arm64")
-        dest = self.root / "LaterStep-rollback-before-0.3.0"
-        update["prepare"](self.cfg, old, new, dest, "0.2.10", "amd64")
+        dest = self.root / f"LaterStep-rollback-before-{target}"
+        update["prepare"](self.cfg, old, new, dest, previous, "amd64")
         self.assertEqual(pins.read_text(), "4 example\n")
         with patch.object(Path, "home", return_value=self.root), \
                 patch.dict(mod["record"].__globals__, STATE=self.root/"state"):
-            mod["record"]("0.2.10", "0.3.0", dest)
-            self.assertEqual(mod["history_entries"]()[0][1:], ["0.2.10", "0.3.0", str(dest)])
+            mod["record"](previous, target, dest)
+            self.assertEqual(mod["history_entries"]()[0][1:], [previous, target, str(dest)])
             self.assertIn(dest, mod["rollback_folders"]())
         pins.write_text("4 updated\n")
-        update["restore"](self.cfg, dest, "0.2.10", "amd64")
+        update["restore"](self.cfg, dest, previous, "amd64")
         update["backup"]["apply_pending"](self.cfg)
         self.assertEqual(pins.read_text(), "4 example\n")
 

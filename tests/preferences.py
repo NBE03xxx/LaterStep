@@ -58,7 +58,13 @@ def exercise():
         page.install.emit("clicked")
         assert "0.2.10 → 0.3.0" in page.prompt.get_text() and "0.3" in page.prompt.get_text().split("\n")[1]
         page.confirm(False)
-        page.target = "0.2.11"
+        page.installed, page.target = "0.3.4", "0.4.0"
+        page.install.emit("clicked")
+        text = page.prompt.get_text()
+        assert text.startswith("0.3.4 → 0.4.0\n") and "0.4" in text.split("\n")[1]
+        assert "Remote Access" in text or "リモートアクセス" in text
+        page.confirm(False)
+        page.installed, page.target = "0.2.10", "0.2.11"
         page.install.emit("clicked")
         assert "0.3" not in page.prompt.get_text()
         print("PASS migration and patch prompts", file=sys.stderr)
