@@ -1,4 +1,4 @@
-# LaterStep 0.3.3 (Unreleased)
+# LaterStep 0.3.3
 
 [日本語](notes-0.3.3.md) · [Changelog](../CHANGELOG.en.md)
 
@@ -14,6 +14,6 @@ Close files and wait for transfers to finish. Choose **Safely Remove…** and wa
 
 ## Installation and updates
 
-On Ubuntu 26.04 LTS (amd64) with GDM, users of the official 0.3.1 or 0.3.2 deb can open **Desktop Settings → Other → About LaterStep → Check Now** after release. Save your work before updating and sign back in afterwards. From 0.2.9 or earlier, install [0.2.10](install-0.2.10.en.md) first. See [installation](install-0.3.3.en.md) and [updates and recovery](update.en.md).
+On Ubuntu 26.04 LTS (amd64) with GDM, users of the official 0.3.1 or 0.3.2 deb can open **Desktop Settings → Other → About LaterStep → Check Now**. Save your work before updating and sign back in afterwards. From 0.2.9 or earlier, install [0.2.10](install-0.2.10.en.md) first. See [installation](install-0.3.3.en.md) and [updates and recovery](update.en.md).
 
 Debian 13 (amd64) support remains experimental. Follow the [Debian source build guide](install-debian.en.md). The prebuilt deb is for Ubuntu only.

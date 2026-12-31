@@ -1,4 +1,4 @@
-# Installing LaterStep 0.3.3 (unreleased)
+# Installing LaterStep 0.3.3
 
 [日本語](install-0.3.3.md) · [Release notes](notes-0.3.3.en.md)
 
@@ -8,7 +8,7 @@ For Debian 13, use the [experimental Debian guide](install-debian.en.md).
 
 ## Verify the download
 
-After release, save these nine files from **Assets** for v0.3.3 on the [release page](https://github.com/NBE03xxx/LaterStep/releases) in a new directory. Skip the two automatic source archives. Do not use another version or a test bundle.
+Save these nine files from **Assets** on the [v0.3.3 release page](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.3.3) in a new directory. Skip the two automatic source archives. Do not use another version or a test bundle.
 
 - `LaterStep.tar.gz`
 - `laterstep-session_0.3.3_amd64.deb`
