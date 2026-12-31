@@ -102,3 +102,75 @@ class MediaTest(unittest.TestCase):
         self.objects["/a"][FS]["MountPoints"] = []
         self.media.request(1, "copy", data)
         self.assertEqual(len(self.calls), 1)
+
+
+class UnknownTest(unittest.TestCase):
+    def setUp(self):
+        self.block = {"Drive": "/drive", "HintSystem": False, "Size": 32000000000,
+                      "Device": b"/dev/fake\0", "DeviceNumber": 8}
+        self.drive = {"ConnectionBus": "usb", "Model": "Trial", "MediaAvailable": True,
+                      "CanPowerOff": True}
+        self.objects = {"/drive": {DRIVE: self.drive}, "/disk": {BLOCK: self.block}}
+        self.events = []
+        m = self.media = Media.__new__(Media)
+        m.counter = m.generation = 0
+        m.entries = {}
+        m.busy = set()
+        m.changed = lambda: None
+        m.emit = lambda *args: self.events.append(args)
+        m.snapshot = lambda reply, fail: reply(self.objects)
+        m.refresh()
+
+    def test_blank_and_reprobe(self):
+        self.assertTrue(self.events[-1][-1].startswith("unknown:32"))
+        self.assertEqual(self.events[-1][2], "Trial")
+        self.media.request(1, "open", "-")
+        self.media.request(1, "copy", "-")
+        self.assertEqual(self.events[-2:], [("media-result", "failed")] * 2)
+        self.objects["/disk"][FS] = {"MountPoints": []}
+        self.media.request(1, "remove", "-")
+        self.assertEqual(self.events[-1], ("media-result", "failed"))
+        self.media.refresh()
+        self.assertEqual(self.events[-1][1::3], (2, 0))
+        self.media.removed("/disk", [BLOCK])
+        del self.objects["/disk"][FS]
+        self.media.refresh()
+        self.assertEqual(list(self.media.entries), [3])
+
+    def test_partitions_and_encryption(self):
+        from src.media import UD
+        self.objects["/part"] = {BLOCK: dict(self.block, IdUsage="crypto"), UD+".Partition": {}}
+        self.media.refresh()
+        self.assertTrue(self.events[-1][-1].startswith("encrypted:"))
+        self.assertEqual(list(self.media.entries), [1])
+        self.assertIsNone(removal(self.objects, "/drive"))
+        self.objects["/other"] = {BLOCK: self.block.copy(), UD+".Partition": {}, FS: {}}
+        self.assertEqual([v[0] for v in volumes(self.objects)], ["/other"])
+
+    def test_protected_devices(self):
+        for k, v in (("HintIgnore", True), ("HintSystem", True), ("IdUsage", "raid"),
+                     ("CryptoBackingDevice", "/encrypted")):
+            with patch.dict(self.block, {k: v}):
+                self.assertFalse(list(volumes(self.objects)))
+        for k, v in (("MediaAvailable", False), ("ConnectionBus", "ata")):
+            with patch.dict(self.drive, {k: v}):
+                self.assertFalse(list(volumes(self.objects)))
+        self.objects["/hidden"] = {BLOCK: dict(self.block, HintIgnore=True)}
+        self.assertFalse(list(volumes(self.objects)))
+
+    def test_disks_selection(self):
+        import stat
+        from types import SimpleNamespace
+        with patch("src.media.os.stat", return_value=SimpleNamespace(st_mode=stat.S_IFBLK, st_rdev=8)), \
+                patch("src.media.os.access", return_value=False) as access, \
+                patch("src.media.Gio.Subprocess.new") as launch:
+            self.media.request(1, "disks", "-")
+            self.assertEqual(self.events[-1], ("media-result", "missing-disks"))
+            access.return_value = True
+            self.block["DeviceNumber"] = 9
+            self.media.request(1, "disks", "-")
+            launch.assert_not_called()
+            self.block["DeviceNumber"] = 8
+            self.media.request(1, "disks", "-")
+            self.assertEqual(launch.call_args.args[0], ["/usr/bin/gnome-disks", "--block-device=/dev/fake"])
+            self.assertFalse(self.media.busy)

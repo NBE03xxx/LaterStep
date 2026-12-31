@@ -10,8 +10,12 @@ import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib
 
-if sys.argv[1:] != ["private"]:
-    raise SystemExit(subprocess.call(["dbus-run-session", "--", sys.executable, "-I", __file__, "private"]))
+if sys.argv[1:2] != ["private"]:
+    for mode in ("regular", "blank"):
+        subprocess.run(["dbus-run-session", "--", sys.executable, "-I", __file__, "private", mode],
+                       check=True)
+    raise SystemExit()
+mode = sys.argv[2]
 
 DBusGMainLoop(set_as_default=True)
 bus = dbus.SessionBus()
@@ -30,6 +34,13 @@ class Manager(dbus.service.Object):
     def GetManagedObjects(self):
         if "power" in calls:
             return {}
+        if mode != "regular":
+            return {drive: {ud + ".Drive": {"ConnectionBus": "usb", "MediaAvailable": True,
+                                             "Model": "TEST USB", "CanPowerOff": True,
+                                             "MediaRemovable": True}},
+                    block: {ud + ".Block": {"Drive": dbus.ObjectPath(drive), "HintSystem": False,
+                                             "Size": dbus.UInt64(32000000000),
+                                             "IdUsage": "crypto" if mode == "encrypted" else ""}}}
         paths = [] if "unmount" in calls else [dbus.ByteArray(os.fsencode(folder) + b"\0")]
         return {drive: {ud + ".Drive": {"ConnectionBus": "usb", "MediaAvailable": True,
                                          "CanPowerOff": True, "MediaRemovable": True}},
@@ -65,6 +76,10 @@ def receive(fd, condition):
     for line in data.decode().splitlines():
         if line == "media\t1\tTrial\tdrive-removable-media-usb\t1":
             calls.append("enumerate")
+        elif line.startswith("media\t1\tTEST USB\tdrive-removable-media-usb\tunknown:32") and not calls:
+            calls.append("blank")
+            proc.stdin.write(b"media 1 remove -\n")
+            proc.stdin.flush()
         elif line.startswith("capacity\t1\t") and "request" not in calls:
             calls.append("request")
             proc.stdin.write(b"media 1 remove -\n")
@@ -80,6 +95,9 @@ def receive(fd, condition):
 objects = Manager(bus, root)
 volume = Volume(bus, block)
 device = Device(bus, drive)
+if mode in ("demo", "encrypted"):
+    loop.run()
+    raise SystemExit()
 with tempfile.TemporaryDirectory() as folder:
     env = dict(os.environ, DBUS_SYSTEM_BUS_ADDRESS=os.environ["DBUS_SESSION_BUS_ADDRESS"],
                HOME=folder, LATERSTEP_SESSION="0", LATERSTEP_MEDIA="1",
@@ -92,5 +110,9 @@ with tempfile.TemporaryDirectory() as folder:
         loop.run()
         proc.stdin.close()
         assert proc.wait(timeout=4) == 0
+if mode == "blank":
+    assert calls == ["blank", "power", "safe", "removed"], calls
+    print("PASS blank USB removal without mount or unmount")
+    raise SystemExit()
 assert calls == ["enumerate", "request", "unmount", "power", "safe", "removed"], calls
 print("PASS private media bus, capacity, non-forced unmount, power-off and removal")

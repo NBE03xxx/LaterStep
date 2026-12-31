@@ -755,3 +755,9 @@ USB メモリ	USB stick
 操作できません。接続と権限を確認してください	Check the connection and permissions.
 先にメディアを開いてからドロップしてください	Open the volume before dropping files.
 ファイルマネージャーからコピーしてください	Use the file manager to copy these files.
+暗号化されたメディア	Encrypted media
+ファイルシステムを認識できません	Unrecognized file system
+機器全体	Whole device
+初期化するとデータが消えます	Formatting erases data
+ディスクユーティリティで開く…	Open in Disks…
+「ディスク」（gnome-disk-utility）が必要です	Install Disks (gnome-disk-utility) to inspect this device

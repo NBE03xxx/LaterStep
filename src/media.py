@@ -1,6 +1,7 @@
 """Removable volumes in the existing GLib session bridge. No automount or polling."""
 from collections import Counter
 import os
+import stat
 import unicodedata
 import dbus
 from gi.repository import Gio, GLib
@@ -44,14 +45,77 @@ def system_mount(fs):
 
 
 def volumes(objects):
+    """Use one whole-device fallback only when no usable filesystem exists.
+
+    A missing root (None) is distinct from an unmounted filesystem ("").
+    """
+    candidates = {}
+    excluded = set()
     for path, obj in objects.items():
-        block = obj.get(BLOCK, {})
-        drive = objects.get(block.get("Drive"), {}).get(DRIVE, {})
-        kind = media_kind(drive)
-        if (not kind or FS not in obj or block.get("HintSystem", True)
-                or system_mount(obj[FS]) or block.get("HintIgnore") or block.get("CryptoBackingDevice", "/") != "/"):
+        block = obj.get(BLOCK)
+        if not block:
             continue
-        yield path, block, drive, kind, mount_path(obj[FS])
+        device = block.get("Drive")
+        drive = objects.get(device, {}).get(DRIVE, {})
+        kind = media_kind(drive)
+        if not kind:
+            continue
+        hidden = (block.get("HintSystem", True) or block.get("HintIgnore")
+                  or block.get("CryptoBackingDevice", "/") != "/"
+                  or system_mount(obj.get(FS, {})))
+        if (hidden or FS in obj or block.get("IdUsage") in ("raid", "other")
+                or UD + ".Swapspace" in obj):
+            excluded.add(device)
+        if hidden:
+            continue
+        if FS in obj:
+            yield path, block, drive, kind, mount_path(obj[FS])
+        elif UD + ".Partition" not in obj and UD + ".Loop" not in obj:
+            candidates[device] = (path, block, drive, kind)
+    for device, candidate in candidates.items():
+        if device not in excluded:
+            yield (*candidate, None)
+
+
+def identity(path, block, root):
+    # A change from unknown to recognized must invalidate any open menu.
+    return path, block["Drive"], None if root is None else block.get("IdUUID", "")
+
+
+def device_state(objects, block, drive):
+    encrypted = any(obj.get(BLOCK, {}).get("Drive") == block["Drive"]
+                    and (UD + ".Encrypted" in obj or obj[BLOCK].get("IdUsage") == "crypto")
+                    for obj in objects.values())
+    size = block.get("Size") or drive.get("Size")
+    return ("encrypted:" if encrypted else "unknown:") + (GLib.format_size(size) if size else "")
+
+
+def inspect_disk(block, done, emit):
+    # Only select the current UDisks block device. No format or restore options.
+    device = os.fsdecode(bytes(block.get("Device", b"")).rstrip(b"\0"))
+    if not device.startswith("/dev/") or "/" in device[5:] or "\0" in device:
+        return done("failed")
+    try:
+        info = os.stat(device)
+        if not stat.S_ISBLK(info.st_mode) or info.st_rdev != block.get("DeviceNumber"):
+            return done("failed")
+    except OSError:
+        return done("failed")
+    tool = "/usr/bin/gnome-disks"
+    if not os.access(tool, os.X_OK):
+        return done("missing-disks")
+    try:
+        child = Gio.Subprocess.new([tool, "--block-device=" + device], Gio.SubprocessFlags.STDOUT_SILENCE)
+    except GLib.Error:
+        return done("failed")
+
+    def finished(proc, result):
+        try:
+            proc.wait_check_finish(result)
+        except GLib.Error:
+            emit("media-result", "failed")
+    child.wait_check_async(None, finished)
+    done()
 
 
 def removal(objects, drive_path):
@@ -71,7 +135,7 @@ def removal(objects, drive_path):
         b = obj.get(BLOCK, {})
         if b.get("Drive") != drive_path:
             continue
-        if (b.get("HintSystem", True) or system_mount(obj.get(FS, {})) or b.get("HintIgnore") or b.get("IdUsage") in ("crypto", "raid")
+        if (b.get("HintSystem", True) or system_mount(obj.get(FS, {})) or b.get("HintIgnore") or b.get("IdUsage") in ("crypto", "raid") or UD + ".Encrypted" in obj
                 or obj.get(UD + ".Swapspace", {}).get("Active")):
             return None
         if mount_path(obj.get(FS, {})):
@@ -129,12 +193,14 @@ class Media:
                 return
             prior = {v[:3]: i for i, v in self.entries.items()}
             entries = {}
+            states = {}
             for path, block, drive, kind, root in volumes(objects):
-                key = (path, block["Drive"], block.get("IdUUID", ""))
+                key = identity(path, block, root)
                 if key not in prior:
                     self.counter += 1
                     prior[key] = self.counter
                 i = prior[key]
+                states[i] = device_state(objects, block, drive) if root is None else int(bool(root))
                 name = block.get("IdLabel") or drive.get("Model") or path.rsplit("/", 1)[-1]
                 name = "".join(c for c in str(name) if unicodedata.category(c)[0] != "C")
                 name = " ".join(name.split())[:80] or path.rsplit("/", 1)[-1]
@@ -146,7 +212,7 @@ class Media:
                     entries[i] = (*v[:4], v[0].rsplit("/", 1)[-1] + " · " + v[4], v[5])
             self.entries = entries
             self.emit("media", *[field for i, v in sorted(entries.items())
-                                 for field in (i, v[4], v[5], int(bool(v[3])))])
+                                 for field in (i, v[4], v[5], states[i])])
             for i, v in entries.items():
                 if v[3]:
                     Gio.File.new_for_path(v[3]).query_filesystem_info_async(
@@ -174,13 +240,13 @@ class Media:
         if op == "refresh":
             self.changed()
             return
-        if op not in ("open", "remove", "copy"):
+        if op not in ("open", "remove", "copy", "disks"):
             return
         entry = self.entries.get(i)
         if not entry or entry[1] in self.busy:
             self.emit("media-result", "busy")
             return
-        path, drive, uuid, original = entry[:4]
+        path, drive, _, original = entry[:4]
         self.busy.add(drive)
         unmounted = set()
 
@@ -225,7 +291,7 @@ class Media:
             if not current or current[:3] != entry[:3]:
                 return done("failed")
             match = next((v for v in volumes(objects) if v[0] == path), None)
-            if not match or match[1]["Drive"] != drive or match[1].get("IdUUID", "") != uuid:
+            if not match or identity(path, match[1], match[4]) != entry[:3]:
                 return done("failed")
             root = match[4]
             if op == "remove":
@@ -239,6 +305,12 @@ class Media:
                     unmounted.add(mounts[0])
                     return invoke(mounts[0], FS, "Unmount", lambda: self.snapshot(checked, fail))
                 return invoke(drive, DRIVE, method, lambda: done("safe"))
+            if root is None:
+                if op == "disks":
+                    return inspect_disk(match[1], done, self.emit)
+                return done("failed")
+            if op == "disks":
+                return done("failed")
             if op == "copy" and (not root or root != original or match[1].get("ReadOnly")):
                 return done("failed")
             if root:

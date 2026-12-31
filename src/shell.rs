@@ -2017,7 +2017,9 @@ impl App {
                 if local { self.workspace } else { pins::GLOBAL },
                 self.shell.apps[i].id.clone(),
             ),
-            Control::Media(id, media::Op::Open) => return Control::Media(id, media::Op::Menu),
+            Control::Media(id, media::Op::Open | media::Op::Menu) => {
+                return Control::Media(id, media::Op::Menu)
+            }
             Control::Tray(id) => return Control::TrayMenu(id),
             Control::ExpandDock => return Control::ExpandDock,
             Control::Clip => return Control::ClipMenu,

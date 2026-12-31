@@ -151,6 +151,8 @@ When you connect a USB drive, its icon appears at the opposite end of the runnin
 - To copy files, open the volume first. Drag files from Files onto the icon and confirm the destination. Check progress in Files.
 - Wait for copying to finish and close open files. Right-click the icon and choose Safely Remove… to remove all volumes on that device. Wait for “Safe to remove” before unplugging it.
 
+If the file system is unrecognized, click the device icon to check its status. When encryption is detected, the menu shows “Encrypted media”. The device may already contain data. Choose **Open in Disks…** to inspect it. Do not format a device containing data you need. This action requires GNOME Disks (gnome-disk-utility).
+
 # Reveal {#settings-reveal}
 
 Push the pointer against the edge where the panel is hidden, at least one icon away from either corner. For an easier gesture, choose the waiting option and pause at the edge for about 0.35 seconds.

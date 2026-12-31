@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.3.3（未公開）
+
+[リリースノート](docs/notes-0.3.3.md) · [導入ガイド](docs/install-0.3.3.md)
+
+- 未フォーマットの USB メモリなど、ファイルシステムを認識できない機器も表示し、GNOME「ディスク」で対象を確認できるようにしました。
+
 ## [0.3.2](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.3.2)（2026-12-31 日本時間）
 
 [リリースノート](docs/notes-0.3.2.md) · [導入ガイド](docs/install-0.3.2.md)

@@ -29,11 +29,17 @@ if [[ ${1:-} != isolated ]]; then
 fi
 work=$(mktemp -d)
 server=
+mock=
 stop_preview() {
     if [[ -n $server ]]; then
         kill "$server" 2>/dev/null || true
         wait "$server" || true
         server=
+    fi
+    if [[ -n $mock ]]; then
+        kill "$mock" 2>/dev/null || true
+        wait "$mock" || true
+        mock=
     fi
 }
 trap 'stop_preview; rm -rf -- "$work"' EXIT
@@ -105,7 +111,7 @@ elif [[ $mode == dockapps || $mode == v026 || $mode == v026-drm ]]; then
         printf '4 %s\n' "$id" >>"$cfg/pins"
         printf '[Dock %s]\nOptions=@laterstep:%s\\n0\\n\\ntrue\n' "$id" "$kind" >>"$cfg/pin-options.ini"
     done
-elif [[ $mode == media ]]; then
+elif [[ $mode == media || $mode == media-demo ]]; then
     export LATERSTEP_MEDIA_PREVIEW=1
     printf '4 org.laterstep.ControlCenter\n' >"$XDG_CONFIG_HOME/laterstep/pins"
     printf 'LaterStep media copy test\n' >"$HOME/LaterStep-test.txt"
@@ -198,6 +204,16 @@ for pass in 1 2; do
         scale=$((75 + pass * 25))
         printf '[Appearance]\nTextScale=%s\n' "$scale" >"$XDG_CONFIG_HOME/laterstep/appearance.ini"
     fi
+    if [[ $mode == media-demo ]]; then
+        # Isolate the mock from the machine's UDisks service for both passes.
+        export DBUS_SYSTEM_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:?}"
+        export GIO_USE_VOLUME_MONITOR=unix GIO_USE_VFS=local
+        kind=demo
+        if [[ $pass == 2 ]]; then kind=encrypted; fi
+        python3 -I scripts/media-protocol.py private "$kind" &
+        mock=$!
+        gdbus wait --session --timeout 5 org.freedesktop.UDisks2
+    fi
     : >"$work/log"
     if [[ $mode == updates && $pass == 2 ]]; then
         unset LATERSTEP_UPDATE_PREVIEW
@@ -212,7 +228,9 @@ for pass in 1 2; do
         if ! kill -0 "$server" 2>/dev/null; then tail -10 "$work/log"; exit 1; fi
         sleep .05
     done
-    if [[ $mode == media ]]; then
+    if [[ $mode == media-demo ]]; then
+        echo "模擬 USB $pass/2 ($kind)　実機器への接続と「ディスク」の起動はできません。試験窓を閉じて端末で Enter。"
+    elif [[ $mode == media ]]; then
         socket=$(sed -n 's/^WAYLAND_DISPLAY=//p' "$work/log" | head -1)
         [[ -n $socket ]] || exit 1
         # Only the private dbus-run-session started above inherits this socket.

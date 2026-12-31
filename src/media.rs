@@ -5,6 +5,7 @@ use crate::i18n::tr;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Op {
     Open,
+    Disks,
     Menu,
     Properties,
     Ask,
@@ -24,10 +25,27 @@ struct Volume {
     name: String,
     icon: String,
     mounted: bool,
+    unrecognized: Option<DeviceInfo>,
     usage: Option<(u8, String)>,
+}
+struct DeviceInfo {
+    encrypted: bool,
+    size: String,
 }
 impl Volume {
     fn detail(&self) -> String {
+        if let Some(info) = &self.unrecognized {
+            let state = tr(if info.encrypted {
+                "暗号化されたメディア"
+            } else {
+                "ファイルシステムを認識できません"
+            });
+            return if info.size.is_empty() {
+                state.into()
+            } else {
+                format!("{state}  ·  {}", info.size)
+            };
+        }
         self.usage
             .as_ref()
             .map(|(_, s)| s.clone())
@@ -53,6 +71,14 @@ impl Media {
         let mut next = Vec::new();
         for f in fields.chunks_exact(4) {
             let Ok(id) = f[0].parse() else { continue };
+            let unrecognized = match f[3].split_once(':') {
+                Some((kind @ ("unknown" | "encrypted"), size)) => Some(DeviceInfo {
+                    encrypted: kind == "encrypted",
+                    size: size.into(),
+                }),
+                None if matches!(f[3], "0" | "1") => None,
+                _ => continue,
+            };
             let mounted = f[3] == "1";
             let usage = self
                 .get(id)
@@ -63,6 +89,7 @@ impl Media {
                 name: f[1].into(),
                 icon: f[2].into(),
                 mounted,
+                unrecognized,
                 usage,
             });
         }
@@ -114,7 +141,9 @@ impl Media {
                                 "drive-harddisk-usb" => "USB ドライブ",
                                 _ => "USB メモリ",
                             }),
-                            tr(if v.mounted {
+                            tr(if v.unrecognized.is_some() {
+                                "機器全体"
+                            } else if v.mounted {
                                 "マウント済み"
                             } else {
                                 "未マウント"
@@ -125,7 +154,12 @@ impl Media {
                     row(tr("戻る"), Media(id, Menu));
                 }
                 _ => {
-                    row(tr("開く"), Media(id, Open));
+                    if v.unrecognized.is_some() {
+                        row(tr("初期化するとデータが消えます"), Readout);
+                        row(tr("ディスクユーティリティで開く…"), Media(id, Disks));
+                    } else {
+                        row(tr("開く"), Media(id, Open));
+                    }
                     row(tr("安全に取り外す…"), Media(id, Ask));
                     row(tr("プロパティ"), Media(id, Properties));
                 }
@@ -168,6 +202,7 @@ impl App {
                 match fields.next() {
                     Some("safe") => "安全に取り外せます",
                     Some("busy") => "使用中です。ファイルを閉じて再試行してください",
+                    Some("missing-disks") => "「ディスク」（gnome-disk-utility）が必要です",
                     Some("unsupported") => "この機器はファイルマネージャーで確認してください",
                     Some("handed") => "ファイルのコピーをファイルマネージャーに依頼しました",
                     _ => "操作できません。接続と権限を確認してください",
@@ -295,7 +330,14 @@ impl App {
             } else {
                 let v = &items[index];
                 let mut t = Tile::icon(
-                    Control::Media(v.id, Op::Open),
+                    Control::Media(
+                        v.id,
+                        if v.unrecognized.is_some() {
+                            Op::Menu
+                        } else {
+                            Op::Open
+                        },
+                    ),
                     v.icon.clone(),
                     0,
                     v.name.clone(),
@@ -325,6 +367,7 @@ impl App {
         let payload;
         let (command, data) = match op {
             Op::Open => ("open", "-"),
+            Op::Disks => ("disks", "-"),
             Op::Remove => ("remove", "-"),
             Op::Copy => {
                 let Some((target, data)) = copy else { return };
@@ -429,6 +472,27 @@ impl App {
             }
         }
         self.preferences.current = initial;
+        self.media_event("media\t3\tTest USB\tdrive-removable-media-usb\tunknown:32 GB");
+        let tile = self
+            .panels()
+            .into_iter()
+            .find(|t| t.action == Media(3, Op::Menu))
+            .unwrap();
+        assert_eq!(self.secondary(tile.action, false), tile.action);
+        let at = tile.rect.loc + Pos::from((10, 10));
+        self.activate(tile.action, at, time);
+        let items = self.panels();
+        assert!(items.iter().any(|t| t.action == Media(3, Op::Disks)));
+        assert!(!items
+            .iter()
+            .any(|t| matches!(t.action, Media(3, Op::Open | Op::Copy))));
+        assert!(self.shell.media.detail(3).unwrap().contains("32 GB"));
+        self.media_event("media\t4\tTest USB\tdrive-removable-media-usb\t0");
+        assert!(self.shell.menu.is_none());
+        assert!(self.panels().iter().any(|t| t.action == Media(4, Op::Open)));
+        self.media_event(
+            "media\t1\tDemo\tdrive-removable-media-usb\t1\t2\tBackup\tdrive-harddisk-solidstate\t0",
+        );
         self.preferences.current.panels = edge::Mode::Auto;
         assert!(!self.panels().iter().any(|t| matches!(t.action, Media(..))));
         self.reveal.shown = Some(Running);
