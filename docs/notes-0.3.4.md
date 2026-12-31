@@ -1,6 +1,6 @@
 # LaterStep 0.3.4
 
-[English](notes-0.3.4.en.md) · [変更履歴](../CHANGELOG.md)
+[English](notes-0.3.4.en.md) · [変更履歴](../CHANGELOG.md) · [配布ページ](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.3.4) · 2027年1月1日（日本時間）
 
 ## 0.4 系への更新に備える
 

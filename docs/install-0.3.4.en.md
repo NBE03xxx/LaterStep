@@ -2,6 +2,8 @@
 
 [日本語](install-0.3.4.md) · [Release notes](notes-0.3.4.en.md)
 
+Already using a packaged 0.3.x release? Follow the [update instructions](notes-0.3.4.en.md#how-to-update) in the release notes.
+
 For Ubuntu 26.04 LTS (amd64) with GDM, we recommend the **prebuilt deb**. Verify the files below before choosing an installation method.
 
 For Debian 13, use the [experimental Debian guide](install-debian.en.md).

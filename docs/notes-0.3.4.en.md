@@ -1,6 +1,6 @@
 # LaterStep 0.3.4
 
-[日本語](notes-0.3.4.md) · [Changelog](../CHANGELOG.en.md)
+[日本語](notes-0.3.4.md) · [Changelog](../CHANGELOG.en.md) · [Release files](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.3.4) · 2027-01-01 JST
 
 ## Get ready for 0.4.x
 
