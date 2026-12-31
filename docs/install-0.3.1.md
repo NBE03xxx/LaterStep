@@ -1,4 +1,4 @@
-# LaterStep 0.3.1 の導入（未公開）
+# LaterStep 0.3.1 の導入
 
 [English](install-0.3.1.en.md) · [リリースノート](notes-0.3.1.md)
 
@@ -8,7 +8,7 @@ Debian 13 では[試験サポートの手順](install-debian.md)を使ってく�
 
 ## 署名とファイルの確認
 
-公開後、[配布一覧](https://github.com/NBE03xxx/LaterStep/releases)で v0.3.1 を選び、**Assets** から以下の9点を新しいフォルダーに保存します。自動生成されたソース2点、他の版や試験セットは使いません。
+[v0.3.1 の配布ページ](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.3.1)を開き、**Assets** から以下の9点を新しいフォルダーに保存します。自動生成されたソース2点、他の版や試験セットは使いません。
 
 - `LaterStep.tar.gz`
 - `laterstep-session_0.3.1_amd64.deb`
