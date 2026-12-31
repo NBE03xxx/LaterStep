@@ -2,7 +2,7 @@
 
 [開発方針](development.md) · [公開計画](release-plan.md) · [公開前の点検](publication-audit.md) · [初回ベータの判定](beta-review.md)
 
-[第57段階の総合検証](phase57.md) · [第58段階の配布予行と判定手順](phase58.md)
+[第59段階のメディア試験](placement.md#メディアの検証) · [第57段階の総合検証](phase57.md) · [第58段階の配布予行と判定手順](phase58.md)
 
 [第25段階のヘルプの検証](help.md#第25段階の検証記録)にはブラウザー・仮想画面・導入試験の結果をまとめた。
 

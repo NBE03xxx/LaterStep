@@ -18,12 +18,18 @@ pub struct Settings {
     pub panels: Mode,
     pub dwell: bool,
     pub corner: bool,
+    pub media: &'static str,
     pub group_minimized: bool,
     pub classic_menu: bool,
     pub layout: placement::Layout,
     pub always: edge::Panels,
 }
 
+pub fn media_position(value: &str) -> Option<&'static str> {
+    ["end", "start", "tl", "tr", "bl", "br", "off"]
+        .into_iter()
+        .find(|key| *key == value)
+}
 impl Settings {
     pub fn parse(mode: &str, reveal: &str, visible: &str) -> Result<Self, &'static str> {
         let panels = match mode {
@@ -56,6 +62,7 @@ impl Settings {
             panels,
             dwell,
             corner: true,
+            media: "end",
             group_minimized: false,
             classic_menu: false,
             layout: Default::default(),
@@ -122,6 +129,7 @@ impl Settings {
                     "modern"
                 },
             );
+            file.set_string("Display", "RemovableMedia", self.media);
             file.set_boolean("Display", "GroupMinimized", self.group_minimized);
             file.set_string("Display", "Placement", &self.layout.wire());
             file.set_string("Display", "AlwaysVisible", &self.visible());
@@ -390,6 +398,7 @@ impl State {
             appearance::Autostart::All => "all",
             appearance::Autostart::User => "user",
         })
+        .env("LATERSTEP_MEDIA_POSITION", settings.media)
         .arg(settings.group_minimized.to_string())
         .arg(if settings.classic_menu {
             "classic"
@@ -537,11 +546,12 @@ fn dialog(
             }
         }
         let parsed = match parts.as_slice() {
-            [mode, reveal, visible, corner, group, menu, layout, rest @ .., visual] => {
+            [mode, reveal, visible, corner, group, menu, media, layout, rest @ .., visual] => {
                 Settings::parse(mode, reveal, visible)
                     .ok()
                     .and_then(|mut s| {
                         s.corner = corner.parse().ok()?;
+                        s.media = media_position(media)?;
                         s.group_minimized = group.parse().ok()?;
                         s.classic_menu = match *menu {
                             "classic" => true,

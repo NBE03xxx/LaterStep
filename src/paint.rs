@@ -409,6 +409,16 @@ impl Label {
                     );
                     cr.restore().unwrap();
                 }
+                if let Some(used) = self.usage {
+                    cr.set_source_rgb(0.12, 0.14, 0.16);
+                    rect(8, 59, w - 16, 3);
+                    if used >= 90 {
+                        cr.set_source_rgb(0.97, 0.57, 0.2);
+                    } else {
+                        cr.set_source_rgb(0.38, 0.78, 0.68);
+                    }
+                    rect(8, 59, (w - 16) * i32::from(used) / 100, 3);
+                }
                 if *badge > 0 {
                     cr.set_source_rgb(0.08, 0.12, 0.17);
                     rect(3, 48, w - 7, 16);
@@ -640,6 +650,7 @@ fn profile_menu() {
             .take(12)
             .map(|app| Label {
                 instrument: None,
+                usage: None,
                 group_count: 0,
                 button: None,
                 use_palette: false,

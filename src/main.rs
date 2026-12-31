@@ -705,6 +705,7 @@ impl App {
                     shell::Control::Clip
                         | shell::Control::Pin(..)
                         | shell::Control::Raise(..)
+                        | shell::Control::Media(..)
                         | shell::Control::Desktop
                 )
         });

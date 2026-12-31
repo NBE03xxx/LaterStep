@@ -43,12 +43,56 @@ impl ClientDndGrabHandler for App {
     }
 }
 impl App {
+    fn receive_media_drop(&mut self, id: u32, p: Point<i32, Logical>, source: WlDataSource) {
+        use smithay::reexports::calloop::channel;
+        let Ok((rx, tx)) = UnixStream::pair() else {
+            return;
+        };
+        let (send, recv) = channel::channel::<Vec<u8>>();
+        if self
+            .x11
+            .handle
+            .clone()
+            .insert_source(recv, move |event, _, app| {
+                if let channel::Event::Msg(bytes) = event {
+                    app.media_drop(id, p, bytes);
+                }
+            })
+            .is_err()
+        {
+            return;
+        }
+        let guard = Arc::new(());
+        self.files.pending = Arc::downgrade(&guard);
+        source.send(URI.into(), tx.as_fd());
+        let _ = std::thread::Builder::new()
+            .name("media-drop".into())
+            .spawn(move || {
+                let _guard = guard;
+                let mut data = Vec::new();
+                if rx.set_read_timeout(Some(Duration::from_secs(2))).is_err()
+                    || rx.take(16385).read_to_end(&mut data).is_err()
+                    || !local_uris(&data)
+                {
+                    data.clear();
+                }
+                let _ = send.send(data);
+            });
+    }
     // Request only the URI list, only on a physical left release over a
     // managed X11 client. Never perform a move or open the source files.
     pub fn drop_x11_files(&mut self, p: Point<f64, Logical>) {
         let Some(source) = self.files.source.as_ref() else {
             return;
         };
+        if let Some(shell::Control::Media(id, shell::media::Op::Open)) =
+            self.control(p.to_i32_floor())
+        {
+            if !self.lock.active && self.files.pending.upgrade().is_none() {
+                self.receive_media_drop(id, p.to_i32_floor(), source.clone());
+            }
+            return;
+        }
         if self.files.pending.upgrade().is_some()
             || self.control(p.to_i32_floor()).is_some()
             || !source.is_alive()

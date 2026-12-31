@@ -317,7 +317,7 @@ HELP_TOPICS = {
 
 class Preferences:
     def __init__(self, app, start_appearance=False):
-        self.saved = (*sys.argv[1:4], sys.argv[9], sys.argv[19], sys.argv[20])
+        self.saved = (*sys.argv[1:4], sys.argv[9], sys.argv[19], sys.argv[20], os.environ.get("LATERSTEP_MEDIA_POSITION","end"))
         self.saved_layout = sys.argv[10]
         self.updating = False
         self.incoming = b""
@@ -493,6 +493,11 @@ class Preferences:
                 self.group_minimized.connect("toggled", lambda *_: self.refresh() if not self.updating else None)
                 page.append(self.group_minimized)
                 page.append(label(tr("クリックで最小化した窓を順に戻し、すべて戻ると窓を切り替えます。"), "detail"))
+                page.append(Gtk.Separator())
+                self.media = combo({"end": "実行中アイコンの反対端", "start": "実行中アイコンの隣",
+                                    "tl": "左上", "tr": "右上", "bl": "左下", "br": "右下", "off": "非表示"})
+                self.media.connect("changed", lambda *_: self.refresh() if not self.updating else None)
+                row(page, "リムーバブルメディア", self.media)
             if options is REVEAL:
                 self.corner = Gtk.CheckButton(label=tr("デスクトップ表示・復元を有効にする"))
                 self.corner.connect("toggled", self.changed)
@@ -670,7 +675,7 @@ class Preferences:
                         for group in (MODES, REVEAL))
         names = ",".join(k for k in PANELS if self.buttons[k].get_active())
         return (mode, reveal, "none" if mode == "always" else names or "none",
-                str(self.corner.get_active()).lower(), str(self.group_minimized.get_active()).lower(), self.menu_style.get_active_id())
+                str(self.corner.get_active()).lower(), str(self.group_minimized.get_active()).lower(), self.menu_style.get_active_id(), self.media.get_active_id())
 
     def restore_page(self):
         if self.theme_page:
@@ -704,7 +709,7 @@ class Preferences:
             self.hardware.load_input(sys.argv[13])
             return
         self.themes.button = None
-        self.select(("overlap", "pressure", "none", "true", "false", "modern"),
+        self.select(("overlap", "pressure", "none", "true", "false", "modern", "end"),
                     ("1", ",".join(INDICATORS), "1"*len(INDICATORS), "x"),
                     (*STYLE_DEFAULT, WALL_DEFAULT, *([""]*(len(self.design.walls)-1))))
 
@@ -713,11 +718,12 @@ class Preferences:
     def select(self, values, indicators, design):
         self.design.select(design)
         self.indicators.select(indicators)
-        mode, reveal, names, corner, grouped, menu = values
+        mode, reveal, names, corner, grouped, menu, media = values
         self.updating = True
         self.corner.set_active(corner == "true")
         self.group_minimized.set_active(grouped == "true")
         self.menu_style.set_active_id(menu)
+        self.media.set_active_id(media)
         self.buttons[mode].set_active(True)
         self.buttons[reveal].set_active(True)
         for key in PANELS:

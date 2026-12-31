@@ -326,6 +326,9 @@ impl Appearance {
         if config.has_group("Display") && config.has_key("Display", "GroupMinimized")? {
             dock.group_minimized = config.boolean("Display", "GroupMinimized")?;
         }
+        if let Ok(value) = config.string("Display", "RemovableMedia") {
+            dock.media = crate::preferences::media_position(&value).unwrap_or("end");
+        }
         dock.classic_menu = config
             .string("Appearance", "MenuStyle")
             .is_ok_and(|v| v == "classic");
@@ -588,4 +591,19 @@ fn grouping_and_classic_menu_are_opt_in() {
         assert_eq!(loaded.group_minimized, enabled);
         assert_eq!(loaded.classic_menu, !enabled);
     }
+}
+
+#[test]
+fn removable_media_layout_round_trip() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("appearance.ini");
+    let mut settings = Appearance::load(dir.path()).unwrap().dock;
+    assert_eq!(settings.media, "end");
+    for value in ["start", "tl", "tr", "bl", "br", "off", "end"] {
+        settings.media = value;
+        settings.save(&path, None, None).unwrap();
+        assert_eq!(Appearance::load(dir.path()).unwrap().dock, settings);
+    }
+    fs::write(&path, "[Display]\nRemovableMedia=unknown\n").unwrap();
+    assert_eq!(Appearance::load(dir.path()).unwrap().dock.media, "end");
 }

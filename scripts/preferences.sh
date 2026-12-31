@@ -46,7 +46,7 @@ printf '[Appearance]\nPrivateProfile=true\n[Status]\nClock=false\nHiddenItems=of
 LATERSTEP_FIXTURE_HOME="$work" LATERSTEP_SMOKE=1 LATERSTEP_PREFS_TEST=1 timeout -k 2 26 target/laterstep-smoke | tee "$work/render.log"
 grep -Fxq "background-ready fit" "$work/render.log"
 grep -Fxq "background-ready horizontal" "$work/render.log"
-for entry in Count=7 Name7=資料 RememberApps=true First=probe-menu Hidden=probe-dock Left=true ButtonStyle=color History=33 MenuTransparency=true Placement=bottom,17,0,left,0,0,right,0,50,0 Panels=maximized MenuStyle=classic GroupMinimized=true DesktopCorner=false Reveal=dwell AlwaysVisible=running Clock=true Bell=false HiddenItems=offline Order=Network,IME,Clock,Volume,Battery,Bluetooth,Bell,Tray PrivateProfile=true \
+for entry in Count=7 Name7=資料 RememberApps=true First=probe-menu Hidden=probe-dock Left=true ButtonStyle=color History=33 MenuTransparency=true Placement=bottom,17,0,left,0,0,right,0,50,0 Panels=maximized MenuStyle=classic RemovableMedia=start GroupMinimized=true DesktopCorner=false Reveal=dwell AlwaysVisible=running Clock=true Bell=false HiddenItems=offline Order=Network,IME,Clock,Volume,Battery,Bluetooth,Bell,Tray PrivateProfile=true \
     DarkPinPalette=navy LightPinPalette=custom PinFill=diagonal \
     IconSize=80 Frameorg.gnome.Nautilus=csd Mode=light DarkPalette=custom LightPalette=custom DarkAccent=ffec44 LightAccent=220044 Gradient=false FontSize=12 CursorSize=32 'Default=horizontal|172430|426880|' 'Workspace2=solid|ac7621|426880|'; do
     grep -Fxq "$entry" "$file"

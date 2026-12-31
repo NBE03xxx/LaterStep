@@ -157,6 +157,20 @@ impl Tray {
         };
         self.items.iter().find(|i| i.id == id)?.pixels.clone()
     }
+    pub(super) fn media_command(&mut self, id: u32, op: &str, payload: &str) -> bool {
+        let Some(pipe) = &mut self.pipe else {
+            return false;
+        };
+        let line = format!("media {id} {op} {payload}\n");
+        match pipe.write(line.as_bytes()) {
+            Ok(n) if n == line.len() => true,
+            Ok(_) => {
+                let _ = pipe.shutdown(std::net::Shutdown::Write);
+                false
+            }
+            Err(_) => false,
+        }
+    }
     pub(super) fn advance(&mut self, height: i32) {
         let pages = self.visible().count().div_ceil(self.capacity(height));
         self.page %= pages.max(1);
@@ -250,6 +264,9 @@ impl Tray {
 
 impl App {
     fn tray_update(&mut self, line: &str) {
+        if self.media_event(line) {
+            return;
+        }
         if line == "ready" {
             crate::session::record("tray=ready");
             self.shell.tray.ready = true;
@@ -347,20 +364,39 @@ impl App {
 }
 
 pub fn start(handle: LoopHandle<'static, App>, app: &mut App) -> outputs::Result<()> {
-    if app.shell.tray.pipe.is_some() {
+    if let Some(pipe) = app.shell.tray.pipe.as_mut() {
+        if app.preferences.status.show_tray() {
+            pipe.write_all(b"enable-tray\n")?;
+        }
         return Ok(());
     }
     app.shell.tray.ready = true;
-    if !app.preferences.status.show_tray()
-        || (std::env::var("LATERSTEP_SESSION").as_deref() != Ok("1")
-            && std::env::var_os("LATERSTEP_TRAY").is_none())
+    let media = std::env::var("LATERSTEP_SESSION").as_deref() == Ok("1")
+        || std::env::var_os("LATERSTEP_MEDIA_PREVIEW").is_some();
+    if !media
+        && (!app.preferences.status.show_tray() || std::env::var_os("LATERSTEP_TRAY").is_none())
     {
         return Ok(());
     }
     let (pipe, input) = UnixStream::pair()?;
     pipe.set_nonblocking(true)?;
     let mut child = Command::new("/usr/bin/python3")
-        .args(["-I", "-c", include_str!("tray.py")])
+        .args([
+            "-I",
+            "-c",
+            concat!(include_str!("media.py"), "\n", include_str!("tray.py")),
+        ])
+        .env(
+            "LATERSTEP_TRAY_DISABLED",
+            if app.preferences.status.show_tray() {
+                "0"
+            } else {
+                "1"
+            },
+        )
+        .env("LATERSTEP_MEDIA", if media { "1" } else { "0" })
+        .env("WAYLAND_DISPLAY", &app.shell.socket)
+        .env_remove("WAYLAND_SOCKET")
         .env(
             "LATERSTEP_SYNC_ERROR",
             crate::i18n::tr("同期状態を取得できません"),
@@ -376,6 +412,7 @@ pub fn start(handle: LoopHandle<'static, App>, app: &mut App) -> outputs::Result
             if app.shell.tray.pending.is_some() {
                 app.shell.dismiss_menu();
             }
+            app.media_event("media");
             app.shell.tray = Tray::default();
             app.shell.tray.ready = true;
             app.dirty = true;

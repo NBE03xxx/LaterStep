@@ -4,7 +4,7 @@
 
 [Debian 13 rebuild test](rebuild-debian.en.md)
 
-This kit rebuilds the LaterStep executable for Ubuntu 26.04 amd64. The independent MATE authentication agent has separate source files. [Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), [0.2.2](install-0.2.2.en.md), [0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), [0.3.0](install-0.3.0.en.md), or [0.3.1](install-0.3.1.en.md) first.
+This kit rebuilds the LaterStep executable for Ubuntu 26.04 amd64. The independent MATE authentication agent has separate source files. [Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), [0.2.2](install-0.2.2.en.md), [0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), [0.3.0](install-0.3.0.en.md), [0.3.1](install-0.3.1.en.md), or [0.3.2](install-0.3.2.en.md) first.
 
 ## Preparation
 

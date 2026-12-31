@@ -105,6 +105,10 @@ elif [[ $mode == dockapps || $mode == v026 || $mode == v026-drm ]]; then
         printf '4 %s\n' "$id" >>"$cfg/pins"
         printf '[Dock %s]\nOptions=@laterstep:%s\\n0\\n\\ntrue\n' "$id" "$kind" >>"$cfg/pin-options.ini"
     done
+elif [[ $mode == media ]]; then
+    export LATERSTEP_MEDIA_PREVIEW=1
+    printf '4 org.laterstep.ControlCenter\n' >"$XDG_CONFIG_HOME/laterstep/pins"
+    printf 'LaterStep media copy test\n' >"$HOME/LaterStep-test.txt"
 elif [[ $mode == trackpoint ]]; then
     printf '4 org.laterstep.ControlCenter\n' >"$XDG_CONFIG_HOME/laterstep/pins"
     for pass in 1 2; do
@@ -208,7 +212,13 @@ for pass in 1 2; do
         if ! kill -0 "$server" 2>/dev/null; then tail -10 "$work/log"; exit 1; fi
         sleep .05
     done
-    if [[ $mode == cleanup ]]; then
+    if [[ $mode == media ]]; then
+        socket=$(sed -n 's/^WAYLAND_DISPLAY=//p' "$work/log" | head -1)
+        [[ -n $socket ]] || exit 1
+        # Only the private dbus-run-session started above inherits this socket.
+        WAYLAND_DISPLAY="$socket" dbus-update-activation-environment WAYLAND_DISPLAY HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
+        echo "試験 $pass/2　USB の操作は実際の機器に反映されます。コピー中は終了しないでください。試験窓を閉じて端末で Enter。"
+    elif [[ $mode == cleanup ]]; then
         for ((i=0;i<200;i++)); do
             if grep -Fxq 'settings-cleanup-ready' "$work/log"; then break; fi
             if ! kill -0 "$server" 2>/dev/null; then break; fi

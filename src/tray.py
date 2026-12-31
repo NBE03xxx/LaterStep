@@ -367,7 +367,7 @@ def vanished(name, old, new):
 
 
 def receive(fd, condition):
-    global buffer
+    global buffer, tray_enabled
     data = os.read(fd, 4096)
     if not data:
         loop.quit()
@@ -375,6 +375,16 @@ def receive(fd, condition):
     buffer += data
     while b"\n" in buffer:
         line, buffer = buffer.split(b"\n", 1)
+        if line == b"enable-tray":
+            if not tray_enabled:
+                start_tray()
+                tray_enabled = True
+            continue
+        if line.startswith(b"media "):
+            if media:
+                _, number, op, payload = line.decode().split()
+                media.request(int(number), op, payload)
+            continue
         op, number, value, token, x, y = line.decode().split()
         if number == "0" and fallback:
             fallback.request(token)
@@ -388,7 +398,8 @@ def receive(fd, condition):
 buffer = b""
 watcher = None
 fallback = None
-if __name__ == "__main__":
+def start_tray():
+    global watcher, fallback
     bus.add_signal_receiver(vanished, "NameOwnerChanged", dbus_interface="org.freedesktop.DBus",
                             bus_name="org.freedesktop.DBus")
     host = "org.kde.StatusNotifierHost.LaterStep_" + str(os.getpid())
@@ -415,9 +426,21 @@ if __name__ == "__main__":
         call(WATCH, PATH, WATCH, "RegisterStatusNotifierHost", "s", (host,))
         call(WATCH, PATH, PROPS, "Get", "ss", (WATCH, "RegisteredStatusNotifierItems"),
              lambda entries: [register(name) for name in entries])
-    GLib.io_add_watch(0, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, receive)
     if os.environ.get("LATERSTEP_SESSION") == "1" and not is_hidden("dropbox"):
         fallback = Dropbox()
         GLib.timeout_add_seconds(5, fallback.refresh)
+
+
+if __name__ == "__main__":
+    GLib.io_add_watch(0, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, receive)
+    tray_enabled = os.getenv("LATERSTEP_TRAY_DISABLED") != "1"
+    if tray_enabled:
+        start_tray()
+    media = None
+    if "Media" in globals() and os.getenv("LATERSTEP_MEDIA") == "1":
+        try:
+            media = Media(bus, send)
+        except dbus.DBusException:
+            pass
     send("ready")
     loop.run()

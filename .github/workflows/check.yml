@@ -21,7 +21,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-nm-1.0 build-essential pkg-config libwayland-dev libxkbcommon-dev \
+          sudo apt-get install -y python3-dbus python3-gi gir1.2-gtk-4.0 gir1.2-nm-1.0 build-essential pkg-config libwayland-dev libxkbcommon-dev \
             libegl1-mesa-dev libglib2.0-dev libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev \
             libseat-dev libinput-dev libudev-dev libpixman-1-dev libgbm-dev libdrm-dev
           rustup default stable

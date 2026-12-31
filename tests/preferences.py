@@ -201,7 +201,7 @@ def exercise():
         view.themes.load()
         assert view.design.values() == view.saved_design
         view.tabs[0].set_active(True)
-        assert view.values() == ("overlap", "pressure", "none", "true", "false", "modern")
+        assert view.values() == ("overlap", "pressure", "none", "true", "false", "modern", "end")
         view.tabs[6].set_active(True)
         view.positions[0][0].set_active_id("left")
         view.positions[0][1].set_value(25)
@@ -212,9 +212,9 @@ def exercise():
         view.tabs[0].set_active(True)
         view.buttons["always"].set_active(True)
     elif step == "auto":
-        assert view.saved == ("always", "pressure", "none", "true", "false", "modern")
+        assert view.saved == ("always", "pressure", "none", "true", "false", "modern", "end")
         view.buttons["clip"].set_active(False)
-        assert view.values() == ("overlap", "pressure", "dock,running", "true", "false", "modern")
+        assert view.values() == ("overlap", "pressure", "dock,running", "true", "false", "modern", "end")
         view.revert.emit("clicked")
         assert view.checked() == set(PANELS)
         view.buttons["auto"].set_active(True)
@@ -222,14 +222,17 @@ def exercise():
         view.buttons["dwell"].set_active(True)
         view.corner.set_active(False)
     elif step == "maximized":
-        assert view.saved == ("auto", "dwell", "none", "false", "false", "modern")
+        assert view.saved == ("auto", "dwell", "none", "false", "false", "modern", "end")
         view.tabs[0].set_active(True)
         view.menu_style.set_active_id("classic")
+        view.media.set_active_id("start")
         view.group_minimized.set_active(True)
         view.revert.emit("clicked")
         assert view.menu_style.get_active_id() == "modern"
+        assert view.media.get_active_id() == "end"
         assert not view.group_minimized.get_active()
         view.menu_style.set_active_id("classic")
+        view.media.set_active_id("start")
         view.group_minimized.set_active(True)
         view.buttons["maximized"].set_active(True)
     elif step in PANELS:
@@ -541,10 +544,10 @@ def exercise():
     else:
         assert view.saved_layout == "bottom,17,0,left,0,0,right,0,0,0"
         assert view.saved_design[len(STYLE_DEFAULT)+1] == "" and view.saved_design[len(STYLE_DEFAULT)+2].startswith("solid|ac7621|")
-        assert view.saved == ("maximized", "dwell", "running", "false", "true", "classic")
+        assert view.saved == ("maximized", "dwell", "running", "false", "true", "classic", "start")
         view.reset.emit("clicked")
         assert view.design.style() == STYLE_DEFAULT
-        assert view.values() == ("overlap", "pressure", "none", "true", "false", "modern")
+        assert view.values() == ("overlap", "pressure", "none", "true", "false", "modern", "end")
         view.revert.emit("clicked")
         assert view.values() == view.saved
         assert view.design.values() == view.saved_design

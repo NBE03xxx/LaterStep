@@ -463,6 +463,10 @@ impl Check {
         if std::env::var_os("LATERSTEP_VM_DISPLAY").is_some() {
             return self.display_trial(app, time);
         }
+        if std::env::var_os("LATERSTEP_MEDIA_TEST").is_some() {
+            app.check_media(time);
+            return true;
+        }
         if std::env::var_os("LATERSTEP_PREFS_TEST").is_some() {
             return self.preferences(app, time);
         }
@@ -3483,6 +3487,7 @@ impl Check {
                 assert_eq!(
                     config,
                     preferences::Settings {
+                        media: "start",
                         group_minimized: true,
                         classic_menu: true,
                         corner: false,

@@ -19,6 +19,8 @@ mod dock;
 mod drawer;
 #[path = "ime.rs"]
 pub mod ime;
+#[path = "media.rs"]
+pub mod media;
 #[path = "notifications.rs"]
 pub mod notifications;
 #[path = "paint.rs"]
@@ -70,6 +72,7 @@ enum CenterPage {
     Volume,
     Devices,
     Ime,
+    Media(u32, media::Op),
     Tray,
     Network,
     Bluetooth { manager: bool, requested: bool },
@@ -124,6 +127,7 @@ pub struct Shell {
     pub(crate) window_target: Option<WlSurface>,
     status: status::Status,
     pub ime: ime::Ime,
+    media: media::Media,
     pub tray: tray::Tray,
     devices: devices::Devices,
     volume_input: Option<String>,
@@ -192,6 +196,7 @@ impl Shell {
         self.nav = Default::default();
         self.reboot_reply = None;
         self.tray.cancel();
+        self.media.copy = None;
         self.center = None;
         self.volume_input = None;
         self.pin_menu = None;
@@ -312,6 +317,7 @@ struct Label {
     clip: Option<(usize, bool)>,
     menu_icon: Option<String>,
     icon: Option<(String, usize)>,
+    usage: Option<u8>,
     group_count: usize,
     text: String,
     width: i32,
@@ -404,6 +410,7 @@ pub enum Control {
     LockScreen,
     StopCast,
     Status(status::Item),
+    Media(u32, media::Op),
     Tray(u32),
     TrayMenu(u32),
     TrayFold,
@@ -545,6 +552,7 @@ impl Tile {
                 clip: None,
                 menu_icon: None,
                 icon: None,
+                usage: None,
                 group_count: 0,
                 text,
                 width,
@@ -987,6 +995,8 @@ impl App {
                 }
             } else if matches!(self.shell.center, Some(CenterPage::Ime)) {
                 self.shell.ime.menu(&mut tiles, p, area);
+            } else if let Some(CenterPage::Media(id, op)) = self.shell.center {
+                self.shell.media.menu(&mut tiles, p, area, id, op);
             } else if matches!(self.shell.center, Some(CenterPage::Tray)) {
                 self.shell.tray.menu(&mut tiles, p, area);
             } else if let Some(page) = self.shell.center {
@@ -996,6 +1006,7 @@ impl App {
                     | CenterPage::Volume
                     | CenterPage::Devices
                     | CenterPage::Ime
+                    | CenterPage::Media(..)
                     | CenterPage::Tray => unreachable!(),
                     CenterPage::Network => {
                         network = self.shell.status.network_detail();
@@ -1397,6 +1408,9 @@ impl App {
         .max(1);
         // The desktop shortcut belongs to a corner, not a panel.
         let edge = match t.action.panel() {
+            None if matches!(t.action, Control::Media(..)) => {
+                self.layout().get(self.media_panel()).edge
+            }
             Some(panel) => self.layout().get(panel).edge,
             None if t.rect.loc.x == area.loc.x => placement::Edge::Left,
             None => placement::Edge::Right,
@@ -1434,6 +1448,10 @@ impl App {
                 } else {
                     format!("{}  ·  {state} / {menu_hint}", t.label.text)
                 }
+            }
+            Control::Media(id, _) => {
+                detail = self.shell.media.detail(id);
+                t.label.text.clone()
             }
             Control::Raise(..) if t.label.group_count > 1 => {
                 detail = Some(
@@ -1583,6 +1601,7 @@ impl App {
                 self.add_status(&mut tiles, grid.track, grid.extent());
             }
         }
+        self.media_tiles(&mut tiles);
         if self.placement.editing || self.placement.drag.is_some_and(|d| d.click.is_none()) {
             for panel in placement::GROUPS {
                 let t = self.group_track(panel);
@@ -1623,7 +1642,11 @@ impl App {
                 if t.in_menu {
                     return true;
                 }
-                let Some(panel) = t.action.panel() else {
+                let Some(panel) = t
+                    .action
+                    .panel()
+                    .or_else(|| matches!(t.action, Control::Media(..)).then(|| self.media_panel()))
+                else {
                     return true;
                 };
                 if self.shell.gesture.as_ref().is_some_and(|d| match panel {
@@ -1994,6 +2017,7 @@ impl App {
                 if local { self.workspace } else { pins::GLOBAL },
                 self.shell.apps[i].id.clone(),
             ),
+            Control::Media(id, media::Op::Open) => return Control::Media(id, media::Op::Menu),
             Control::Tray(id) => return Control::TrayMenu(id),
             Control::ExpandDock => return Control::ExpandDock,
             Control::Clip => return Control::ClipMenu,
@@ -2448,6 +2472,7 @@ impl App {
         let reboot_reply = self.shell.reboot_reply.take();
         let pending = self.shell.pin_menu.take();
         let target = self.shell.window_target.take();
+        let copy = self.shell.media.copy.take();
         self.shell.dismiss_menu();
         self.dirty = true;
         match c {
@@ -2643,6 +2668,7 @@ impl App {
             }
             Control::LockScreen => self.lock.requested = true,
             Control::StopCast => self.stop_cast("control center"),
+            Control::Media(id, op) => self.media_action(id, op, anchor, copy),
             Control::TrayFold => self.shell.tray.advance(
                 self.track(Dock).length - self.preferences.status.height(&self.shell.status),
             ),

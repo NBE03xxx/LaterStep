@@ -143,6 +143,14 @@ Use Preview Maximized Windows to check the space available and save. To keep jus
 
 Turn on **Group windows of the same app** and save. Each app has one icon per workspace. The number at the top right includes visible and minimized windows. Click to restore one window at a time. Once all windows are open, keep clicking to cycle through them. By default, each window has its own icon.
 
+## Removable media
+
+When you connect a USB drive, its icon appears at the opposite end of the running apps edge (normally bottom right). Under Removable media, you can also choose any corner, place icons next to running apps, or hide them. Internal drives are excluded.
+
+- Click to open a volume. Hover over the icon to check available space.
+- To copy files, open the volume first. Drag files from Files onto the icon and confirm the destination. Check progress in Files.
+- Wait for copying to finish and close open files. Right-click the icon and choose Safely Remove… to remove all volumes on that device. Wait for “Safe to remove” before unplugging it.
+
 # Reveal {#settings-reveal}
 
 Push the pointer against the edge where the panel is hidden, at least one icon away from either corner. For an easier gesture, choose the waiting option and pause at the edge for about 0.35 seconds.

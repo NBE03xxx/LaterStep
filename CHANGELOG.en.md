@@ -2,6 +2,13 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.3.2 (Unreleased)
+
+[Release notes](docs/notes-0.3.2.en.md) · [Installation guide](docs/install-0.3.2.en.md)
+
+- Open removable drives, check free space and safely remove them from the desktop. Choose where their icons appear or hide them.
+- Drop local files from Nautilus onto a mounted volume and confirm the copy destination.
+
 ## [0.3.1](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.3.1) (2026-12-31 JST)
 
 [Release notes](docs/notes-0.3.1.en.md) · [Installation guide](docs/install-0.3.1.en.md)
