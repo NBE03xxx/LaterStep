@@ -1,6 +1,6 @@
 # LaterStep 0.4.4
 
-[日本語](notes-0.4.4.md) · [Changelog](../CHANGELOG.en.md) · [Installation guide](install-0.4.4.en.md) · Unreleased
+[日本語](notes-0.4.4.md) · [Changelog](../CHANGELOG.en.md) · [Installation guide](install-0.4.4.en.md) · [Release files](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.4) · 2027-01-02 JST
 
 ## Unlocking after sleep
 
@@ -16,4 +16,4 @@ Locking or sleeping stops listening, sharing and remote control. Unlocking does 
 
 ## Updating
 
-On Ubuntu 26.04 LTS (amd64), if you use only the desktop package, [update in Desktop Settings](update.en.md) after release, then sign out and back in. If the optional package is installed, stop listening and sharing, sign out of LaterStep, sign in to Ubuntu and [update both packages together](update.en.md#remote-access-packages).
+On Ubuntu 26.04 LTS (amd64), if you use only the desktop package, [update in Desktop Settings](update.en.md), then sign out and back in. If the optional package is installed, stop listening and sharing, sign out of LaterStep, sign in to Ubuntu and [update both packages together](update.en.md#remote-access-packages).

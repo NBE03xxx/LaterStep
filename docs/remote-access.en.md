@@ -1,6 +1,6 @@
-# Remote Access (0.4.3)
+# Remote Access (0.4.4)
 
-[日本語](remote-access.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md)
+[日本語](remote-access.md) · [Installing 0.4.4](install-0.4.4.en.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md)
 
 ## Desktop Sharing
 
@@ -39,7 +39,7 @@ Within 30 seconds of the prompt, press `Alt + Shift + Y` for viewing, `Alt + Shi
 
 ### Control the desktop
 
-**0.4.3**  Right-click the background and select **Search Apps**, or press Super if your client forwards it. Use Dock and Clip pins to launch apps and the running icons to restore windows. Click the mixer to open Control Center or right-click it to open the LaterStep menu.
+**0.4.3 and later**  Right-click the background and select **Search Apps**, or press Super if your client forwards it. Use Dock and Clip pins to launch apps and the running icons to restore windows. Click the mixer to open Control Center or right-click it to open the LaterStep menu.
 
 You can control windows that fit entirely on the shared screen. If a window extends beyond an edge, stop sharing, move it fully into view on the host, then reconnect.
 
@@ -55,7 +55,7 @@ Choose **Stop listening and sharing** or press `Alt + Shift + S` on the host, th
 
 The status above the buttons shows when listening or approval expires, authentication does not complete or a connection ends. If approval times out, reconnect and approve within 30 seconds. If authentication fails, verify the username, new password and certificate. If the client cannot connect, check the SSH tunnel and listening status. After listening ends, start again with a new password and certificate.
 
-**0.4.4 (unreleased)**
+### Stopping sharing and clearing the last image (0.4.4)
 
 When the host locks or sleeps, sharing stops. Unlocking does not restart it. To reconnect, start listening again and approve the new connection on the host.
 
@@ -66,8 +66,8 @@ With both packages at 0.4.4, the host tries to replace the last image with a sol
 
 ## Before updating
 
-Stop sharing and listening. If Remote Access is installed, sign out of LaterStep and update both packages together. If you only installed the desktop, use About LaterStep as usual.
+Stop sharing and listening. If Remote Access is installed, sign out of LaterStep, sign in to Ubuntu and [update both packages together](update.en.md#remote-access-packages). If you only installed the desktop, use About LaterStep as usual.
 
-Use one display and stop sharing before putting the host to sleep. Multiple displays and resuming a shared session after sleep are still under review. This version requires local approval and cannot sign in remotely.
+Use one display and stop sharing before putting the host to sleep. Sharing with multiple displays is still under review. This version requires local approval and cannot sign in remotely.
 
 [Remote login is a goal for 0.5.0 and later.](notes-0.4.0.en.md)

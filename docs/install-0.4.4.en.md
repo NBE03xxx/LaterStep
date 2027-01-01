@@ -1,6 +1,6 @@
 # Installing LaterStep 0.4.4
 
-**Unreleased.** After publication, users of 0.4.0 through 0.4.3 with only the desktop package can update the desktop in [Desktop Settings](update.en.md). If you have installed `laterstep-rdp`, stop listening and sharing, sign out of LaterStep and [update both packages together](update.en.md#remote-access-packages) from Ubuntu.
+If you use 0.4.0 through 0.4.3 with only the desktop package, update in [Desktop Settings](update.en.md). If you have installed `laterstep-rdp`, stop listening and sharing, sign out of LaterStep and [update both packages together](update.en.md#remote-access-packages) from Ubuntu.
 
 [日本語](install-0.4.4.md) · [Release notes](notes-0.4.4.en.md)
 
@@ -12,7 +12,7 @@ For Debian 13, use the [experimental Debian guide](install-debian.en.md).
 
 ## Verify the download
 
-After release, save the ten files below from **Assets** for v0.4.4 on the [releases page](https://github.com/NBE03xxx/LaterStep/releases). Use a new folder. Skip the automatic source archives.
+Save the ten files below from **Assets** for v0.4.4 on the [releases page](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.4). Use a new folder. Skip the automatic source archives.
 
 - `LaterStep.tar.gz`
 - `laterstep-session_0.4.4_amd64.deb`

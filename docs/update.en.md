@@ -2,7 +2,7 @@
 
 [日本語](update.md) · [Installation and removal](gdm.en.md) · [Debian 13 trial](install-debian.en.md)
 
-[0.4.3 installation](install-0.4.3.en.md)
+[0.4.4 installation](install-0.4.4.en.md)
 
 Save your work and finish or cancel pending restores.
 

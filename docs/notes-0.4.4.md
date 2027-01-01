@@ -1,6 +1,6 @@
 # LaterStep 0.4.4
 
-[English](notes-0.4.4.en.md) · [変更履歴](../CHANGELOG.md) · [導入ガイド](install-0.4.4.md) · 未公開
+[English](notes-0.4.4.en.md) · [変更履歴](../CHANGELOG.md) · [導入ガイド](install-0.4.4.md) · [配布ページ](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.4) · 2027年1月2日（日本時間）
 
 ## スリープ復帰時のロック画面
 
@@ -16,4 +16,4 @@ Windows の切断案内の背後に、共有中の最後の画面が残ること
 
 ## 更新方法
 
-Ubuntu 26.04 LTS（amd64）で本体のみをお使いの場合は、公開後に[デスクトップ設定から更新](update.md)し、再ログインしてください。追加パッケージを導入済みの場合は待受と共有を停止し、LaterStep からログアウトして Ubuntu で[両方をまとめて更新](update.md#リモートアクセスの管理)します。
+Ubuntu 26.04 LTS（amd64）で本体のみをお使いの場合は、[デスクトップ設定から更新](update.md)し、再ログインしてください。追加パッケージを導入済みの場合は待受と共有を停止し、LaterStep からログアウトして Ubuntu で[両方をまとめて更新](update.md#リモートアクセスの管理)します。

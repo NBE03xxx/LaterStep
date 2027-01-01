@@ -2,7 +2,7 @@
 
 [English](update.en.md) · [導入と削除](gdm.md) · [設定の復元対象](session.md#設定の退避と復元) · [Debian 13 で試す](install-debian.md)
 
-[0.4.3 の導入案内](install-0.4.3.md)
+[0.4.4 の導入案内](install-0.4.4.md)
 
 作業を保存し、設定の復元予約を済ませてください。
 
