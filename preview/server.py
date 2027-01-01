@@ -259,11 +259,26 @@ def session_stream(w, h):
     width, height = struct.unpack("=II", data)
     if not (0 < width <= 4096 and 0 < height <= 2160):
         raise RuntimeError("invalid output size")
+    if not peer.arm_stop():
+        raise RuntimeError("cannot prepare session stop")
     if len(fds) == 2 and not peer.bind_input(fds[1], width, height):
         raise RuntimeError("input unavailable")
     # The compositor owns the converter. The pipe closes on any revocation.
     video = fds[0]
-    limit = w*h*4
+    try:
+        forward_video(video, w*h*4)
+    finally:
+        os.close(video)
+        # Only an explicit stop sends the solid frame. Allow a brief display
+        # interval without servicing any input or reading another video frame.
+        # The compositor independently enforces the helper's exit deadline.
+        if peer.finish_stream():
+            time.sleep(.2)
+
+
+def forward_video(video, limit):
+    import select
+
     frame = bytearray()
     deadline = time.monotonic()+5
     while peer.service() == 1:

@@ -281,6 +281,7 @@ impl crate::App {
         #[cfg(feature = "remote-session")]
         if let Some(session) = self.cast.session.take() {
             self.cast.last_rdp = Some(session.outcome(reason));
+            session.stop();
             self.dirty = true;
         }
         if self.cast.active || self.cast.request.is_some() {

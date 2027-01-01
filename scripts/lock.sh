@@ -22,7 +22,7 @@ cleanup() {
 }
 trap cleanup EXIT
 fail() { echo "$1" | tee -a "$log" >&2; exit 1; }
-[[ $mode == check || $mode == visual || $mode == resume ]] || fail "Usage: bash scripts/lock.sh [check|visual|resume]"
+[[ $mode == check || $mode == visual || $mode == resume || $mode == rdp ]] || fail "Usage: bash scripts/lock.sh [check|visual|resume|rdp]"
 echo "mode=$mode" >>"$log"
 if [[ -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && -z ${WAYLAND_SOCKET:-} ]]; then
     fail "E01 No display. Run this in a terminal window on the GNOME desktop."
@@ -33,17 +33,26 @@ export LATERSTEP_SMOKE=1 LATERSTEP_OUTPUTS=2 LATERSTEP_SCALES=Nested-1=1.25,Nest
 export LATERSTEP_LOCK_TEST=${LATERSTEP_LOCK_TEST:-builtin}
 [[ $LATERSTEP_LOCK_TEST == builtin || -x $LATERSTEP_LOCK_TEST ]] || export LATERSTEP_LOCK_TEST=$PWD/target/locker/usr/bin/swaylock
 [[ $LATERSTEP_LOCK_TEST == builtin || -x $LATERSTEP_LOCK_TEST ]] || fail "E03 Missing swaylock. Install with: sudo apt install swaylock"
-unset LATERSTEP_WAKE_TEST LATERSTEP_WAKE_FAIL_TEST
+unset LATERSTEP_WAKE_TEST LATERSTEP_WAKE_FAIL_TEST LATERSTEP_SLEEP_RDP_TEST
+if [[ $mode == rdp ]]; then
+    for stage in waiting auth permission view control; do
+        LATERSTEP_SLEEP_RDP_TEST=$stage timeout 10s target/laterstep-smoke >>"$log" 2>&1
+        grep -x "PASS sleep revoked $stage" "$log"
+    done
+    exit 0
+fi
 if [[ $mode == resume ]]; then
     LATERSTEP_WAKE_TEST=1 timeout 20s target/laterstep-smoke >>"$log" 2>&1
     grep -q '^resume=focus-restored' "$log"
     [[ $(grep -c '^resume=restart' "$log") == 1 ]]
-    [[ $(grep -c '^resume=ready' "$log") == 2 ]]
+    [[ $(grep -c '^resume=ready' "$log") == 3 ]]
     grep -q '^resume=unavailable' "$log"
+    grep -q '^lock=early-unlock-rejected' "$log"
     if grep -q '^lock=unlocked' "$log"; then exit 1; fi
     grep '^PASS resume' "$log"
     LATERSTEP_WAKE_FAIL_TEST=1 LATERSTEP_LOCK_TEST="$work/missing" timeout 20s target/laterstep-smoke >>"$log" 2>&1
     [[ $(grep -c '^lock failed:' "$log") == 2 ]]
+    grep '^PASS queued sleep' "$log"
     grep '^PASS shield' "$log"
     exit 0
 fi
@@ -64,7 +73,7 @@ wait_for_locker() {
     local count=$1
     for _ in {1..120}; do
         if [[ $(grep -c '^lock=presented' "$log") -ge $count &&
-              $(grep -c '^lock=surface' "$log") -ge $((count * 2)) ]]; then
+              $(grep -Ec '^(lock|resume)=surface$' "$log") -ge $((count * 2)) ]]; then
             return 0
         fi
         sleep .05
@@ -73,7 +82,7 @@ wait_for_locker() {
 }
 wait_for_locker 1
 grep -q 'lock=presented' "$log" || fail "E05 Lock was not confirmed."
-[[ $(grep -c '^lock=surface' "$log") -ge 2 ]] || fail "E06 Two lock surfaces were not confirmed."
+[[ $(grep -Ec '^(lock|resume)=surface$' "$log") -ge 2 ]] || fail "E06 Two lock surfaces were not confirmed."
 if [[ $mode == visual ]]; then
     sleep 20
     kill -0 "$server"
@@ -85,12 +94,16 @@ kill -KILL "$(pgrep -P "$server" -x "laterstep-lock|swaylock")"
 wait_for_locker 2
 [[ $(grep -c '^lock=presented' "$log") -ge 2 ]]
 [[ $(grep -c '^lock=retry' "$log") == 1 ]]
-[[ $(grep -c '^lock=surface' "$log") -ge 4 ]]
+[[ $(grep -Ec '^(lock|resume)=surface$' "$log") -ge 4 ]]
 kill -KILL "$(pgrep -P "$server" -x "laterstep-lock|swaylock")"
-sleep .5
+for _ in {1..100}; do
+    grep -q '^resume=unavailable$' "$log" && break
+    sleep .05
+done
+grep -q '^resume=unavailable$' "$log"
 [[ $(grep -c '^lock=shielded' "$log") == 2 ]]
 kill -USR2 "$server"
 wait_for_locker 3
-[[ $(grep -c '^lock=presented' "$log") == 3 && $(grep -c '^lock=surface' "$log") == 6 ]]
+[[ $(grep -c '^lock=presented' "$log") == 3 && $(grep -Ec '^(lock|resume)=surface$' "$log") == 6 ]]
 if grep -q '^lock=unlocked' "$log"; then exit 1; fi
 echo 'PASS lock protocol, automatic recovery and manual retry' | tee -a "$log"

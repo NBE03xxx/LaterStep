@@ -169,7 +169,11 @@ impl App {
                 self.power.failed = Some(Action::Suspend);
                 self.dirty = true;
             }
-        } else if presented && self.lock.ready(&self.layout) {
+        } else if presented
+            && self
+                .lock
+                .prompt_ready(&self.layout, &self.seat.get_keyboard().unwrap())
+        {
             self.power.waiting = None;
             self.power.run(Action::Suspend);
         }

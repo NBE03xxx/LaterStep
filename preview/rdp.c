@@ -12,11 +12,26 @@
 #include <winpr/wlog.h>
 #include <libei.h>
 #include <linux/input-event-codes.h>
+#include <signal.h>
 #include <string.h>
 #include <unistd.h>
 
 static freerdp_peer *peer;
 static BOOL active;
+static volatile sig_atomic_t stopping;
+
+// The compositor signals only the one-use session process. Never call
+// FreeRDP or touch the frame buffer from the asynchronous signal handler.
+static void stop_stream(int signum) {
+    (void)signum;
+    stopping=1;
+}
+
+int arm_stop(void) {
+    struct sigaction action={.sa_handler=stop_stream};
+    sigemptyset(&action.sa_mask);
+    return sigaction(SIGTERM,&action,NULL)==0;
+}
 static struct ei *sender;
 static struct ei_device *kbd, *pos, *buttons, *wheel;
 static unsigned width, height, logical_w, logical_h;
@@ -172,7 +187,7 @@ static BOOL activate(freerdp_peer *p) {
 
 static BOOL key(rdpInput *in, UINT16 flags, UINT8 sc) {
     (void)in;
-    if (!kbd || !active || (flags & KBD_FLAGS_EXTENDED1)) return TRUE;
+    if (stopping || !kbd || !active || (flags & KBD_FLAGS_EXTENDED1)) return TRUE;
     unsigned code = sc;
     if (flags & KBD_FLAGS_EXTENDED) {
         static const unsigned ext[256] = {
@@ -201,7 +216,7 @@ static BOOL key(rdpInput *in, UINT16 flags, UINT8 sc) {
 }
 static BOOL pointer(rdpInput *in, UINT16 f, UINT16 x, UINT16 y) {
     (void)in;
-    if (!active || !pos || !buttons || !wheel) return TRUE;
+    if (stopping || !active || !pos || !buttons || !wheel) return TRUE;
     if (f & (PTR_FLAGS_WHEEL|PTR_FLAGS_HWHEEL)) {
         int delta=(f & PTR_FLAGS_WHEEL_NEGATIVE)?120:-120;
         ei_device_scroll_discrete(wheel,(f & PTR_FLAGS_HWHEEL)?-delta:0,(f & PTR_FLAGS_WHEEL)?delta:0);
@@ -271,7 +286,7 @@ int bind_input(int fd, unsigned w, unsigned h) {
     return sender && ei_setup_backend_fd(sender,fd)==0;
 }
 int service(void) {
-    if (!peer->CheckFileDescriptor(peer)) return -1;
+    if (stopping || !peer->CheckFileDescriptor(peer) || stopping) return -1;
     if (sender) {
         ei_dispatch(sender);
         struct ei_event *e;
@@ -336,15 +351,18 @@ static int rectangle(const BYTE *pixels, unsigned x, unsigned y, unsigned w, uns
     return peer->context->update->BitmapUpdate(peer->context,&batch) ? 1 : 0;
 }
 
-static int paint_frame(const BYTE *pixels, unsigned size, BOOL full) {
-    if (!active || size!=width*height*4) return 0;
+enum paint_mode { DELTA_FRAME, FULL_FRAME, STOP_FRAME };
+
+static int paint_frame(const BYTE *pixels, unsigned size, enum paint_mode mode) {
+    if (!active || size!=width*height*4 || (stopping && mode!=STOP_FRAME)) return 0;
     frames++;
     unsigned bw=merge_tiles?144:48, bh=merge_tiles?96:48;
     for (unsigned y=0;y<height;y+=bh) for (unsigned x=0;x<width;x+=bw) {
+        if (stopping && mode!=STOP_FRAME) return 0;
         unsigned w=MIN(bw,width-x), h=MIN(bh,height-y);
         unsigned dirty=0, count=0;
         for (unsigned j=0;j<h;j+=48) for (unsigned i=0;i<w;i+=48) {
-            if (full || changed(pixels,x+i,y+j,MIN(48,w-i),MIN(48,h-j))) dirty |= 1u<<count;
+            if (mode!=DELTA_FRAME || changed(pixels,x+i,y+j,MIN(48,w-i),MIN(48,h-j))) dirty |= 1u<<count;
             count++;
         }
         if (!dirty) continue;
@@ -354,10 +372,12 @@ static int paint_frame(const BYTE *pixels, unsigned size, BOOL full) {
             if (result>0) continue;
         }
         for (unsigned j=0;j<h;j+=48) for (unsigned i=0;i<w;i+=48) {
+            if (stopping && mode!=STOP_FRAME) return 0;
             if ((dirty&1) && rectangle(pixels,x+i,y+j,MIN(48,w-i),MIN(48,h-j))!=1) return 0;
             dirty>>=1;
         }
     }
+    if (mode==STOP_FRAME) return 1;
     if (!previous) previous=malloc(size);
     if (!previous) return 0;
     memcpy(previous,pixels,size);
@@ -365,9 +385,20 @@ static int paint_frame(const BYTE *pixels, unsigned size, BOOL full) {
 }
 
 int paint(const BYTE *pixels, unsigned size) {
-    return paint_frame(pixels,size,FALSE);
+    return paint_frame(pixels,size,DELTA_FRAME);
 }
 
 int paint_full(const BYTE *pixels, unsigned size) {
-    return paint_frame(pixels,size,TRUE);
+    return paint_frame(pixels,size,FULL_FRAME);
+}
+
+int finish_stream(void) {
+    if (!stopping || !active || !previous) return 0;
+    // Replace every tile, including edges, independently of the delta cache.
+    // The generated BGRX pixels never come from the desktop or lock screen.
+    unsigned size=width*height*4;
+    memset(previous,0x20,size);
+    int ok=paint_frame(previous,size,STOP_FRAME);
+    active=FALSE;
+    return ok;
 }

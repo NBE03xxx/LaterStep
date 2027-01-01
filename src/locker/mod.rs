@@ -228,7 +228,10 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for Client {
                 .unwrap();
                 c.keyboard = Some(xkb::State::new(&map));
             }
-            Enter { .. } => c.focused = true,
+            Enter { .. } => {
+                c.focused = true;
+                c.dirty = true;
+            }
             Leave { .. } => {
                 c.focused = false;
                 c.obsolete = true;

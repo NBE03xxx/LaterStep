@@ -1,6 +1,7 @@
 """Disposable nested desktop. Never control the user's display or login."""
 import os
 from pathlib import Path
+import signal
 import socket
 import subprocess as sp
 import tempfile
@@ -121,7 +122,7 @@ def run(server, relay, root):
         if settings:
             modes.append("view")
         else:
-            modes = ["cancel", "deny", "view", "timeout", "control", "keyboard", "disconnect", "view"]
+            modes = ["cancel", "deny", "view", "timeout", "control", "keyboard", "disconnect", "view", "lock"]
     if desktop:
         modes = ["control"]
     for mode in modes:
@@ -164,7 +165,7 @@ def run(server, relay, root):
         client_env = os.environ.copy()
         if desktop and manual:
             args.remove("/f")
-            args += ["/t:LaterStep RDP 0.4.3", "-grab-keyboard"]
+            args += ["/t:LaterStep RDP 0.4.4", "-grab-keyboard"]
             client_env.update(DISPLAY=os.environ["LS_CLIENT_DISPLAY"], XAUTHORITY=os.environ["LS_CLIENT_AUTH"])
         client = sp.Popen(["xfreerdp", "/args-from:stdin"], stdin=sp.PIPE, env=client_env,
                           stdout=sp.DEVNULL, stderr=sp.DEVNULL)
@@ -199,6 +200,10 @@ def run(server, relay, root):
                 color(client_screen, "996633" if mode not in ("keyboard", "disconnect") else "558833", 32)
                 if mode == "keyboard":
                     keys(host, 38)
+                elif mode == "lock":
+                    # Only this disposable compositor. Never unlock or send credentials.
+                    assert not manual
+                    server.send_signal(signal.SIGUSR2)
                 elif mode == "disconnect":
                     client.kill()
                 else:
@@ -217,6 +222,11 @@ def run(server, relay, root):
                         local("青いままなら Alt＋Shift＋S で停止してください。", 64, 50, 39)
                     else:
                         local("緑の PASS を確認したら試験窓をクリックしてください。")
+            if not manual and not settings and mode in ("view", "control", "keyboard", "lock"):
+                # Distinguish the final RDP bitmap from the black Xvfb root
+                # that appears when the client window has already closed.
+                color(client_screen, "202020", 3)
+                print("PASS solid stop frame", mode, flush=True)
             client.wait(timeout=40 if mode=="timeout" or manual else 6)
             if mode == "timeout":
                 print("approval wait seconds", round(time.monotonic()-start, 2), flush=True)

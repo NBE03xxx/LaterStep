@@ -12,6 +12,31 @@ events = ["sleep=prepare locked=false", "lock=shielded",
 
 
 class Sleep(unittest.TestCase):
+    def test_share_lid(self):
+        check = monitor["check_sleep"]
+        before = ["DRM connected eDP-1"]
+        after = before + [events[0], "share stopped: sleep", *events[1:], "resume=surface", "resume=ready"]
+        done = after + ["lock=unlocked"]
+        for ports, result in [([False], "missing"), ([True, True], "still-live"),
+                              ([True, False, True], "unexpectedly resumed"),
+                              ([True, False, False], None)]:
+            cmd = Mock()
+            logs = Mock(side_effect=[before, before, after, after, after, done, done])
+            with (patch.dict(check.__globals__, state=logs, command=cmd, inhibited=lambda: True,
+                             ports=Mock(side_effect=ports), suspended_seconds=Mock(side_effect=[5., 10.])),
+                  patch("time.sleep"), patch("sys.argv", ["", "", "", "", "tty3"]),
+                  patch.object(Path, "read_text", return_value="tty3")):
+                if result:
+                    with self.assertRaisesRegex(SystemExit, result):
+                        check("share-lid")
+                else:
+                    check("share-lid")
+                cmd.assert_not_called()
+        for bad in (done[::-1], done + ["lock=unlocked"], done + ["resume=restart"],
+                    [s for s in done if s != "share stopped: sleep"]):
+            with self.assertRaises(SystemExit):
+                monitor["verify_shared_sleep"](bad)
+
     def test_sequence(self):
         verify(events, 5.001)
         for bad in (events[::-1], events[1:], events[:-1]):

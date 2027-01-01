@@ -4,11 +4,11 @@
 
 [0.4.3 の導入案内](install-0.4.3.md)
 
-0.4.0〜0.4.3 のキットでは `libeis-dev libei-dev freerdp3-dev libwinpr3-dev` も準備します。build.rs、src/eis.c、preview/rdp.c、preview/server.py を同梱します。下記の展開と CARGO_HOME の設定後に `bash scripts/build-rdp-package.sh --candidate` を実行すると、Ubuntu 用の両 deb を target に作成します。パッケージ化には Ubuntu の mate-polkit の deb も必要です。オフラインでは MATE_DEB に絶対パスを指定します。追加側は OS のライブラリを使い、FreeRDP の NOTICE と Apache-2.0 を同梱します。
+0.4.0〜0.4.4 のキットでは `libeis-dev libei-dev freerdp3-dev libwinpr3-dev` も準備します。build.rs、src/eis.c、preview/rdp.c、preview/server.py を同梱します。下記の展開と CARGO_HOME の設定後に `bash scripts/build-rdp-package.sh --candidate` を実行すると、Ubuntu 用の両 deb を target に作成します。パッケージ化には Ubuntu の mate-polkit の deb も必要です。オフラインでは MATE_DEB に絶対パスを指定します。追加側は OS のライブラリを使い、FreeRDP の NOTICE と Apache-2.0 を同梱します。
 
 [Debian 13 の再構築試験](rebuild-debian.md)
 
-Ubuntu 26.04 amd64 向けの再構築資料です。対象は deb 内の `/usr/libexec/laterstep/laterstep` です。MATE 認証エージェントは独立した実行ファイルで、対応ソースは別添です。対象の版（[0.2.0](install-0.2.0.md)、[0.2.1](install-0.2.1.md)、[0.2.2](install-0.2.2.md)、[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)、[0.3.2](install-0.3.2.md)、[0.3.3](install-0.3.3.md)、[0.3.4](install-0.3.4.md)、[0.4.0](install-0.4.0.md)、[0.4.1](install-0.4.1.md)、[0.4.2](install-0.4.2.md)、[0.4.3](install-0.4.3.md)）の署名を検証してください。
+Ubuntu 26.04 amd64 向けの再構築資料です。対象は deb 内の `/usr/libexec/laterstep/laterstep` です。MATE 認証エージェントは独立した実行ファイルで、対応ソースは別添です。対象の版（[0.2.0](install-0.2.0.md)、[0.2.1](install-0.2.1.md)、[0.2.2](install-0.2.2.md)、[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)、[0.3.2](install-0.3.2.md)、[0.3.3](install-0.3.3.md)、[0.3.4](install-0.3.4.md)、[0.4.0](install-0.4.0.md)、[0.4.1](install-0.4.1.md)、[0.4.2](install-0.4.2.md)、[0.4.3](install-0.4.3.md)、[0.4.4](install-0.4.4.md)）の署名を検証してください。
 
 ## 準備
 

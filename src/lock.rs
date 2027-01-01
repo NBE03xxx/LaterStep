@@ -132,25 +132,34 @@ impl Lock {
         (self.child.is_some() && !self.sleeping && self.closed.load(Ordering::Acquire))
             .then_some(std::time::Duration::from_millis(100))
     }
-    pub fn check_locker(&mut self) {
+    pub fn check_locker(&mut self) -> bool {
         if self.reap_timeout().is_none() {
-            return;
+            return false;
         }
-        if let Some(child) = &mut self.child {
-            match child.try_wait() {
-                Ok(None) => return,
-                Ok(Some(_)) => self.child = None,
-                Err(_) => {
-                    self.closed.store(false, Ordering::Release);
-                    return;
+        let child = self.child.as_mut().unwrap();
+        match child.try_wait() {
+            Ok(None) => return false,
+            Ok(Some(_)) => self.child = None,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => return false,
+            Err(_) => {
+                self.child = None;
+                if self.active {
+                    self.resume = ResumeCheck::Failed;
                 }
+                return self.active;
             }
         }
         if self.active && !self.retried {
             self.retried = true;
             self.requested = true;
+            // A failed replacement needs a deadline even after a manual lock.
+            self.resume = ResumeCheck::Waiting(Instant::now() + RESUME_GRACE);
             println!("lock=retry");
+        } else if self.active {
+            self.resume = ResumeCheck::Failed;
+            println!("resume=unavailable");
         }
+        self.active
     }
     pub fn ready(&self, layout: &[(String, f64)]) -> bool {
         !layout.is_empty()
@@ -196,7 +205,11 @@ impl Lock {
         for (_, s, reported) in &mut self.surfaces {
             if !*reported && s.wl_surface() == surface {
                 *reported = true;
-                println!("lock=surface");
+                if matches!(self.resume, ResumeCheck::Idle) || self.sleeping {
+                    println!("lock=surface");
+                } else {
+                    println!("resume=surface");
+                }
             }
         }
     }
@@ -221,6 +234,34 @@ impl Drop for Lock {
     }
 }
 impl App {
+    // Handle each logind notification in order. Both notifications can be
+    // queued before the next iteration gets a chance to spawn the locker.
+    #[cfg(any(feature = "kms", feature = "smoke-test"))]
+    pub fn sleep_event(&mut self, sleep: bool, fd: Option<OwnedFd>) {
+        if sleep && self.lock.sleeping {
+            return;
+        }
+        let phase = if sleep { "prepare" } else { "returned" };
+        println!("sleep={phase} locked={}", self.lock.active);
+        self.idle.activity();
+        self.power.cancel_suspend();
+        self.stop_cast("sleep");
+        if !self.lock.active {
+            self.lock.retried = false;
+            self.shield_lock();
+            self.lock.requested = true;
+        }
+        self.lock.sleep_changed(sleep);
+        self.lock.delay = if sleep { fd } else { None };
+        // A locker may also have attached while preparing to suspend.
+        // Leave invalidates partial input and an in-flight PAM result.
+        self.seat
+            .get_keyboard()
+            .unwrap()
+            .set_focus(self, None, SERIAL_COUNTER.next_serial());
+        self.dirty = true;
+    }
+
     #[cfg(feature = "kms")]
     pub fn remove_lock_output(&mut self, removed: &Output) {
         if !self.lock.active {
@@ -285,6 +326,14 @@ impl App {
                     SERIAL_COUNTER.next_serial(),
                 );
                 println!("resume=focus-restored");
+                if !self.lock.fallback {
+                    // Enter makes the built-in client redraw every output.
+                    // A pre-sleep buffer alone does not prove it is responsive.
+                    for (_, _, reported) in &mut self.lock.surfaces {
+                        *reported = false;
+                    }
+                    return;
+                }
             }
             if keyboard
                 .current_focus()
@@ -324,7 +373,8 @@ impl App {
         self.lock.requested = false;
         self.lock.failed = false;
         // A new explicit request after a failed attempt allows one more try.
-        if matches!(self.lock.resume, ResumeCheck::Failed) {
+        let manual_retry = matches!(self.lock.resume, ResumeCheck::Failed);
+        if manual_retry {
             self.lock.retried = false;
         }
         if self.lock.active && !self.lock.sleeping && !matches!(self.lock.resume, ResumeCheck::Idle)
@@ -334,6 +384,10 @@ impl App {
         self.stop_cast("lock");
         if let Some(child) = &mut self.lock.child {
             if child.try_wait()?.is_none() {
+                if manual_retry {
+                    child.kill()?;
+                    self.lock.retiring = true;
+                }
                 return Ok(());
             }
         }
@@ -388,14 +442,14 @@ impl App {
         self.lock.retiring = false;
         self.lock.child = Some(child);
         self.lock.closed = closed;
-        if !self.lock.active {
-            self.lock.retried = false;
+        // An external sleep request already erected the shield before spawn.
+        if !self.lock.active || self.lock.retried || manual_retry {
+            self.shield_lock();
         }
-        self.shield_lock();
         Ok(())
     }
 
-    pub fn shield_lock(&mut self) {
+    fn shield_lock(&mut self) {
         self.finish_drag(0);
         self.shell.gesture = None;
         self.placement = Default::default();
@@ -475,7 +529,7 @@ impl SessionLockHandler for App {
             println!("lock=early-unlock-rejected");
             return;
         }
-        if !self.lock.active || self.lock.confirmation.is_some() {
+        if !self.lock.active || self.lock.confirmation.is_some() || self.lock.retiring {
             return;
         }
         self.lock.surfaces.clear();
@@ -486,6 +540,7 @@ impl SessionLockHandler for App {
         self.idle.activity();
         self.preferences.background.invalidate();
         self.lock.active = false;
+        self.lock.retried = false;
         self.consumed.clear();
         self.restore_focus();
         self.dirty = true;
@@ -499,7 +554,6 @@ delegate_session_lock!(App);
 #[cfg(feature = "kms")]
 pub fn watch_sleep(
     handle: smithay::reexports::calloop::LoopHandle<'static, App>,
-    auto_lock: bool,
 ) -> outputs::Result<()> {
     use gio::{glib, prelude::*};
     use smithay::reexports::calloop::channel;
@@ -539,18 +593,7 @@ pub fn watch_sleep(
     let (tx, rx) = channel::channel::<(bool, Option<OwnedFd>)>();
     handle.insert_source(rx, move |event, _, app| {
         if let channel::Event::Msg((sleep, fd)) = event {
-            let phase = if sleep { "prepare" } else { "returned" };
-            println!("sleep={phase} locked={}", app.lock.active);
-            app.idle.activity();
-            app.lock.sleep_changed(sleep);
-            app.stop_cast("sleep");
-            if sleep && auto_lock {
-                app.lock.delay = fd;
-                app.lock.requested = true;
-            } else {
-                app.lock.delay = None;
-            }
-            app.dirty = true;
+            app.sleep_event(sleep, fd);
         }
     })?;
     std::thread::Builder::new()
@@ -606,6 +649,11 @@ fn disconnected_locker_retries_only_once_after_resume() {
         lock.check_locker();
         assert!(lock.active && lock.child.is_none());
         assert_eq!(lock.requested, attempt == 0);
+        if attempt == 0 {
+            assert!(lock.input_blocked() && lock.resume_timeout().is_some());
+        } else {
+            assert!(lock.input_blocked() && lock.notice().is_some());
+        }
         lock.requested = false;
         lock.sleeping = true;
     }

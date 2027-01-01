@@ -64,6 +64,14 @@ fn check_settings_bar(app: &mut App, id: &str) {
 
 impl Check {
     pub fn step(&mut self, app: &mut App, time: u32) -> bool {
+        #[cfg(feature = "remote-session")]
+        if let Ok(mode) = std::env::var("LATERSTEP_SLEEP_RDP_TEST") {
+            if app.layout.is_empty() {
+                return false;
+            }
+            crate::remote_session::check_sleep(app, &mode);
+            return true;
+        }
         if std::env::var_os("LATERSTEP_DRAWER_TEST").is_some() {
             return app.check_drawer(&mut self.stage, time);
         }
@@ -713,13 +721,17 @@ impl Check {
         if std::env::var_os("LATERSTEP_WAKE_FAIL_TEST").is_some() {
             match self.stage {
                 0 => {
-                    app.lock.sleep_changed(true);
-                    app.lock.requested = true;
+                    app.cast.active = true;
+                    app.sleep_event(true, None);
+                    assert!(app.lock.active && app.lock.requested && !app.cast.active);
+                    // Resume may already be queued when the launch fails.
+                    app.sleep_event(false, None);
+                    assert!(app.lock.active && app.lock.input_blocked());
+                    println!("PASS queued sleep and resume revoked sharing before launch");
                     self.stage = 1;
                 }
                 1 if app.lock.failed => {
                     assert!(app.lock.active && app.lock.input_blocked());
-                    app.lock.sleep_changed(false);
                     app.lock.simulate_missing_frame();
                     self.stage = 2;
                 }
@@ -747,12 +759,14 @@ impl Check {
                 }
                 1 if app.lock.ready(&app.layout) && app.lock.confirmation.is_none() => {
                     assert!(app.lock.prompt_ready(&app.layout, &keyboard));
-                    app.lock.sleep_changed(true);
+                    app.sleep_event(true, None);
                     assert!(!app.lock.prompt_ready(&app.layout, &keyboard));
                     app.key(38u32.into(), KeyState::Pressed, time);
                     assert!(app.consumed.contains(&38u32.into()));
                     app.key(38u32.into(), KeyState::Released, time);
-                    keyboard.set_focus(app, None, SERIAL_COUNTER.next_serial());
+                    assert!(keyboard.current_focus().is_none());
+                    smithay::wayland::session_lock::SessionLockHandler::unlock(app);
+                    assert!(app.lock.active);
                     self.next = time + 1200;
                     self.stage = 2;
                     println!("resume-test=shield");
@@ -760,7 +774,7 @@ impl Check {
                 2 if time >= self.next => {
                     assert!(app.lock.active && app.lock.input_blocked());
                     app.cast.paused = true;
-                    app.lock.sleep_changed(false);
+                    app.sleep_event(false, None);
                     app.check_resume();
                     assert!(app.lock.input_blocked() && app.lock.resume_timeout().is_none());
                     assert!(keyboard.current_focus().is_none());
@@ -773,8 +787,8 @@ impl Check {
                 3 if !app.lock.input_blocked() => {
                     assert!(app.lock.active && keyboard.current_focus().is_some());
                     assert!(app.lock.prompt_ready(&app.layout, &keyboard));
-                    app.lock.sleep_changed(true);
-                    app.lock.sleep_changed(false);
+                    app.sleep_event(true, None);
+                    app.sleep_event(false, None);
                     app.lock.simulate_missing_frame();
                     self.stage = 4;
                 }
@@ -786,6 +800,11 @@ impl Check {
                 5 if app.lock.resume_timeout().is_none() => {
                     assert!(app.lock.active && app.lock.input_blocked() && !app.lock.requested);
                     assert!(!app.lock.prompt_ready(&app.layout, &keyboard));
+                    app.lock.requested = true;
+                    self.stage = 6;
+                }
+                6 if !app.lock.input_blocked() => {
+                    assert!(app.lock.active && app.lock.prompt_ready(&app.layout, &keyboard));
                     println!("PASS resume shield, input gate, focus, recovery and retry limit");
                     return true;
                 }

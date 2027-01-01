@@ -73,8 +73,19 @@ def verify_auto(lines, before):
     record("sleep=automatic-shield-before-suspend")
 
 
+def verify_shared_sleep(lines):
+    ordered = ["sleep=prepare locked=false", "share stopped: sleep", "lock=shielded",
+               "sleep=returned locked=true", "resume=ready", "lock=unlocked"]
+    if [s for s in lines if s in ordered] != ordered or any(
+            s.startswith(("resume=unavailable", "lock failed:", "lock=retry", "resume=restart"))
+            for s in lines):
+        raise SystemExit("share=unexpected-lock-sequence")
+
+
 def check_sleep(mode):
-    auto = mode in ("auto", "lid")
+    shared = mode == "share-lid"
+    lid = mode in ("lid", "share-lid")
+    auto = lid or mode == "auto"
     if auto:
         for _ in range(100):
             if any(line.startswith("DRM connected ") for line in state()):
@@ -95,12 +106,16 @@ def check_sleep(mode):
     if (vt.read_text().strip() != sys.argv[4] or "lock=unlocked" in lines
             or (auto and any(s.startswith(("lock=", "sleep=")) for s in lines))):
         raise SystemExit("sleep=cancelled")
-    if mode == "lid":
+    if shared:
+        if not ports():
+            raise SystemExit("share port=missing")
+        record("share port=live")
+    if lid:
         record("sleep=waiting-for-lid")
     else:
         record("sleep=requested-unlocked" if auto else "sleep=requested-while-locked")
         command("systemctl", "--no-ask-password", "--check-inhibitors=yes", "suspend")
-    for _ in range(900 if mode == "lid" else 200):
+    for _ in range(900 if lid else 200):
         duration = suspended_seconds() - before
         if duration > .5:
             record(f"sleep=resume seconds={duration:.2f}")
@@ -112,10 +127,20 @@ def check_sleep(mode):
                 verify_auto(state(), before)
             if "lock=unlocked" in state():
                 raise SystemExit("sleep=early-unlock")
+            if shared:
+                if ports():
+                    raise SystemExit("share port=still-live")
+                record("share port=gone-while-locked")
             record("sleep=still-locked")
             wait_for("lock=unlocked")
-            if "lock=surface" not in state():
+            lines = state()
+            if not {"lock=surface", "resume=surface"}.intersection(lines):
                 raise SystemExit("sleep=missing-lock-surface")
+            if shared:
+                verify_shared_sleep(lines)
+                if ports():
+                    raise SystemExit("share unexpectedly resumed")
+                record("share port=gone-after-unlock")
             record("sleep=unlocked-after-resume")
             return
         time.sleep(.1)
@@ -127,5 +152,5 @@ if __name__ == "__main__":
     log = Path(sys.argv[3])
     if sys.argv[1] == "share":
         check_share()
-    elif sys.argv[1] in ("sleep", "auto", "lid"):
+    elif sys.argv[1] in ("sleep", "auto", "lid", "share-lid"):
         check_sleep(sys.argv[1])

@@ -1193,13 +1193,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     #[cfg(feature = "kms")]
     if direct {
-        let available = std::path::Path::new("/usr/bin/swaylock").exists();
-        if !available {
-            eprintln!("swaylock missing: no automatic lock on sleep");
-        }
-        if available || share.is_some() {
-            lock::watch_sleep(reactor.handle(), available)?;
-        }
+        lock::watch_sleep(reactor.handle())?;
     }
     shell::set_text_scale(app.preferences.design.style.text_scale);
     app.power.direct = direct;
@@ -1479,11 +1473,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         if app.lock.requested {
             if let Err(e) = app.launch_lock() {
-                // An external suspend can proceed even if spawning swaylock
-                // fails. Keep the delay until the opaque shield is visible.
-                if app.lock.sleeping && !app.lock.active {
-                    app.shield_lock();
-                }
                 app.lock.failed = true;
                 app.power.cancel_suspend();
                 app.dirty = true;
@@ -1500,7 +1489,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 .insert_client(stream, Arc::new(ClientState::default()))?;
         }
         display.dispatch_clients(&mut app)?;
-        app.lock.check_locker();
+        app.dirty |= app.lock.check_locker();
         app.check_resume();
         if auth_agent.as_mut().is_some_and(session::AuthAgent::exited) {
             auth_agent = None;

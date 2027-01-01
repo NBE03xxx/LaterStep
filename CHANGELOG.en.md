@@ -2,6 +2,14 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.4.4 (Unreleased)
+
+[Release notes](docs/notes-0.4.4.en.md) · [Installation guide](docs/install-0.4.4.en.md)
+
+- LaterStep shields the desktop and blocks input as soon as the system prepares to sleep. On wake, the built-in lock screen regains focus and redraws before it accepts input.
+- Locking or sleeping ends Desktop Sharing and revokes control. Unlocking does not restart sharing. Each new connection needs local approval.
+- With both packages updated, the host sends a solid dark gray screen before disconnecting to reduce the chance of leaving the last desktop image visible on the client.
+
 ## [0.4.3](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.3) (2027-01-02 JST)
 
 [Release notes](docs/notes-0.4.3.en.md) · [Installation guide](docs/install-0.4.3.en.md)

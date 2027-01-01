@@ -5,12 +5,15 @@ umask 077
 cd "$(dirname "$0")/.."
 mode=${1:-lock}
 case "$mode" in
-    lock|share|sleep|auto|lid|away|center|repeat) ;;
-    *) echo "usage: $0 lock|share|sleep|auto|lid|away|center|repeat"; exit 2 ;;
+    lock|share|share-lid|sleep|auto|lid|away|center|repeat) ;;
+    *) echo "usage: $0 lock|share|share-lid|sleep|auto|lid|away|center|repeat"; exit 2 ;;
 esac
 [[ $(tty) =~ ^/dev/tty[0-9]+$ && -z ${DISPLAY-}${WAYLAND_DISPLAY-} && $EUID != 0 ]] ||
     { echo "Run as a regular user on a text VT (Ctrl+Alt+F3)."; exit 1; }
-[[ -x /usr/bin/swaylock && -r /etc/pam.d/swaylock && -x target/release/laterstep ]]
+binary=target/release/laterstep
+if [[ $mode == share-lid ]]; then binary=target/phase649/laterstep; fi
+[[ -x /usr/bin/swaylock && -r /etc/pam.d/swaylock && -x $binary ]] ||
+    { echo "Missing $binary, swaylock or its PAM policy"; exit 1; }
 lib=$PWD/target/kms-deps/usr/lib/x86_64-linux-gnu
 if [[ -f $lib/libseat.so.1 ]]; then export LD_LIBRARY_PATH="$lib"; fi
 mkdir -p target/physical
@@ -44,12 +47,13 @@ else
     case "$mode" in
         auto) echo "手動ロック不要。起動約5秒後にスリープを要求します。" ;;
         away) echo "10秒後に通常の端末へ戻り、そちらでふたを閉じてください。試験側は手動ロック不要です。" ;;
+        share-lid) echo "試験用のデスクトップが表示されたら10秒待ち、ふたを閉じてください。自動でスリープは要求しません。復帰後は認証画面で5秒待って解除してください。" ;;
         lid) echo "手動ロック不要。起動後10秒待ち、ふたを閉じてください。スリープ要求は発行しません。" ;;
         *) echo "Alt+Shift+L でロック。" ;;
     esac
-    echo "解除後 Ctrl+Alt+Esc で終了。自動終了はありません。"
+    echo "解除後5秒待って Ctrl+Alt+Esc で終了。自動終了はありません。"
 fi
-if [[ $mode == share ]]; then
+if [[ $mode == share || $mode == share-lid ]]; then
     export PIPEWIRE_RUNTIME_DIR="$work" PIPEWIRE_REMOTE=pipewire-0
     pipewire >"$work/pw.log" 2>&1 &
     pids+=("$!")
@@ -65,7 +69,7 @@ status=0
 vt=$(basename "$(tty)")
 if [[ $mode == away ]]; then export XDG_VTNR="${vt#tty}"; fi
 exec 3<&0
-target/release/laterstep "${args[@]}" <&3 >"$log" 2>&1 &
+"$binary" "${args[@]}" <&3 >"$log" 2>&1 &
 server=$!
 if [[ $mode == repeat ]]; then
     python3 scripts/sleep-repeat.py "$server" "$log" >"$work/check" 2>&1 &
@@ -82,7 +86,10 @@ if [[ $mode != lock && $mode != away && $mode != center ]]; then
         wait "$monitor" || status=1
     else
         if kill -0 "$monitor" 2>/dev/null; then kill "$monitor" 2>/dev/null || true; fi
-        wait "$monitor" || echo "monitor=incomplete" >>"$log"
+        if ! wait "$monitor"; then
+            echo "monitor=incomplete" >>"$log"
+            if [[ $mode == share-lid ]]; then status=1; fi
+        fi
     fi
     unset 'pids[-1]'
     cat "$work/check" >>"$log"

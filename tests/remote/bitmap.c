@@ -4,6 +4,7 @@
 
 static BITMAP_PLANAR_CONTEXT *decoder;
 static BYTE decoded[1280*800*4], source[sizeof(decoded)];
+static BOOL interrupt_next;
 
 static BOOL receive_bitmap(rdpContext *ctx, const BITMAP_UPDATE *update) {
     (void)ctx;
@@ -13,6 +14,10 @@ static BOOL receive_bitmap(rdpContext *ctx, const BITMAP_UPDATE *update) {
     assert(r->bitmapLength<=12*1024);
     assert(r->destRight<width && r->destBottom<height);
     assert(r->cbUncompressedSize==r->width*r->height*4);
+    if (interrupt_next) {
+        interrupt_next=FALSE;
+        assert(raise(SIGTERM)==0);
+    }
     return freerdp_bitmap_decompress_planar(decoder,r->bitmapDataStream,r->bitmapLength,
         r->width,r->height,decoded,PIXEL_FORMAT_BGRX32,width*4,r->destLeft,r->destTop,
         r->width,r->height,TRUE);
@@ -52,8 +57,24 @@ static void check_mode(UINT32 os, UINT64 first) {
     else assert(tiles==3*first+2);
     memset(source,0x66,sizeof(source));
     compare_frame();
+    assert(!finish_stream());
+    // Stop in the middle of a real update. No remaining desktop tile
+    // may follow it, even when the transport is still writable.
+    UINT64 before=tiles;
+    memset(source,0x88,sizeof(source));
+    interrupt_next=TRUE;
+    assert(!paint(source,sizeof(source)));
+    assert(tiles==before+1);
+    assert(!paint_full(source,sizeof(source)));
+    assert(finish_stream());
+    assert(tiles==before+1+first);
+    for (unsigned i=0;i<sizeof(decoded);i+=4)
+        assert(decoded[i]==32 && decoded[i+1]==32 && decoded[i+2]==32);
+    assert(!paint(source,sizeof(source)) && !finish_stream());
     free(previous);
     previous=NULL;
+    stopping=0;
+    active=TRUE;
 }
 
 int main(void) {
@@ -68,12 +89,13 @@ int main(void) {
     planar=freerdp_bitmap_planar_context_new(PLANAR_FORMAT_HEADER_NA|PLANAR_FORMAT_HEADER_RLE,144,96);
     decoder=freerdp_bitmap_planar_context_new(0,144,96);
     assert(planar && decoder);
+    assert(arm_stop());
     assert(!can_merge_tiles(32,OSMAJORTYPE_UNSPECIFIED));
     assert(!can_merge_tiles(24,OSMAJORTYPE_UNIX));
     check_mode(OSMAJORTYPE_WINDOWS,459);
     check_mode(OSMAJORTYPE_UNIX,81);
     freerdp_bitmap_planar_context_free(decoder);
     freerdp_bitmap_planar_context_free(planar);
-    puts("PASS small and merged Planar round trip, idle, edge, sparse and dense updates");
+    puts("PASS small and merged Planar updates, interrupted frame and full solid stop screen");
     return 0;
 }

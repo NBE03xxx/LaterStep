@@ -400,7 +400,11 @@ Within 30 seconds of the prompt, press `Alt + Shift + Y` for viewing, `Alt + Shi
 
 ## If the connection ends
 
-The status above the buttons shows when listening or approval expires, authentication does not complete or a connection ends. If approval times out, reconnect and approve within 30 seconds. If authentication fails, verify the username, new password and certificate. If the client cannot connect, check the SSH tunnel and listening status. After listening ends, start again with a new password and certificate. Close the client window if the last frame stays visible after a network interruption.
+The status above the buttons shows when listening or approval expires, authentication does not complete or a connection ends. If approval times out, reconnect and approve within 30 seconds. If authentication fails, verify the username, new password and certificate. If the client cannot connect, check the SSH tunnel and listening status. After listening ends, start again with a new password and certificate.
+
+When the host locks or sleeps, sharing stops. Unlocking does not restart it. To reconnect, start listening again and approve the new connection on the host.
+
+With both packages at 0.4.4, the host tries to replace the last image with a solid dark gray screen before disconnecting. If the network drops first, the previous image may remain visible. Close the client window before leaving the device.
 
 ## Before updating
 

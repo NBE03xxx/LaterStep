@@ -19,8 +19,17 @@ enum Stage {
     Asking(Instant),
     Streaming,
 }
+struct Helper(Child);
+
+impl Drop for Helper {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 pub struct Session {
-    child: Child,
+    child: Helper,
     socket: UnixDatagram,
     stage: Stage,
     _dir: tempfile::TempDir,
@@ -84,7 +93,7 @@ impl Session {
             .stderr(Stdio::null())
             .spawn()?;
         Ok(Self {
-            child,
+            child: Helper(child),
             socket,
             stage: Stage::Starting,
             _dir: dir,
@@ -110,6 +119,29 @@ impl Session {
     pub fn outcome(&self, reason: &str) -> &'static str {
         self.stage.outcome(reason)
     }
+
+    pub fn stop(mut self) {
+        if !matches!(self.stage, Stage::Streaming) || !matches!(self.child.0.try_wait(), Ok(None)) {
+            return;
+        }
+        // This child has not been reaped, so its PID cannot be reused. Older
+        // helpers exit on TERM. New helpers stop forwarding and paint a solid
+        // frame. Never wait for the network on the compositor thread.
+        if unsafe { libc::kill(self.child.0.id() as _, libc::SIGTERM) } != 0 {
+            return;
+        }
+        let deadline = Instant::now() + Duration::from_millis(500);
+        let mut helper = self.child;
+        // Dropping the closure also kills and reaps on a spawn failure.
+        let _ = std::thread::Builder::new()
+            .name("rdp-stop".into())
+            .spawn(move || {
+                while Instant::now() < deadline && matches!(helper.0.try_wait(), Ok(None)) {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                drop(helper);
+            });
+    }
 }
 impl Stage {
     fn outcome(&self, reason: &str) -> &'static str {
@@ -133,7 +165,7 @@ impl Session {
         if matches!(self.stage, Stage::Asking(end) if Instant::now() >= end) {
             return Err(io::ErrorKind::TimedOut.into());
         }
-        if let Some(status) = self.child.try_wait()? {
+        if let Some(status) = self.child.0.try_wait()? {
             // Exit 20 is reserved for the initial accept deadline.
             if status.code() == Some(20) && matches!(self.stage, Stage::Waiting(_)) && !self.auth {
                 return Err(io::ErrorKind::TimedOut.into());
@@ -188,12 +220,6 @@ impl Session {
             Stage::Starting => vec!["RDP …".into()],
             _ => vec![],
         }
-    }
-}
-impl Drop for Session {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
     }
 }
 impl App {
@@ -304,9 +330,93 @@ impl App {
     }
 }
 
+// Exercise the real grant, stream, EIS and revocation paths on a nested
+// display. A private socket stands in for the peer. No network or credentials.
+#[cfg(feature = "smoke-test")]
+pub fn check_sleep(app: &mut App, mode: &str) {
+    use std::sync::atomic::Ordering;
+    let (socket, _peer) = UnixDatagram::pair().unwrap();
+    let asking = matches!(mode, "permission" | "view" | "control");
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().to_owned();
+    app.cast.allow_session = true;
+    app.cast.session = Some(Session {
+        child: Helper(Command::new("/bin/sleep").arg("30").spawn().unwrap()),
+        socket,
+        stage: if asking {
+            Stage::Asking(Instant::now() + Duration::from_secs(30))
+        } else {
+            Stage::Waiting(String::new())
+        },
+        _dir: dir,
+        auth: mode != "waiting",
+        details: false,
+        pressed: Some(true),
+        seconds: 30,
+    });
+    let mut request = portal::Request::local_rdp();
+    let revoked = request.revoked.clone();
+    if asking {
+        request.control = mode == "control";
+        app.cast.output = Some(app.layout[0].0.clone());
+        app.cast.request = Some(request);
+        if mode != "permission" {
+            app.cast.active = true;
+            assert!(app.begin_cast(1280, 800));
+            assert_eq!(app.cast.desktop.is_some(), mode == "control");
+        }
+    }
+    assert_eq!(app.rdp_state(), mode);
+    app.sleep_event(true, None);
+    assert!(app.lock.active && app.lock.input_blocked());
+    assert_eq!(revoked.load(Ordering::Acquire), asking);
+    assert!(!path.exists());
+    app.sleep_event(false, None);
+    assert!(app.lock.active && app.lock.input_blocked());
+    assert_eq!(app.rdp_state(), "busy");
+    assert_eq!(app.cast.last_rdp, Some("stopped"));
+    assert!(!app.cast.active && app.cast.session.is_none() && app.cast.request.is_none());
+    assert!(app.cast.stream.is_none() && app.cast.input.is_none() && app.cast.desktop.is_none());
+    println!("PASS sleep revoked {mode}");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unresponsive_stream_is_reaped_without_waiting_on_the_desktop() {
+        use std::io::Read;
+        let mut child = Helper(
+            Command::new("/bin/sh")
+                .args(["-c", "trap '' TERM; printf .; exec /bin/sleep 15"])
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
+        child.0.stdout.take().unwrap().read_exact(&mut [0]).unwrap();
+        let proc = std::path::PathBuf::from(format!("/proc/{}", child.0.id()));
+        let (socket, _peer) = UnixDatagram::pair().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().to_owned();
+        let session = Session {
+            child,
+            socket,
+            stage: Stage::Streaming,
+            _dir: dir,
+            auth: true,
+            details: false,
+            pressed: None,
+            seconds: 0,
+        };
+        let start = Instant::now();
+        session.stop();
+        assert!(!path.exists() && proc.exists());
+        while proc.exists() && start.elapsed() < Duration::from_secs(3) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!proc.exists());
+    }
 
     #[test]
     fn group_password_for_manual_entry_only() {
