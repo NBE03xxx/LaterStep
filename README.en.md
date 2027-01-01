@@ -18,12 +18,12 @@ Right-click the desktop and choose **Help** to read the offline guide. In Deskto
 
 ## Get started
 
-On Ubuntu 26.04 LTS (amd64), [verify and install the 0.4.2 deb or build from source](docs/install-0.4.2.en.md). At the GDM login screen, select your account and choose **LaterStep** from the gear menu.
+On Ubuntu 26.04 LTS (amd64), [verify and install the 0.4.3 deb or build from source](docs/install-0.4.3.en.md). At the GDM login screen, select your account and choose **LaterStep** from the gear menu.
 
 [Debian 13 experimental installation guide](docs/install-debian.en.md)
 
 ## Remote Access
 
-The optional [Desktop Sharing package](docs/remote-access.en.md) lets you view a signed-in desktop or control open apps with approval on the host for each connection. [0.4.3 (unreleased)](docs/notes-0.4.3.en.md) also lets you launch apps during a session. Remote wake and remote login are goals for 0.5.0 and later.
+With the optional [Desktop Sharing package](docs/remote-access.en.md), you can view a signed-in desktop and, with permission, launch and control apps. The host approves each connection. Remote wake and remote login are goals for 0.5.0 and later.
 
-[MIT license](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [Release notes](docs/notes-0.4.2.en.md) · [Changelog](CHANGELOG.en.md) · [Image credits](docs/images/README.en.md) · [Rebuild guide](docs/rebuild.en.md) · [DockApp development](docs/dockapp-api.en.md)
+[MIT license](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [Release notes](docs/notes-0.4.3.en.md) · [Changelog](CHANGELOG.en.md) · [Image credits](docs/images/README.en.md) · [Rebuild guide](docs/rebuild.en.md) · [DockApp development](docs/dockapp-api.en.md)

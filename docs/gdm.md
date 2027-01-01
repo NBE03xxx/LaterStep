@@ -2,13 +2,13 @@
 
 [English](gdm.en.md) · [Debian 13 で試す](install-debian.md)
 
-[0.4.2 の導入案内](install-0.4.2.md)
+[0.4.3 の導入案内](install-0.4.3.md)
 
 Ubuntu 26.04（amd64）のログイン画面に **LaterStep** を追加します。いつもの Ubuntu もそのまま選べます。
 
 ## 導入
 
-まず、ダウンロードした版の導入ガイド（[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)、[0.3.2](install-0.3.2.md)、[0.3.3](install-0.3.3.md)、[0.3.4](install-0.3.4.md)、[0.4.0](install-0.4.0.md)、[0.4.1](install-0.4.1.md)、[0.4.2](install-0.4.2.md)、[0.4.3（未公開）](install-0.4.3.md)）で署名とファイルを確認します。通常はビルド済みの deb をお勧めします。自分で deb を作る場合は検証後に以下の手順へ進みます。配布版の実行ファイルを再現する場合は[再構築資料](rebuild.md)を使います。
+まず、ダウンロードした版の導入ガイド（[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)、[0.3.2](install-0.3.2.md)、[0.3.3](install-0.3.3.md)、[0.3.4](install-0.3.4.md)、[0.4.0](install-0.4.0.md)、[0.4.1](install-0.4.1.md)、[0.4.2](install-0.4.2.md)、[0.4.3](install-0.4.3.md)）で署名とファイルを確認します。通常はビルド済みの deb をお勧めします。自分で deb を作る場合は検証後に以下の手順へ進みます。配布版の実行ファイルを再現する場合は[再構築資料](rebuild.md)を使います。
 
 旧版を導入する場合は、[0.2.2](install-0.2.2.md)、[0.2.1](install-0.2.1.md) または [0.2.0](install-0.2.0.md) の手順をご覧ください。
 

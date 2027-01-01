@@ -1,6 +1,6 @@
-# LaterStep 0.4.3 (Unreleased)
+# LaterStep 0.4.3
 
-[日本語](notes-0.4.3.md) · [Changelog](../CHANGELOG.en.md) · [Installation guide](install-0.4.3.en.md)
+[日本語](notes-0.4.3.md) · [Changelog](../CHANGELOG.en.md) · [Installation guide](install-0.4.3.en.md) · [Release files](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.3) · 2027-01-02 JST
 
 ## Open apps during a sharing session
 
@@ -20,4 +20,4 @@ Use the host to unlock LaterStep, sign out or operate its power controls. Remote
 
 ## Updating
 
-After release, if you use only the desktop on Ubuntu 26.04 LTS (amd64), [update in Desktop Settings](update.en.md) and sign in again. If you installed the optional package, stop sharing and listening, sign out of LaterStep and [update both packages together](update.en.md#remote-access-packages) from Ubuntu.
+If you use only the desktop on Ubuntu 26.04 LTS (amd64), [update in Desktop Settings](update.en.md) and sign in again. If you installed the optional package, stop sharing and listening, sign out of LaterStep and [update both packages together](update.en.md#remote-access-packages) from Ubuntu.

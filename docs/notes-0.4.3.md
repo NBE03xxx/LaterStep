@@ -1,6 +1,6 @@
-# LaterStep 0.4.3（未公開）
+# LaterStep 0.4.3
 
-[English](notes-0.4.3.en.md) · [変更履歴](../CHANGELOG.md) · [導入ガイド](install-0.4.3.md)
+[English](notes-0.4.3.en.md) · [変更履歴](../CHANGELOG.md) · [導入ガイド](install-0.4.3.md) · [配布ページ](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.3) · 2027年1月2日（日本時間）
 
 ## 共有を始めてからアプリを開けます
 
@@ -20,4 +20,4 @@ LaterStep のロック解除、ログアウト、電源操作などは接続先�
 
 ## 更新方法
 
-Ubuntu 26.04 LTS（amd64）で本体のみをお使いの場合は、公開後に[デスクトップ設定から更新](update.md)し、再ログインします。追加パッケージを導入済みの場合は待受と共有を停止し、LaterStep からログアウトして Ubuntu で[両方をまとめて更新](update.md#リモートアクセスの管理)します。
+Ubuntu 26.04 LTS（amd64）で本体のみをお使いの場合は、[デスクトップ設定から更新](update.md)し、再ログインします。追加パッケージを導入済みの場合は待受と共有を停止し、LaterStep からログアウトして Ubuntu で[両方をまとめて更新](update.md#リモートアクセスの管理)します。

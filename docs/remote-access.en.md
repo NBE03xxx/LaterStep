@@ -1,6 +1,6 @@
-# Remote Access (0.4.2 and 0.4.3 development build)
+# Remote Access (0.4.3)
 
-[日本語](remote-access.md) · [Installing 0.4.2](install-0.4.2.en.md) · [Installing 0.4.3 (unreleased)](install-0.4.3.en.md)
+[日本語](remote-access.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md)
 
 ## Desktop Sharing
 
@@ -31,7 +31,13 @@ Use the name `laterstep` and the one-time password shown on the host. Enter the 
 
 ## 3. Approve and stop on the host
 
-In 0.4.2, open the apps you need before sharing. Remote control covers app windows that fit entirely on the shared screen.
+After verifying the certificate, check the **host** immediately, even if the client window is black. The desktop appears only after approval. If the prompt has expired, start listening again.
+
+The host handles approval, unlocking, sign-out and power actions. Menu items marked “host only” are unavailable remotely. Apps, including terminals, run with the signed-in user's permissions. Give control only to someone you trust.
+
+Within 30 seconds of the prompt, press `Alt + Shift + Y` for viewing, `Alt + Shift + R` for control or `Esc` to deny.
+
+### Control the desktop
 
 **0.4.3**  Right-click the background and select **Search Apps**, or press Super if your client forwards it. Use Dock and Clip pins to launch apps and the running icons to restore windows. Click the mixer to open Control Center or right-click it to open the LaterStep menu.
 
@@ -39,11 +45,11 @@ You can control windows that fit entirely on the shared screen. If a window exte
 
 Drag the title bar to move a window or drag an edge or corner to resize it. Click × to close the window. Use Alt+F10 to maximize or restore it and Alt+F9 to minimize it.
 
-The host handles approval, unlocking, sign-out and power actions. Menu items marked “host only” are unavailable remotely. Apps, including terminals, run with the signed-in user's permissions. Give control only to someone you trust.
+In 0.4.2, open the apps you need before sharing. Remote control covers app windows that fit entirely on the shared screen.
 
-After verifying the certificate, check the **host** immediately, even if the client window is black. The desktop appears only after approval. If the prompt has expired, start listening again.
+### Stop sharing
 
-Within 30 seconds of the prompt, press `Alt + Shift + Y` for viewing, `Alt + Shift + R` for control or `Esc` to deny. Choose **Stop listening and sharing** or press `Alt + Shift + S` on the host, then press `Ctrl + C` in the SSH terminal on the client. During remote control a local key or click also stops sharing.
+Choose **Stop listening and sharing** or press `Alt + Shift + S` on the host, then press `Ctrl + C` in the SSH terminal on the client. During remote control a local key or click also stops sharing.
 
 ## If the connection ends
 
@@ -53,6 +59,6 @@ The status above the buttons shows when listening or approval expires, authentic
 
 Stop sharing and listening. If Remote Access is installed, sign out of LaterStep and update both packages together. If you only installed the desktop, use About LaterStep as usual.
 
-Use one display. Suspend and resume, multiple displays and prolonged LAN use are still under review. This version requires local approval and cannot sign in remotely.
+Use one display and stop sharing before putting the host to sleep. Multiple displays and resuming a shared session after sleep are still under review. This version requires local approval and cannot sign in remotely.
 
 [Remote login is a goal for 0.5.0 and later.](notes-0.4.0.en.md)
