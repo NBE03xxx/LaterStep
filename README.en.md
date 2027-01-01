@@ -22,4 +22,8 @@ On Ubuntu 26.04 LTS (amd64), [verify and install the 0.3.4 deb or build from sou
 
 [Debian 13 experimental installation guide](docs/install-debian.en.md)
 
+## Remote Access in development
+
+[Desktop Sharing in 0.4.0](docs/notes-0.4.0.en.md) will let you view or control a signed-in desktop with approval on the host for each connection. Remote wake and remote login are goals for 0.5.0 and later.
+
 [MIT license](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [Release notes](docs/notes-0.3.4.en.md) · [Changelog](CHANGELOG.en.md) · [Image credits](docs/images/README.en.md) · [Rebuild guide](docs/rebuild.en.md) · [DockApp development](docs/dockapp-api.en.md)

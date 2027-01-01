@@ -34,8 +34,8 @@ class HandbookTest(unittest.TestCase):
             html = target.read_text()
         pages = Pages()
         pages.feed(html)
-        self.assertEqual(len(set(pages.routes)), 64)
-        self.assertEqual(len(pages.routes), 64)
+        self.assertEqual(len(set(pages.routes)), 66)
+        self.assertEqual(len(pages.routes), 66)
         for link in pages.links:
             self.assertIn(link, {"#" + key for key in pages.routes})
         self.assertEqual(len(pages.assets), 6)
@@ -45,11 +45,11 @@ class HandbookTest(unittest.TestCase):
         tree = ast.parse((ROOT / "src/preferences.py").read_text())
         mapping = next(ast.literal_eval(node.value) for node in tree.body
                        if isinstance(node, ast.Assign) and node.targets[0].id == "HELP_TOPICS")
-        self.assertEqual(len(set(mapping.values())), 19)
+        self.assertEqual(len(set(mapping.values())), 20)
         for lang in ("en", "ja"):
             self.assertEqual({key for key in pages.routes if key.startswith(lang + "/settings-")},
                              {lang + "/settings-" + key for key in mapping.values()})
-            for key in ("home", "pins"):
+            for key in ("home", "pins", "settings-remote"):
                 self.assertIn(lang + "/" + key, pages.routes)
 
     def test_portal_without_uri_fragment(self):
@@ -63,7 +63,8 @@ class HandbookTest(unittest.TestCase):
             repo.GLib.get_user_cache_dir.return_value = work
             with patch.dict(sys.modules, {"gi": Mock(), "gi.repository": repo}):
                 helper = runpy.run_path(str(ROOT / "packaging/laterstep-help"))
-            for route in ("ja/settings-appearance/light", "en/pins/dark"):
+            for route in ("ja/settings-appearance/light", "en/pins/dark",
+                          "ja/settings-remote/dark", "en/settings-remote/light"):
                 copy = helper["portal_page"](path, route)
                 self.assertIn(f'data-start="{route}"', copy.read_text())
                 self.assertEqual(copy.stat().st_mode & 0o077, 0)

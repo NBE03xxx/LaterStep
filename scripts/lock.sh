@@ -22,7 +22,7 @@ cleanup() {
 }
 trap cleanup EXIT
 fail() { echo "$1" | tee -a "$log" >&2; exit 1; }
-[[ $mode == check || $mode == visual ]] || fail "Usage: bash scripts/lock.sh [visual]"
+[[ $mode == check || $mode == visual || $mode == resume ]] || fail "Usage: bash scripts/lock.sh [check|visual|resume]"
 echo "mode=$mode" >>"$log"
 if [[ -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} && -z ${WAYLAND_SOCKET:-} ]]; then
     fail "E01 No display. Run this in a terminal window on the GNOME desktop."
@@ -33,6 +33,20 @@ export LATERSTEP_SMOKE=1 LATERSTEP_OUTPUTS=2 LATERSTEP_SCALES=Nested-1=1.25,Nest
 export LATERSTEP_LOCK_TEST=${LATERSTEP_LOCK_TEST:-/usr/bin/swaylock}
 [[ -x $LATERSTEP_LOCK_TEST ]] || export LATERSTEP_LOCK_TEST=$PWD/target/locker/usr/bin/swaylock
 [[ -x $LATERSTEP_LOCK_TEST ]] || fail "E03 Missing swaylock. Install with: sudo apt install swaylock"
+unset LATERSTEP_WAKE_TEST LATERSTEP_WAKE_FAIL_TEST
+if [[ $mode == resume ]]; then
+    LATERSTEP_WAKE_TEST=1 timeout 20s target/laterstep-smoke >>"$log" 2>&1
+    grep -q '^resume=focus-restored' "$log"
+    [[ $(grep -c '^resume=restart' "$log") == 1 ]]
+    [[ $(grep -c '^resume=ready' "$log") == 2 ]]
+    grep -q '^resume=unavailable' "$log"
+    if grep -q '^lock=unlocked' "$log"; then exit 1; fi
+    grep '^PASS resume' "$log"
+    LATERSTEP_WAKE_FAIL_TEST=1 LATERSTEP_LOCK_TEST="$work/missing" timeout 20s target/laterstep-smoke >>"$log" 2>&1
+    [[ $(grep -c '^lock failed:' "$log") == 2 ]]
+    grep '^PASS shield' "$log"
+    exit 0
+fi
 target/laterstep-smoke >>"$log" 2>&1 &
 server=$!
 for _ in {1..160}; do

@@ -25,8 +25,31 @@ pub struct Stream {
     latest: Latest,
 }
 
+fn send_frame(rdp: bool, changed: bool, age: Duration, elapsed: Option<Duration>) -> bool {
+    !rdp || changed
+        || age < Duration::from_secs(1)
+        || elapsed.is_none_or(|d| d >= Duration::from_secs(1))
+}
+
+#[test]
+fn only_idle_rdp_repeats_are_throttled() {
+    let active = Duration::from_secs(2);
+    let recent = Some(Duration::from_millis(100));
+    assert!(send_frame(false, false, active, recent));
+    assert!(send_frame(true, false, Duration::ZERO, recent));
+    assert!(send_frame(true, true, active, recent));
+    assert!(send_frame(true, false, active, None));
+    assert!(!send_frame(true, false, active, recent));
+    assert!(send_frame(
+        true,
+        false,
+        active,
+        Some(Duration::from_secs(1))
+    ));
+}
+
 impl Stream {
-    pub fn start(width: i32, height: i32) -> Result<Self> {
+    fn start(width: i32, height: i32, rdp: bool, private: bool) -> Result<Self> {
         // Bound both the readback and the parser's frame size.
         if width <= 0 || height <= 0 || i64::from(width) * i64::from(height) > 4096 * 2160 {
             return Err("unsupported sharing resolution".into());
@@ -35,27 +58,51 @@ impl Stream {
         let properties = format!(
             "stream-properties=props,node.name={name},media.class=Video/Source,node.always-process=true"
         );
-        let mut child = Command::new("gst-launch-1.0")
-            .args([
-                "-q",
-                "fdsrc",
-                "fd=0",
-                "!",
-                "rawvideoparse",
-                "format=rgbx",
-                &format!("width={width}"),
-                &format!("height={height}"),
-                "framerate=10/1",
-                "!",
-                "pipewiresink",
-                "mode=provide",
-                "sync=false",
-                "use-bufferpool=false",
-                &properties,
-            ])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .spawn()?;
+        let mut command = Command::new(if private {
+            "/usr/bin/gst-launch-1.0"
+        } else {
+            "gst-launch-1.0"
+        });
+        command.args([
+            "-q",
+            "fdsrc",
+            "fd=0",
+            "!",
+            "rawvideoparse",
+            "format=rgbx",
+            &format!("width={width}"),
+            &format!("height={height}"),
+            "framerate=10/1",
+            "!",
+        ]);
+        if private {
+            // A session helper must not publish desktop pixels on the shared graph.
+            command
+                .args([
+                    "videoconvert",
+                    "!",
+                    "videoscale",
+                    "add-borders=false",
+                    "!",
+                    "video/x-raw,format=BGRx,width=1280,height=800",
+                    "!",
+                    "fdsink",
+                    "fd=1",
+                    "sync=false",
+                ])
+                .stdout(Stdio::piped());
+        } else {
+            command
+                .args([
+                    "pipewiresink",
+                    "mode=provide",
+                    "sync=false",
+                    "use-bufferpool=false",
+                    &properties,
+                ])
+                .stdout(Stdio::null());
+        }
+        let mut child = command.stdin(Stdio::piped()).spawn()?;
         let mut input = child.stdin.take().unwrap();
         let mut stream = Self {
             size: (width, height),
@@ -69,25 +116,42 @@ impl Stream {
         stream.worker = Some(thread::Builder::new().name("screencast".into()).spawn(
             move || {
                 let mut current = None;
+                let mut sent = None;
+                let joined = Instant::now();
                 loop {
                     let start = Instant::now();
                     let Some(slot) = pending.upgrade() else {
                         break;
                     };
-                    if let Some(frame) = slot.lock().unwrap().take() {
-                        current = Some(frame);
-                    }
+                    let pending_frame = slot.lock().unwrap().take();
                     drop(slot);
+                    let changed = pending_frame.is_some();
+                    if changed {
+                        current = pending_frame;
+                    }
                     if let Some(frame) = &current {
-                        if input.write_all(frame).is_err() {
-                            break;
+                        // Keep the initial burst for PipeWire node discovery. A
+                        // quiet RDP stream still needs a heartbeat before the
+                        // receiver's five-second timeout. Never delay new frames.
+                        if send_frame(
+                            rdp,
+                            changed,
+                            start.duration_since(joined),
+                            sent.map(|last| start.duration_since(last)),
+                        ) {
+                            if input.write_all(frame).is_err() {
+                                break;
+                            }
+                            sent = Some(start);
                         }
                     }
                     thread::sleep(Duration::from_millis(100).saturating_sub(start.elapsed()));
                 }
             },
         )?);
-        println!("share node={name} size={width}x{height}");
+        if !private {
+            println!("share node={name} size={width}x{height}");
+        }
         Ok(stream)
     }
 
@@ -150,11 +214,17 @@ impl Drop for Stream {
 #[test]
 fn refuse_invalid_frame_sizes_before_launch() {
     for (width, height) in [(0, 720), (1280, -1), (4096, 2161), (i32::MAX, i32::MAX)] {
-        assert!(Stream::start(width, height).is_err());
+        assert!(Stream::start(width, height, false, false).is_err());
     }
 }
 
 pub struct Cast {
+    #[cfg(feature = "remote-session")]
+    pub allow_session: bool,
+    #[cfg(feature = "remote-session")]
+    pub session: Option<crate::remote_session::Session>,
+    #[cfg(feature = "remote-preview")]
+    pub input: Option<crate::remote::Input>,
     automatic: bool,
     pub output: Option<String>,
     pub active: bool,
@@ -165,6 +235,12 @@ pub struct Cast {
 impl Cast {
     pub fn new(output: Option<String>, portal: bool) -> Self {
         Self {
+            #[cfg(feature = "remote-preview")]
+            input: None,
+            #[cfg(feature = "remote-session")]
+            allow_session: false,
+            #[cfg(feature = "remote-session")]
+            session: None,
             automatic: output.is_none(),
             active: output.is_some() && !portal,
             output,
@@ -185,7 +261,23 @@ impl Cast {
 }
 impl crate::App {
     pub fn stop_cast(&mut self, reason: &str) {
+        #[cfg(feature = "remote-preview")]
+        if matches!(
+            reason,
+            "lock" | "logout" | "sleep" | "session paused" | "control center"
+        ) {
+            crate::remote::cancel_wait();
+        }
+        #[cfg(feature = "remote-session")]
+        if self.cast.session.take().is_some() {
+            self.dirty = true;
+        }
         if self.cast.active || self.cast.request.is_some() {
+            if let Some(r) = &self.cast.request {
+                r.revoked.store(true, std::sync::atomic::Ordering::Release);
+            }
+            #[cfg(feature = "remote-preview")]
+            self.release_remote();
             self.cast.active = false;
             self.cast.stream = None;
             self.cast.request = None;
@@ -197,11 +289,76 @@ impl crate::App {
         if self.cast.stream.is_some() {
             return false;
         }
-        match Stream::start(w, h) {
+        if self
+            .cast
+            .request
+            .as_ref()
+            .is_some_and(|r| r.revoked.load(std::sync::atomic::Ordering::Acquire))
+        {
+            self.stop_cast("revoked");
+            return false;
+        }
+        let rdp = cfg!(feature = "remote-preview")
+            && self.cast.request.as_ref().is_some_and(|r| r.devices != 0)
+            && std::env::var("LATERSTEP_RDP_PREVIEW").as_deref() == Ok("1");
+        let private = self
+            .cast
+            .request
+            .as_ref()
+            .is_some_and(|r| r.ready.is_none());
+        match Stream::start(w, h, rdp || private, private) {
             Ok(s) => {
                 self.cast.stream = Some(s);
                 if let Some(req) = &self.cast.request {
-                    let _ = req.ready.send((w, h));
+                    let mut grant = crate::portal::Grant {
+                        size: (w, h),
+                        input: None,
+                    };
+                    if req.devices != 0 {
+                        let i = self
+                            .layout
+                            .iter()
+                            .position(|(name, _)| Some(name) == self.cast.output.as_ref())
+                            .unwrap();
+                        let area = self.areas[i];
+                        grant.size = (area.size.w, area.size.h);
+                        #[cfg(feature = "remote-preview")]
+                        if req.control {
+                            let Some((input, fd)) = crate::remote::Input::open(area, req.devices)
+                            else {
+                                self.stop_cast("input unavailable");
+                                return false;
+                            };
+                            self.cast.input = Some(input);
+                            grant.input = Some(fd);
+                        }
+                    }
+                    #[cfg(feature = "remote-session")]
+                    if private {
+                        let video = self
+                            .cast
+                            .stream
+                            .as_mut()
+                            .unwrap()
+                            .child
+                            .stdout
+                            .take()
+                            .unwrap();
+                        if !self
+                            .cast
+                            .session
+                            .as_mut()
+                            .is_some_and(|s| s.grant(video, grant))
+                        {
+                            self.stop_cast("remote disconnected");
+                            return false;
+                        }
+                        return true;
+                    }
+                    if !req.ready.as_ref().is_some_and(|tx| tx.send(grant).is_ok()) {
+                        self.stop_cast("portal gone");
+                        return false;
+                    }
                 }
                 true
             }

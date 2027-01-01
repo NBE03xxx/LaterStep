@@ -367,6 +367,10 @@ mod portal;
 mod power;
 mod preferences;
 mod reboot;
+#[cfg(feature = "remote-preview")]
+mod remote;
+#[cfg(feature = "remote-session")]
+mod remote_session;
 mod resize;
 mod resume;
 mod scene;
@@ -698,6 +702,15 @@ impl App {
             self.shell.pointer_menu();
         }
         let hover = control.filter(|c| {
+            #[cfg(feature = "remote-session")]
+            if matches!(
+                c,
+                shell::Control::RemoteGrant(_)
+                    | shell::Control::StopCast
+                    | shell::Control::RemoteHide
+            ) {
+                return true;
+            }
             self.shell.menu.is_some()
                 || self.shell.launcher.is_some()
                 || matches!(
@@ -740,6 +753,32 @@ impl App {
         }
         if self.lock.active {
             return;
+        }
+        #[cfg(feature = "remote-session")]
+        if button == LEFT && self.cast.session.is_some() && self.cast.asking() {
+            let choice = match self.control(p.to_i32_floor()) {
+                Some(shell::Control::RemoteGrant(control)) => Some(control),
+                _ => None,
+            };
+            let session = self.cast.session.as_mut().unwrap();
+            if state == ButtonState::Pressed && choice.is_some() {
+                session.pressed = choice;
+                return;
+            }
+            if state == ButtonState::Released {
+                if let Some(pressed) = session.pressed.take() {
+                    if choice == Some(pressed)
+                        && !self.lock.requested
+                        && !self.lock.sleeping
+                        && !self.cast.paused
+                    {
+                        self.cast.request.as_mut().unwrap().control = pressed;
+                        self.cast.active = true;
+                        self.dirty = true;
+                    }
+                    return;
+                }
+            }
         }
         if self.pick_button(p, button, state) {
             return;
@@ -1220,7 +1259,30 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut update_preview = !direct && std::env::var_os("LATERSTEP_UPDATE_PREVIEW").is_some();
     let mut open_appearance = !resume::login()
         && std::env::var("LATERSTEP_LOCALE_TEST").as_deref() == Ok("1")
-        && std::env::var("LATERSTEP_LOCALE_PAGE").as_deref() == Ok("appearance");
+        && matches!(
+            std::env::var("LATERSTEP_LOCALE_PAGE").as_deref(),
+            Ok("appearance") | Ok("remote")
+        );
+    #[cfg(feature = "remote-preview")]
+    if !direct
+        && std::env::var("LATERSTEP_RDP_PREVIEW").as_deref() == Ok("1")
+        && std::env::var_os("LATERSTEP_SMOKE").is_none()
+    {
+        app.preferences.open(&app.shell.socket);
+    }
+    #[cfg(feature = "remote-session")]
+    {
+        app.cast.allow_session = remote_session::installed()
+            && !recovery
+            && !cfg!(feature = "smoke-test")
+            && !portal
+            && share.is_none()
+            && (login_portal
+                || (!direct && std::env::var("LATERSTEP_RDP_SESSION").as_deref() == Ok("1")))
+            && std::env::var_os("LATERSTEP_RDP_PREVIEW").is_none()
+            && std::env::var_os("LATERSTEP_REMOTE_PREVIEW").is_none();
+        app.preferences.remote_enabled = app.cast.allow_session;
+    }
     let mut startup = resume::login()
         || (cfg!(feature = "smoke-test") && std::env::var_os("LATERSTEP_TRAY_TEST").is_some());
     if recovery {
@@ -1316,6 +1378,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .stream
             .as_ref()
             .map(|_| std::time::Duration::from_secs(1));
+        #[cfg(feature = "remote-preview")]
+        let health = if app.cast.input.is_some() {
+            Some(std::time::Duration::from_millis(8))
+        } else {
+            health
+        };
+        #[cfg(feature = "remote-session")]
+        let health = if app.cast.session.is_some() && app.cast.input.is_none() {
+            Some(std::time::Duration::from_millis(80))
+        } else {
+            health
+        };
         let timeout = timeout
             .into_iter()
             .chain(app.reveal.timeout())
@@ -1328,6 +1402,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .chain(app.device_timeout())
             .chain(app.power.timeout())
             .chain(app.lock.reap_timeout())
+            .chain(app.lock.resume_timeout())
             .chain(app.idle_timeout())
             .chain(app.preferences.displays.timeout())
             .chain(health)
@@ -1378,13 +1453,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         if app.lock.requested {
             if let Err(e) = app.launch_lock() {
-                app.lock.delay = None;
+                // An external suspend can proceed even if spawning swaylock
+                // fails. Keep the delay until the opaque shield is visible.
+                if app.lock.sleeping && !app.lock.active {
+                    app.shield_lock();
+                }
                 app.lock.failed = true;
                 app.power.cancel_suspend();
                 app.dirty = true;
                 eprintln!("lock failed: {e}");
             }
         }
+        #[cfg(feature = "remote-session")]
+        app.poll_session();
+        #[cfg(feature = "remote-preview")]
+        app.pump_remote(time);
         while let Some(stream) = listener.accept()? {
             display
                 .handle()
@@ -1392,6 +1475,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         display.dispatch_clients(&mut app)?;
         app.lock.check_locker();
+        app.check_resume();
         if auth_agent.as_mut().is_some_and(session::AuthAgent::exited) {
             auth_agent = None;
         }
@@ -1528,9 +1612,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         if !app.resume.pending.is_empty() && start.elapsed().as_secs() >= 60 {
             app.resume.pending.clear();
         }
-        let presented = app.lock.active && host.lock_presented();
+        let presented = app.lock.active && host.lock_presented(app.lock.sleeping);
         if presented {
+            let confirming = app.lock.confirmation.is_some();
             app.lock.present();
+            if confirming {
+                app.dirty = true;
+                app.check_resume();
+            }
+        }
+        if app.lock.delay.is_some() && app.cast.paused && host.inactive_vt() {
+            app.lock.release_inactive_delay();
         }
         app.suspend_when_locked(presented);
         display.flush_clients()?;

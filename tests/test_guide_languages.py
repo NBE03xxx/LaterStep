@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = (
     "docs/install-0.3.4", "docs/notes-0.3.4",
+    "docs/notes-0.4.0", "docs/install-0.4.0", "docs/remote-access",
     "README", "CHANGELOG", "docs/images/README", "docs/gdm", "docs/quickstart",
     "docs/install-0.3.1", "docs/notes-0.3.1",
     "docs/install-0.3.2", "docs/notes-0.3.2",
@@ -74,9 +75,9 @@ class GuideLanguages(unittest.TestCase):
                 self.assertEqual(blocks(ja), blocks(en))
 
     def test_ubuntu_migration_guide_checks_target_before_install(self):
-        for guide in (ROOT / "docs").glob("install-0.3.*.md"):
+        for guide in (ROOT / "docs").glob("install-0.[34].*.md"):
             with self.subTest(page=guide.name):
-                version = re.match(r"install-(0\.3\.\d+)\.", guide.name)[1]
+                version = re.match(r"install-(0\.[34]\.\d+)\.", guide.name)[1]
                 deb = f"laterstep-session_{version}_amd64.deb"
                 commands = re.findall(r"^```bash\n(.+?)^```", guide.read_text(), re.M | re.S)
                 check = next(block for block in commands if "ssh-keygen -Y verify" in block)
@@ -93,5 +94,5 @@ class GuideLanguages(unittest.TestCase):
                 name = re.search(r"`(laterstep-session_[0-9.]+_amd64\.deb)`", guide.read_text())[1]
                 self.assertRegex(name, pattern)
             self.assertRegex("laterstep-session_0.3.0_amd64.deb", pattern)
-            self.assertNotRegex("laterstep-session_0.4.0_amd64.deb", pattern)
+            self.assertNotRegex("laterstep-session_0.5.0_amd64.deb", pattern)
             self.assertNotRegex("laterstep-session_0.2.2~local_amd64.deb", pattern)

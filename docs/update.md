@@ -2,6 +2,8 @@
 
 [English](update.en.md) · [導入と削除](gdm.md) · [設定の復元対象](session.md#設定の退避と復元) · [Debian 13 で試す](install-debian.md)
 
+[0.4.0 の導入案内（未公開）](install-0.4.0.md)
+
 作業を保存し、設定の復元予約を済ませてください。
 
 ## デスクトップ設定で更新する（0.2.4 以降）
@@ -86,7 +88,7 @@ laterstep-update live ~/old ~/new --check-only &&
   test ! -e LaterStep
   tar -xf LaterStep.tar.gz
   mkdir LaterStep/target
-  deb=$(awk '$2 ~ /^laterstep-session_0[.][23][.][0-9]+_amd64[.]deb$/ {print $2}' SHA256SUMS)
+  deb=$(awk '$2 ~ /^laterstep-session_0[.][234][.][0-9]+_amd64[.]deb$/ {print $2}' SHA256SUMS)
   test -f "$deb"
   sha256sum --strict -c SHA256SUMS
   cp "$deb" LaterStep/target/laterstep-session.deb
@@ -144,3 +146,17 @@ python3 -I scripts/session-update.py restore "$HOME/LaterStep-rollback" --confir
 ```
 
 復元直前の設定は別に退避されます。取り消すには復元後に「デスクトップ設定」→「セッション」→「復元前の設定に戻す」で確認し、再ログインします。旧版でも起動できない場合は Ubuntu に戻り、[登録の解除](gdm.md#登録の解除)を参照してください。
+
+## リモートアクセスの管理
+
+0.4.0 以降では、待受・共有を停止し、すべての LaterStep セッションからログアウトして Ubuntu の端末で操作します。検証済みの配布物を現在の版は `~/old`、変更先は `~/new` に置きます。追加・削除だけの場合は現在の版を `~/new` に置きます。
+
+追加前に依存が不足していれば `sudo apt install --no-install-recommends libei1 libfreerdp3-3 libwinpr3-3 python3-cairo openssl gstreamer1.0-tools gstreamer1.0-plugins-base` で内容を確認して導入します。以下から目的の1行を選び、変更予定を確認します。実行するときだけ同じ行の末尾に ` --confirm` を付けます。
+
+- 追加　`laterstep-update bundle ~/new ~/new --with-rdp`
+- 追加分の削除　`laterstep-update bundle ~/new ~/new --without-rdp`
+- 両方を更新　`laterstep-update bundle ~/old ~/new --with-rdp`
+- 両方を旧版に戻す　`laterstep-update bundle ~/new ~/old --with-rdp --rollback`
+- 0.3.4 に戻す　`laterstep-update bundle ~/new ~/old --without-rdp --rollback`
+
+復旧時は現在の配布物が `~/new`、戻す版の配布物または対応する退避先が `~/old` です。設定も戻す場合は移行前の退避先を使い、前述の復元手順に従ってください。再ログインして版を確認します。

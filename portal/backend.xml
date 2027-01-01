@@ -34,4 +34,24 @@
     <method name="Close"/><signal name="Closed"/>
   </interface>
   <interface name="org.freedesktop.impl.portal.Request"><method name="Close"/></interface>
+  <interface name="org.freedesktop.impl.portal.RemoteDesktop">
+    <property name="version" type="u" access="read"/>
+    <property name="AvailableDeviceTypes" type="u" access="read"/>
+    <method name="CreateSession">
+      <arg type="o" direction="in"/><arg type="o" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/>
+      <arg type="u" direction="out"/><arg type="a{sv}" direction="out"/>
+    </method>
+    <method name="SelectDevices">
+      <arg type="o" direction="in"/><arg type="o" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/>
+      <arg type="u" direction="out"/><arg type="a{sv}" direction="out"/>
+    </method>
+    <method name="Start">
+      <arg type="o" direction="in"/><arg type="o" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/>
+      <arg type="u" direction="out"/><arg type="a{sv}" direction="out"/>
+    </method>
+    <method name="ConnectToEIS">
+      <arg type="o" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/>
+      <arg type="h" direction="out"/>
+    </method>
+  </interface>
 </node>

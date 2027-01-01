@@ -11,7 +11,19 @@ use std::{
     os::unix::net::UnixStream,
     process::{Child, Command, Stdio},
     sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
 };
+
+#[derive(Default)]
+enum ResumeCheck {
+    #[default]
+    Idle,
+    Deferred,
+    Waiting(Instant),
+    Failed,
+}
+
+const RESUME_GRACE: Duration = Duration::from_secs(5);
 
 pub struct Lock {
     manager: SessionLockManagerState,
@@ -25,6 +37,8 @@ pub struct Lock {
     child: Option<Child>,
     closed: Arc<AtomicBool>,
     retried: bool,
+    retiring: bool,
+    resume: ResumeCheck,
 }
 impl Lock {
     pub fn new(dh: &smithay::reexports::wayland_server::DisplayHandle) -> Self {
@@ -43,8 +57,73 @@ impl Lock {
             child: None,
             closed: Arc::default(),
             retried: false,
+            retiring: false,
+            resume: ResumeCheck::Idle,
         }
     }
+    pub fn input_blocked(&self) -> bool {
+        self.sleeping || !matches!(self.resume, ResumeCheck::Idle)
+    }
+
+    fn owns_focus(&self, layout: &[(String, f64)], focus: &x11::Focus) -> bool {
+        layout
+            .iter()
+            .any(|(name, _)| self.surface(name) == Some(&focus.0))
+    }
+
+    pub fn prompt_ready(
+        &self,
+        layout: &[(String, f64)],
+        keyboard: &smithay::input::keyboard::KeyboardHandle<App>,
+    ) -> bool {
+        self.active
+            && !self.input_blocked()
+            && self.confirmation.is_none()
+            && !self.retiring
+            && !self.closed.load(Ordering::Acquire)
+            && self.ready(layout)
+            && keyboard
+                .current_focus()
+                .is_some_and(|f| self.owns_focus(layout, &f))
+    }
+
+    pub fn notice(&self) -> Option<&'static str> {
+        if self.sleeping {
+            // Staged before user.slice freezes. This image can remain on
+            // screen throughout hardware resume, before logind can notify us.
+            return Some("スリープの準備中です…");
+        }
+        match self.resume {
+            ResumeCheck::Idle => None,
+            ResumeCheck::Deferred | ResumeCheck::Waiting(_) => Some("認証画面を確認しています…"),
+            ResumeCheck::Failed => Some("認証画面を再試行するには Alt＋Shift＋L"),
+        }
+    }
+
+    #[cfg(feature = "smoke-test")]
+    pub fn simulate_missing_frame(&mut self) {
+        self.surfaces.clear();
+        self.resume = ResumeCheck::Waiting(Instant::now());
+    }
+
+    pub fn resume_timeout(&self) -> Option<Duration> {
+        match self.resume {
+            ResumeCheck::Waiting(end) => Some(end.saturating_duration_since(Instant::now())),
+            _ => None,
+        }
+    }
+
+    #[cfg(any(feature = "kms", feature = "smoke-test", test))]
+    pub fn sleep_changed(&mut self, sleeping: bool) {
+        self.sleeping = sleeping;
+        self.resume = if !sleeping && self.active {
+            self.retried = false;
+            ResumeCheck::Waiting(Instant::now() + RESUME_GRACE)
+        } else {
+            ResumeCheck::Idle
+        };
+    }
+
     // Only poll between socket closure and process exit. A live locker needs
     // no periodic wakeups. Never infer authentication from an exit status.
     pub fn reap_timeout(&self) -> Option<std::time::Duration> {
@@ -79,6 +158,14 @@ impl Lock {
                     .any(|(o, s, reported)| o.name() == *name && *reported && s.alive())
             })
     }
+    // A paused session cannot scan out a lock frame. Drop only the logind
+    // delay, never acknowledge presentation or grant access until active.
+    pub fn release_inactive_delay(&mut self) {
+        if self.sleeping && self.active && !self.requested && self.delay.take().is_some() {
+            println!("sleep=inactive-vt-shielded");
+        }
+    }
+
     pub fn present(&mut self) {
         #[cfg(feature = "kms")]
         if self.delay.is_some() {
@@ -158,9 +245,90 @@ impl App {
         keyboard.set_focus(self, focus, SERIAL_COUNTER.next_serial());
     }
 
+    // Run after Wayland dispatch so disconnects and new lock buffers have
+    // been processed. Never restore focus to a desktop application here.
+    pub fn check_resume(&mut self) {
+        if self.cast.paused && matches!(self.lock.resume, ResumeCheck::Waiting(_)) {
+            self.lock.resume = ResumeCheck::Deferred;
+        }
+        let end = match self.lock.resume {
+            ResumeCheck::Deferred if self.cast.paused => return,
+            ResumeCheck::Deferred => {
+                let end = Instant::now() + RESUME_GRACE;
+                self.lock.resume = ResumeCheck::Waiting(end);
+                Some(end)
+            }
+            ResumeCheck::Idle => return,
+            ResumeCheck::Waiting(end) => Some(end),
+            ResumeCheck::Failed => None,
+        };
+        if !self.lock.active {
+            return;
+        }
+        if !self.lock.retiring
+            && self.lock.confirmation.is_none()
+            && !self.lock.closed.load(Ordering::Acquire)
+            && self.lock.ready(&self.layout)
+        {
+            let keyboard = self.seat.get_keyboard().unwrap();
+            if !keyboard
+                .current_focus()
+                .is_some_and(|f| self.lock.owns_focus(&self.layout, &f))
+            {
+                let surface = self.lock.surface(&self.layout[0].0).unwrap().clone();
+                keyboard.unset_grab(self);
+                keyboard.set_focus(
+                    self,
+                    Some(x11::Focus::locker(surface)),
+                    SERIAL_COUNTER.next_serial(),
+                );
+                println!("resume=focus-restored");
+            }
+            if keyboard
+                .current_focus()
+                .is_some_and(|f| self.lock.owns_focus(&self.layout, &f))
+            {
+                self.lock.resume = ResumeCheck::Idle;
+                self.dirty = true;
+                println!("resume=ready");
+                return;
+            }
+        }
+        if end.is_none_or(|t| Instant::now() < t) || self.lock.requested {
+            return;
+        }
+        self.dirty = true;
+        // Only retire our own private locker. Wait for the disconnect and
+        // child exit in check_locker before starting its replacement.
+        if !self.layout.is_empty() && !self.lock.retried && !self.lock.retiring {
+            if let Some(child) = self.lock.child.as_mut() {
+                if child.kill().is_ok() {
+                    self.lock.retiring = true;
+                    println!("resume=restart");
+                    self.lock.resume = ResumeCheck::Waiting(Instant::now() + RESUME_GRACE);
+                    return;
+                }
+            } else {
+                self.lock.retried = true;
+                self.lock.requested = true;
+                return;
+            }
+        }
+        self.lock.resume = ResumeCheck::Failed;
+        println!("resume=unavailable");
+    }
+
     pub fn launch_lock(&mut self) -> outputs::Result<()> {
         self.lock.requested = false;
         self.lock.failed = false;
+        // A new explicit request after a failed attempt allows one more try.
+        if matches!(self.lock.resume, ResumeCheck::Failed) {
+            self.lock.retried = false;
+        }
+        if self.lock.active && !self.lock.sleeping && !matches!(self.lock.resume, ResumeCheck::Idle)
+        {
+            self.lock.resume = ResumeCheck::Waiting(Instant::now() + RESUME_GRACE);
+        }
         self.stop_cast("lock");
         if let Some(child) = &mut self.lock.child {
             if child.try_wait()?.is_none() {
@@ -182,16 +350,32 @@ impl App {
         let program =
             std::env::var("LATERSTEP_LOCK_TEST").unwrap_or_else(|_| "/usr/bin/swaylock".into());
         let child = Command::new(program)
-            .args(["-C", "/dev/null", "-c", "142431"])
+            .args([
+                "-C",
+                "/dev/null",
+                "-c",
+                "142431",
+                "--indicator-idle-visible",
+                "--indicator-radius",
+                "50",
+                "--indicator-thickness",
+                "10",
+            ])
             .stdin(Stdio::from(OwnedFd::from(client)))
             .env("WAYLAND_SOCKET", "0")
             .env_remove("WAYLAND_DISPLAY")
             .spawn()?;
+        self.lock.retiring = false;
         self.lock.child = Some(child);
         self.lock.closed = closed;
         if !self.lock.active {
             self.lock.retried = false;
         }
+        self.shield_lock();
+        Ok(())
+    }
+
+    pub fn shield_lock(&mut self) {
         self.finish_drag(0);
         self.shell.gesture = None;
         self.placement = Default::default();
@@ -228,7 +412,6 @@ impl App {
         keyboard.unset_grab(self);
         keyboard.set_focus(self, None, SERIAL_COUNTER.next_serial());
         println!("lock=shielded");
-        Ok(())
     }
 }
 impl SessionLockHandler for App {
@@ -267,7 +450,7 @@ impl SessionLockHandler for App {
         self.dirty = true;
     }
     fn unlock(&mut self) {
-        if self.lock.active && self.lock.sleeping {
+        if self.lock.active && self.lock.input_blocked() {
             println!("lock=early-unlock-rejected");
             return;
         }
@@ -337,7 +520,7 @@ pub fn watch_sleep(
             let phase = if sleep { "prepare" } else { "returned" };
             println!("sleep={phase} locked={}", app.lock.active);
             app.idle.activity();
-            app.lock.sleeping = sleep;
+            app.lock.sleep_changed(sleep);
             app.stop_cast("sleep");
             if sleep && auto_lock {
                 app.lock.delay = fd;
@@ -404,4 +587,38 @@ fn disconnected_locker_retries_only_once_after_resume() {
         lock.requested = false;
         lock.sleeping = true;
     }
+}
+
+#[test]
+fn resume_guard_only_blocks_a_locked_session_after_wake() {
+    let display = smithay::reexports::wayland_server::Display::<App>::new().unwrap();
+    let mut lock = Lock::new(&display.handle());
+    lock.sleep_changed(true);
+    assert!(lock.input_blocked());
+    lock.sleep_changed(false);
+    assert!(!lock.input_blocked() && lock.resume_timeout().is_none());
+    lock.active = true;
+    lock.sleep_changed(true);
+    assert!(lock.notice().is_some() && lock.resume_timeout().is_none());
+    lock.sleep_changed(false);
+    assert!(lock.input_blocked() && lock.resume_timeout().is_some());
+    lock.resume = ResumeCheck::Failed;
+    assert!(lock.active && lock.input_blocked() && lock.resume_timeout().is_none());
+}
+
+#[test]
+fn inactive_delay_requires_a_protected_session() {
+    let display = smithay::reexports::wayland_server::Display::<App>::new().unwrap();
+    let mut lock = Lock::new(&display.handle());
+    lock.delay = Some(UnixStream::pair().unwrap().0.into());
+    lock.sleep_changed(true);
+    lock.release_inactive_delay();
+    assert!(lock.delay.is_some());
+    lock.active = true;
+    lock.requested = true;
+    lock.release_inactive_delay();
+    assert!(lock.delay.is_some());
+    lock.requested = false;
+    lock.release_inactive_delay();
+    assert!(lock.delay.is_none() && lock.active && lock.input_blocked());
 }

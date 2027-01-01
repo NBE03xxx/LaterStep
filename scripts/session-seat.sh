@@ -5,8 +5,8 @@ umask 077
 cd "$(dirname "$0")/.."
 mode=${1:-lock}
 case "$mode" in
-    lock|share|sleep|auto|lid|center|repeat) ;;
-    *) echo "usage: $0 lock|share|sleep|auto|lid|center|repeat"; exit 2 ;;
+    lock|share|sleep|auto|lid|away|center|repeat) ;;
+    *) echo "usage: $0 lock|share|sleep|auto|lid|away|center|repeat"; exit 2 ;;
 esac
 [[ $(tty) =~ ^/dev/tty[0-9]+$ && -z ${DISPLAY-}${WAYLAND_DISPLAY-} && $EUID != 0 ]] ||
     { echo "Run as a regular user on a text VT (Ctrl+Alt+F3)."; exit 1; }
@@ -43,6 +43,7 @@ else
     echo "試験 $mode / キー配列 $XKB_DEFAULT_LAYOUT / ログ $log"
     case "$mode" in
         auto) echo "手動ロック不要。起動約5秒後にスリープを要求します。" ;;
+        away) echo "10秒後に通常の端末へ戻り、そちらでふたを閉じてください。試験側は手動ロック不要です。" ;;
         lid) echo "手動ロック不要。起動後10秒待ち、ふたを閉じてください。スリープ要求は発行しません。" ;;
         *) echo "Alt+Shift+L でロック。" ;;
     esac
@@ -62,6 +63,7 @@ elif [[ $mode == sleep || $mode == auto ]]; then
 fi
 status=0
 vt=$(basename "$(tty)")
+if [[ $mode == away ]]; then export XDG_VTNR="${vt#tty}"; fi
 exec 3<&0
 target/release/laterstep "${args[@]}" <&3 >"$log" 2>&1 &
 server=$!
@@ -69,13 +71,13 @@ if [[ $mode == repeat ]]; then
     python3 scripts/sleep-repeat.py "$server" "$log" >"$work/check" 2>&1 &
     monitor=$!
     pids+=("$monitor")
-elif [[ $mode != lock && $mode != center ]]; then
+elif [[ $mode != lock && $mode != away && $mode != center ]]; then
     python3 scripts/session-monitor.py "$mode" "$server" "$log" "$vt" >"$work/check" 2>&1 &
     monitor=$!
     pids+=("$monitor")
 fi
 wait "$server" || status=$?
-if [[ $mode != lock && $mode != center ]]; then
+if [[ $mode != lock && $mode != away && $mode != center ]]; then
     if [[ $mode == repeat ]]; then
         wait "$monitor" || status=1
     else
@@ -89,7 +91,23 @@ if [[ $mode == center ]]; then
     # Measure sleep without sending a second suspend request.
     awk -v start="$before" -v end="$(sleep_clock)" 'BEGIN {printf "sleep=total seconds=%.2f\n", end-start}' >>"$log"
 fi
+if [[ $mode == away && $status == 0 ]]; then
+    if awk '
+        /^sleep=prepare locked=false$/ {stage=1}
+        /^sleep=inactive-vt-shielded$/ && stage==1 {stage=2}
+        /^sleep=returned locked=true$/ && stage==2 {stage=3}
+        /^lock=presented$/ {if(stage!=3) bad=1; stage=4}
+        /^resume=ready$/ && stage==4 {stage=5}
+        /^lock=unlocked$/ {if(stage!=5) bad=1; stage=6}
+        END {exit bad || stage!=6}
+    ' "$log"; then
+        echo 'sleep=inactive-vt-pass' >>"$log"
+    else
+        echo 'sleep=inactive-vt-incomplete' >>"$log"
+        status=1
+    fi
+fi
 echo "exit=$status" >>"$log"
-grep -E '^(lock=|lock failed:|share |sleep=|repeat=|Error|exit=)' "$log" || true
+grep -E '^(lock=|lock failed:|share |sleep=|resume=|repeat=|Error|exit=)' "$log" || true
 echo "$log"
 exit "$status"

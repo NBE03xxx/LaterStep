@@ -21,7 +21,14 @@ if [[ -d target/kms-deps ]]; then ln -s "$PWD/target/kms-deps" "$work/LaterStep/
     cd "$work/LaterStep"
     unset CARGO_TARGET_DIR CARGO_ENCODED_RUSTFLAGS RUSTFLAGS
     export CARGO_HOME="$work/cargo" CARGO_NET_OFFLINE=true
-    bash scripts/build-session.sh "${@:3}"
+    export MATE_DEB="$inputs/mate-polkit_1.26.1-6_amd64.deb"
+    if [[ ${3:-} == --candidate ]]; then
+        bash scripts/build-rdp-package.sh --candidate
+    else
+        bash scripts/build-session.sh
+        bash scripts/build-rdp-package.sh --rebuild-helper
+    fi
+    (cd target && sha256sum --strict -c laterstep-rdp.deb.sha256)
     bash scripts/test-session-package.sh
     cd target
     sha256sum --strict -c laterstep-session.deb.sha256
@@ -67,8 +74,11 @@ gzip -dc "$doc/dependencies.txt.gz" | cmp - "$work/notices"
     done
 )
 cp "$deb" "$out/laterstep-session_${version}_amd64.deb"
+addon="$work/LaterStep/target/laterstep-rdp.deb"
+[[ $(dpkg-deb -f "$addon" Version) == "$version" ]]
+cp "$addon" "$out/laterstep-rdp_${version}_amd64.deb"
 cd "$out"
-LC_ALL=C sha256sum laterstep-session_*.deb LaterStep-rebuild.tar.xz mate-polkit_* >SHA256SUMS
+LC_ALL=C sha256sum laterstep-session_*.deb laterstep-rdp_*.deb LaterStep-rebuild.tar.xz mate-polkit_* >SHA256SUMS
 ssh-keygen -q -t ed25519 -N '' -C test-only -f "$work/temp"
 cp "$work/temp.pub" TEST-ONLY.pub
 echo "tester $(cat TEST-ONLY.pub)" >"$work/signers"

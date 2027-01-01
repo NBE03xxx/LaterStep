@@ -3,6 +3,12 @@ import os, signal, subprocess, sys, time
 bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 desktop = 'org.freedesktop.portal.Desktop'
 root = '/org/freedesktop/portal/desktop'
+backend = bus.call_sync('org.freedesktop.impl.portal.desktop.laterstep', root,
+                        'org.freedesktop.DBus.Introspectable', 'Introspect',
+                        None, None, 0, 5000, None).unpack()[0]
+assert 'org.freedesktop.impl.portal.ScreenCast' in backend
+assert 'org.freedesktop.impl.portal.RemoteDesktop' not in backend
+print('PASS ordinary portal has no remote input interface')
 screen = 'org.freedesktop.portal.ScreenCast'
 v = GLib.Variant
 settings = 'org.freedesktop.portal.Settings'

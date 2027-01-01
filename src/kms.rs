@@ -141,6 +141,7 @@ fn motion_keeps_pending_button() {
 
 struct Page {
     locked: bool,
+    sleeping: bool,
     buffer: Option<DumbBuffer>,
     fb: framebuffer::Handle,
     target: Target,
@@ -174,7 +175,7 @@ pub struct Kms {
     pointers: Vec<cursor::Pointer>,
 }
 // logind can revoke DRM master before calloop dispatches the libseat pause.
-// Consult the kernel on a rescan or shutdown, never per frame.
+// Consult the kernel on rescan, sleep handoff or shutdown, never per frame.
 fn on_other_vt() -> bool {
     let Ok(vt) = std::env::var("XDG_VTNR") else {
         return false;
@@ -363,6 +364,20 @@ impl Kms {
                 }
                 _ => None,
             };
+            #[cfg(feature = "remote-preview")]
+            if app.cast.input.is_some() && consume == Some(true) {
+                #[cfg(feature = "remote-session")]
+                if app.cast.session.is_some() && !matches!(event, InputEvent::Keyboard { .. }) {
+                    app.stop_cast("local pointer");
+                    app.idle.activity();
+                    return;
+                }
+                app.stop_cast(if matches!(event, InputEvent::Keyboard { .. }) {
+                    "local keyboard"
+                } else {
+                    "local pointer"
+                });
+            }
             if let Some(consume) = consume {
                 let wake = app.idle.blank();
                 app.idle.activity();
@@ -553,6 +568,7 @@ impl Kms {
             let fb = self.card.add_framebuffer(bo, 24, 32)?;
             return Ok(Page {
                 locked: false,
+                sleeping: false,
                 target,
                 fb,
                 buffer: None,
@@ -567,6 +583,7 @@ impl Kms {
         match self.card.add_framebuffer(&buffer, 24, 32) {
             Ok(fb) => Ok(Page {
                 locked: false,
+                sleeping: false,
                 target: Target::Cpu(image),
                 fb,
                 buffer: Some(buffer),
@@ -893,7 +910,10 @@ impl Kms {
         let mut x = 0;
         for h in &mut self.heads {
             // Another VT can have replaced our scanout while libseat was paused.
-            if self.card.get_crtc(h.crtc)?.framebuffer() != Some(h.pages[0].fb) {
+            // If locked while away, the saved front may still contain the
+            // desktop. Let draw() modeset the freshly rendered shield instead.
+            h.off = app.lock.active && !h.pages[0].locked;
+            if !h.off && self.card.get_crtc(h.crtc)?.framebuffer() != Some(h.pages[0].fb) {
                 self.card.set_crtc(
                     h.crtc,
                     Some(h.pages[0].fb),
@@ -902,7 +922,6 @@ impl Kms {
                     Some(h.mode),
                 )?;
             }
-            h.off = false;
             // We composite the pointer ourselves. A legacy modeset may
             // leave the previous VT's independent cursor plane visible.
             #[allow(deprecated)]
@@ -987,13 +1006,19 @@ fn move_pointer(
     app.dirty = true;
 }
 impl Backend for Kms {
-    fn lock_presented(&self) -> bool {
+    fn inactive_vt(&self) -> bool {
+        // DRM errors or a missing VT number alone do not establish a VT switch.
+        !self.session.is_active() && on_other_vt()
+    }
+
+    fn lock_presented(&self, sleeping: bool) -> bool {
+        let matches = |page: &Page| page.locked && page.sleeping == sleeping;
         !self.revoked.get()
             && self.session.is_active()
             && self
                 .heads
                 .iter()
-                .all(|h| h.pages[0].locked && (!h.pending || h.pages[1].locked))
+                .all(|h| matches(&h.pages[0]) && (!h.pending || matches(&h.pages[1])))
     }
     fn input(
         &mut self,
@@ -1050,7 +1075,8 @@ impl Backend for Kms {
             }
             let blank = app.idle.blank()
                 && !app.lock.requested
-                && (!app.lock.active || (self.lock_presented() && app.lock.ready(&app.layout)));
+                && (!app.lock.active
+                    || (self.lock_presented(app.lock.sleeping) && app.lock.ready(&app.layout)));
             if blank && self.heads.iter().all(|h| !h.pending) && !on_other_vt() {
                 for h in self.heads.iter_mut().filter(|h| !h.off) {
                     match self.card.set_crtc(h.crtc, None, (0, 0), &[], None) {
@@ -1127,7 +1153,8 @@ impl Backend for Kms {
         if app.idle.blank()
             && !self.heads.is_empty()
             && self.heads.iter().all(|h| h.off)
-            && (!app.lock.active || (self.lock_presented() && app.lock.ready(&app.layout)))
+            && (!app.lock.active
+                || (self.lock_presented(app.lock.sleeping) && app.lock.ready(&app.layout)))
         {
             return Ok(false);
         }
@@ -1155,7 +1182,7 @@ impl Backend for Kms {
             let snapshot = !app.lock.active && app.screenshot.selected(&h.output.name());
             let fresh = selected && app.begin_cast(w.into(), height.into());
             let page = &mut h.pages[1];
-            let transition = page.locked != app.lock.active;
+            let transition = page.locked != app.lock.active || page.sleeping != app.lock.sleeping;
             let damage = page.target.draw(
                 &mut self.renderer,
                 self.gpu.borrow_mut().as_mut(),
@@ -1218,6 +1245,7 @@ impl Backend for Kms {
             // monitor. Any subsequent modeset can only pick a protected front.
             if h.off && app.idle.blank() && app.lock.active {
                 page.locked = true;
+                page.sleeping = app.lock.sleeping;
                 h.pages.swap(0, 1);
                 continue;
             }
@@ -1247,6 +1275,7 @@ impl Backend for Kms {
             }
             submitted = true;
             page.locked = app.lock.active;
+            page.sleeping = app.lock.sleeping;
             if h.off {
                 h.off = false;
                 h.pages.swap(0, 1);

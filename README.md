@@ -22,4 +22,8 @@ Ubuntu 26.04 LTS（amd64）では、[0.3.4 の署名を確認し、deb または
 
 [Debian 13 で試す（試験サポート）](docs/install-debian.md)
 
+## 開発中のリモートアクセス
+
+[0.4.0 のデスクトップ共有](docs/notes-0.4.0.md)では、接続先で毎回許可を受けて、ログイン中の画面を見たり操作を手伝ったりできます。0.5.0 以降は遠隔起動とリモートログインを目指します。
+
 [MIT ライセンス](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [リリースノート](docs/notes-0.3.4.md) · [変更履歴](CHANGELOG.md) · [画像の出典](docs/images/README.md) · [開発資料](docs/development.md)

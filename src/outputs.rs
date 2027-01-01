@@ -118,7 +118,10 @@ impl Host {
     }
 }
 pub trait Backend {
-    fn lock_presented(&self) -> bool {
+    fn inactive_vt(&self) -> bool {
+        false
+    }
+    fn lock_presented(&self, _sleeping: bool) -> bool {
         true
     }
     fn defer_frame_callbacks(&self) -> bool {
@@ -218,6 +221,24 @@ impl Backend for Host {
             let s = &mut self.screens[i];
             let offset = app.areas[i].loc.to_f64();
             let scale = app.layout[i].1;
+            #[cfg(feature = "remote-preview")]
+            if app.cast.input.is_some()
+                && matches!(
+                    &e,
+                    WindowEvent::MouseInput {
+                        state: ElementState::Pressed,
+                        ..
+                    } | WindowEvent::MouseWheel { .. }
+                )
+            {
+                #[cfg(feature = "remote-session")]
+                let consume_stop = app.cast.session.is_some();
+                app.stop_cast("local pointer");
+                #[cfg(feature = "remote-session")]
+                if consume_stop {
+                    continue;
+                }
+            }
             match e {
                 WindowEvent::CursorLeft { .. } => app.reset_reveal(),
                 WindowEvent::Focused(false) => {
@@ -486,6 +507,13 @@ impl App {
             .collect();
         if self.areas == areas && self.layout == names {
             return;
+        }
+        #[cfg(feature = "remote-session")]
+        if self.cast.session.is_some() {
+            self.stop_cast("layout changed");
+        }
+        if self.cast.request.as_ref().is_some_and(|r| r.devices != 0) {
+            self.stop_cast("layout changed");
         }
         self.picker = None;
         shell::fit_icons(self.preferences.design.style.icon_size, &areas);

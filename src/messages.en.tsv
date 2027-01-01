@@ -762,3 +762,56 @@ USB メモリ	USB stick
 初期化するとデータが消えます	Formatting erases data
 ディスクユーティリティで開く…	Open in Disks…
 「ディスク」（gnome-disk-utility）が必要です	Install Disks (gnome-disk-utility) to inspect this device
+Alt＋Shift＋Y  閲覧のみ	Alt+Shift+Y  View only
+Alt＋Shift＋R  閲覧とキーボード操作	Alt+Shift+R  View and use keyboard
+Alt＋Shift＋R  閲覧とマウス操作	Alt+Shift+R  View and use mouse
+Alt＋Shift＋R  閲覧とマウス・キーボード操作	Alt+Shift+R  View and use mouse and keyboard
+遠隔操作中   現地のキー・クリックで停止	Remote control   Local key or click stops sharing
+リモートアクセス	Remote Access
+デスクトップ共有	Desktop Sharing
+試験画面だけを共有します。接続には SSH と今回限りのパスワードが必要です。	Share only the test screen. Connect with SSH and a single-use password.
+接続を待ち受ける	Start listening
+待受・共有を停止	Stop listening and sharing
+接続情報は試験を起動した端末に表示します。遠隔操作中は現地のキーやクリックでも停止できます。	Connection details appear in the terminal that started the test. A local key or click also ends remote control.
+接続待ち	Listening
+認証中	Authenticating
+現地の許可待ち	Waiting for local approval
+遠隔操作中	Remote control active
+閲覧のみ	View only
+停止中	Stopped
+今回だけ無人接続を許可する	Allow unattended access once
+通常は接続ごとに現地で確認します。無人接続では認証後すぐに画面の閲覧と操作が可能になります。	Normally, each connection needs local approval. Unattended access allows viewing and control immediately after authentication.
+無人接続を1回許可して待ち受ける	Listen for one unattended connection
+この PC 内で試験画面だけを共有します。認証は試験用の接続元が行います。	Only the test screen is shared on this PC. The test client authenticates automatically.
+緑の PASS が出たら試験画面をクリックして停止してください。	Click the green PASS screen to stop sharing.
+遠隔接続の待受を開始できませんでした。	Could not start listening for remote connections.
+この画面を共有するには、接続のたびにこの PC で許可します。	Each connection requires approval on this PC before the screen is shared.
+接続情報を表示	Show connection details
+接続情報を隠す	Hide connection details
+接続方法	How to connect
+SSH 転送先は 127.0.0.1:43389 です。接続元で証明書の SHA-256 を照合し、今回のパスワードを入力します。	Forward the SSH tunnel to 127.0.0.1:43389. Check the certificate’s SHA-256 fingerprint on the client and enter the one-time password.
+Alt＋Shift＋F8 で待受を開始し、Alt＋Shift＋S で停止できます。	Press Alt+Shift+F8 to start listening or Alt+Shift+S to stop.
+待受を開始すると、接続情報がこの PC に表示されます。	Connection details will appear on this PC when you start listening.
+利用できません	Unavailable
+ほかの画面共有や操作を終了してからお試しください。	Finish other screen sharing or pending actions and try again.
+待受を準備中	Starting listener
+接続情報を準備しています。	Preparing connection details.
+パスワードは今回限りです。接続情報の撮影や保存は避けてください。	The password is valid for this connection only. Do not capture or save these details.
+接続元で証明書の指紋を確認してください。	Check the certificate fingerprint on the client.
+画面中央で共有範囲を選んでください。30秒で自動的に拒否します。	Choose access in the center of the screen. The request expires after 30 seconds.
+接続元ではマウスとキーボードを操作できません。	The client cannot use the mouse or keyboard.
+この PC のキー操作やクリックでも停止できます。	You can also press a key or click on this PC to stop.
+リモートアクセス  ·  認証中	Remote Access  ·  Authenticating
+リモートアクセス  ·  接続待ち	Remote Access  ·  Listening
+RDP  ·  {name} の画面全体を共有しますか？	RDP  ·  Share the entire screen on {name}?
+接続元は認証済みです。あと {n} 秒で拒否します。	Client authenticated. Request expires in {n} seconds.
+待受 ×	Wait ×
+認証 ×	Auth ×
+許可 ×	Ask ×
+閲覧 ×	View ×
+操作 ×	RDP ×
+リモートアクセスを導入済みです。ログアウト後に本体と一緒に更新してください。	Remote Access is installed. Sign out and update both packages together.
+スリープの準備中です…	Preparing to suspend…
+認証画面を確認しています…	Checking the lock screen…
+認証画面を再試行するには Alt＋Shift＋L	Press Alt+Shift+L to retry the lock screen.
+パスワードを入力して Enter	Type your password and press Enter

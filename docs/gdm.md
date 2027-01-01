@@ -2,6 +2,8 @@
 
 [English](gdm.en.md) · [Debian 13 で試す](install-debian.md)
 
+[0.4.0 の導入案内（未公開）](install-0.4.0.md)
+
 Ubuntu 26.04（amd64）のログイン画面に **LaterStep** を追加します。いつもの Ubuntu もそのまま選べます。
 
 ## 導入
@@ -28,7 +30,7 @@ Ubuntu の端末で `sudo apt update` を実行し、パッケージの一覧を
 sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev \
   libegl1-mesa-dev libgles-dev libglib2.0-dev libcairo2-dev libpango1.0-dev \
   libgdk-pixbuf-2.0-dev libseat-dev libinput-dev libudev-dev libpixman-1-dev \
-  libgbm-dev libdrm-dev dpkg-dev desktop-file-utils python3 gzip
+  libgbm-dev libdrm-dev libeis-dev dpkg-dev desktop-file-utils python3 gzip
 ```
 
 ビルド中に Ubuntu の APT から管理者認証用の `mate-polkit` を取得します。インターネット接続と Ubuntu の標準のリポジトリ設定（universe を含む）が必要です。認証画面は LaterStep 専用に組み込まれます。MATE デスクトップを追加する必要はありません。

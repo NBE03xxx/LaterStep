@@ -191,6 +191,9 @@ class UpdatePage:
         self.lookup.set_sensitive(bool(eligible) and not (self.preview and os.getenv("LATERSTEP_MIGRATION_PREVIEW") == "1"))
         self.target = (version if eligible and known and not pending and not self.lookup_failed
                        and newer(version, installed) else None)
+        paired = self.target and Path("/usr/libexec/laterstep/rdp/server.py").is_file()
+        if paired:
+            self.target = None
         self.install.set_visible(bool(self.target))
         self.notes.set_visible(bool(known) and cache.get("checked") != "TEST")
         if known:
@@ -202,6 +205,8 @@ class UpdatePage:
             text += "\n" + tr("更新対象は Ubuntu 26.04 amd64 用の 0.2 系・0.3 系・0.4 系の正式版です。")
         elif known and installed == version and not self.lookup_failed:
             text += "    " + tr("最新です")
+        if paired:
+            text += "\n" + tr("リモートアクセスを導入済みです。ログアウト後に本体と一緒に更新してください。")
         self.info.set_text(text)
         self.refresh_records()
 

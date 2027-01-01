@@ -117,9 +117,21 @@ def rollback_identity(path):
     try:
         folder = path.lstat()
         if (not stat.S_ISDIR(folder.st_mode) or folder.st_uid != os.getuid()
-                or folder.st_mode & 0o077 or {p.name for p in path.iterdir()} != set(ROLLBACK_FILES)):
+                or folder.st_mode & 0o077):
             return None
-        files = [(path / name).lstat() for name in ROLLBACK_FILES]
+        names = {p.name for p in path.iterdir()}
+        allowed = set(ROLLBACK_FILES)
+        if names != allowed:
+            cores = [n for n in names if re.fullmatch(r"laterstep-session_0\.4\.(?:0|[1-9][0-9]{0,8})_amd64\.deb", n)]
+            if len(cores) != 1:
+                return None
+            allowed.update(["SHA256SUMS", "SHA256SUMS.sig", "laterstep-release.pub", cores[0]])
+            addon = cores[0].replace("session", "rdp")
+            if addon in names:
+                allowed.add(addon)
+        if names != allowed:
+            return None
+        files = [(path / name).lstat() for name in sorted(allowed)]
         if any(not stat.S_ISREG(f.st_mode) or f.st_uid != os.getuid() for f in files):
             return None
         return tuple((f.st_dev, f.st_ino, f.st_ctime_ns, f.st_size) for f in [folder, *files])

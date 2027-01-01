@@ -96,7 +96,7 @@ def restore(root, dest, installed, arch):
 RELEASE_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFKEBJksL7dNBNTe6oD8FK24EcnYqKLADF5BZj4TqH6d"
 
 
-def stage(source, directory, arch):
+def stage(source, directory, arch, with_rdp=False):
     directory.mkdir(mode=0o700)
     key = source / "laterstep-release.pub"
     sums = source / "SHA256SUMS"
@@ -117,6 +117,8 @@ def stage(source, directory, arch):
     if len(matches) != 1:
         raise ValueError("Expected one stable deb / 0.2〜0.4 系の本体の正式版 deb が1件必要です")
     digest, filename, version = matches[0]
+    if sum("  laterstep-session_" in line for line in manifest.decode().splitlines()) != 1:
+        raise ValueError("Duplicate or mixed desktop packages")
     package = source / filename
     if package.is_symlink() or not package.is_file():
         raise ValueError("Missing release deb / 配布用 deb がありません")
@@ -128,6 +130,31 @@ def stage(source, directory, arch):
         run("dpkg-deb", "--control", directory / DEB, control)
         if set(os.listdir(control)) - {"control", "md5sums"}:
             raise ValueError("Unexpected package hooks / ログアウト後に更新してください")
+    if with_rdp:
+        name = f"laterstep-rdp_{version}_amd64.deb"
+        rows = [row for row in manifest.decode().splitlines() if "  laterstep-rdp_" in row]
+        if (not version.startswith("0.4.") or len(rows) != 1
+                or not re.fullmatch(r"[0-9a-f]{64}  " + re.escape(name), rows[0])
+                or run("dpkg-deb", "-f", directory / DEB, "Provides") != ABI):
+            raise ValueError("Missing, mixed or incompatible RDP release")
+        original = source / name
+        if original.is_symlink() or not original.is_file():
+            raise ValueError("Missing RDP package")
+        addon = directory / "laterstep-rdp.deb"
+        shutil.copyfile(original, addon)
+        with addon.open("rb") as file:
+            if hashlib.file_digest(file, "sha256").hexdigest() != rows[0][:64]:
+                raise ValueError("RDP checksum mismatch")
+        for field, value in (("Package", RDP), ("Architecture", arch), ("Version", version),
+                             ("X-LaterStep-Platform", "ubuntu-26.04")):
+            if run("dpkg-deb", "-f", addon, field) != value:
+                raise ValueError("Invalid RDP " + field)
+        if ABI not in [d.strip() for d in run("dpkg-deb", "-f", addon, "Depends").split(",")]:
+            raise ValueError("Invalid RDP ABI")
+        with tempfile.TemporaryDirectory(dir=directory) as control:
+            run("dpkg-deb", "--control", addon, control)
+            if set(os.listdir(control)) - {"control", "md5sums"}:
+                raise ValueError("Unexpected RDP package hooks")
     return version
 
 
@@ -177,19 +204,25 @@ def expose_package(directory):
     directory.parent.chmod(0o711)
 
 
-def payload(folder, version):
+def release_names(version, with_rdp):
+    if not updates["VERSION"].fullmatch(version):
+        raise ValueError("Unexpected version")
     files = ["SHA256SUMS", "SHA256SUMS.sig", "laterstep-release.pub",
              f"laterstep-session_{version}_amd64.deb"]
+    if with_rdp:
+        files.append(f"laterstep-rdp_{version}_amd64.deb")
+    return files
+
+
+def payload(folder, version, with_rdp=False):
+    files = release_names(version, with_rdp)
     return b"".join(len(data).to_bytes(4, "big") + data for data in
                     ((folder / name).read_bytes() for name in files))
 
 
-def receive(stream, folder, version):
-    if not updates["VERSION"].fullmatch(version):
-        raise ValueError("Unexpected version")
+def receive(stream, folder, version, with_rdp=False):
     folder.mkdir(mode=0o700)
-    for name in ("SHA256SUMS", "SHA256SUMS.sig", "laterstep-release.pub",
-                 f"laterstep-session_{version}_amd64.deb"):
+    for name in release_names(version, with_rdp):
         size = int.from_bytes(stream.read(4), "big")
         if not 0 < size <= (64 * 1024 * 1024 if name.endswith(".deb") else 16384):
             raise ValueError("Invalid length")
@@ -207,6 +240,7 @@ def apply_signed(installed, version):
     os.environ.clear()
     os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C", DEBIAN_FRONTEND="noninteractive")
     updates["require_platform"]()
+    require_core_only()
     if installed_version() != installed or not updates["newer"](version, installed):
         raise ValueError("Installed version changed")
     with tempfile.TemporaryDirectory(dir="/var/tmp") as temp:
@@ -240,6 +274,8 @@ def online(root, installed, arch, version, confirmed=False):
 
 
 def live(root, args, installed, arch):
+    if installed.startswith("0.4."):
+        require_core_only()
     updates["require_platform"](arch)
     with tempfile.TemporaryDirectory(dir="/tmp") as temp:
         work = Path(temp)
@@ -288,6 +324,142 @@ def live(root, args, installed, arch):
         notify(version)
 
 
+
+RDP = "laterstep-rdp"
+CORE = "laterstep-session"
+ABI = "laterstep-rdp-abi-1"
+
+
+def addon_version():
+    p = subprocess.run(["/usr/bin/dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", RDP],
+                       capture_output=True, text=True, env={"LC_ALL": "C"})
+    if p.returncode == 1 and "no packages found matching" in p.stderr:
+        return None
+    p.check_returncode()
+    state, version = p.stdout.split()
+    if state in ("not-installed", "config-files"):
+        return None
+    if state != "installed":
+        raise ValueError("Check dpkg status / パッケージ状態を確認してください")
+    return version
+
+
+def require_core_only():
+    if addon_version():
+        raise ValueError("Use offline bundle update / 追加導入済みです。ログアウト後に bundle で更新してください")
+
+
+def offline():
+    for opts in (["-x", "laterstep"], ["-f", r"^/usr/bin/python3 -I /usr/libexec/laterstep/rdp/server\.py "]):
+        if subprocess.run(["/usr/bin/pgrep", *opts], stdout=subprocess.DEVNULL).returncode != 1:
+            raise ValueError("Stop sharing and log out of LaterStep / 共有と待受を停止してログアウトしてください")
+
+
+def check_bundle_plan(plan, changes):
+    # Compare the complete set, including confirmations. Reject implicit dependencies.
+    expected = []
+    for package, (old, new) in changes.items():
+        if not new:
+            expected.append(f"Remv {package} [{old}]")
+        else:
+            prefix = f" [{old}]" if old else ""
+            expected += [f"Inst {package}{prefix} ({new} ", f"Conf {package} ({new} "]
+    for line in plan.splitlines():
+        if line.startswith(("Inst ", "Conf ", "Remv ", "Purg ")):
+            prefix = next((x for x in expected if line.startswith(x)), None)
+            if not prefix:
+                raise ValueError("Unexpected APT action / 予定外の変更: " + line)
+            expected.remove(prefix)
+    if expected:
+        raise ValueError("Incomplete APT plan / 変更計画が一致しません")
+
+
+def bundle_plan(directory, current, had, version, want, rollback):
+    if installed_version() != current or addon_version() != (current if had else None):
+        raise ValueError("Installed versions changed or mixed")
+    if not current.startswith("0.4.") or not version.startswith(("0.3.", "0.4.")):
+        raise ValueError("Unsupported transition")
+    if rollback != updates["newer"](current, version):
+        raise ValueError("Use --rollback only for downgrades / 旧版への復旧には --rollback が必要です")
+    changes = {}
+    args = ["/usr/bin/apt-get", "--no-install-recommends"]
+    if rollback:
+        args.append("--allow-downgrades")
+    if not (had and not want):
+        args.append("--no-remove")
+    args.append("install")
+    if current != version:
+        changes[CORE] = (current, version)
+        args.append(directory / DEB)
+    if want and (not had or current != version):
+        changes[RDP] = (current if had else None, version)
+        args.append(directory / "laterstep-rdp.deb")
+    elif had and not want:
+        changes[RDP] = (current, None)
+        args.append("laterstep-rdp-")
+    if not changes:
+        raise ValueError("No changes / 変更はありません")
+    plan = run(args[0], "-s", *args[1:])
+    check_bundle_plan(plan, changes)
+    return args
+
+
+def apply_bundle(current, version, had, want, rollback):
+    # Rebuild the plan from bounded, independently verified stdin in a root-only workspace.
+    os.chdir("/")
+    os.environ.clear()
+    os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL="C", DEBIAN_FRONTEND="noninteractive")
+    updates["require_platform"]()
+    with tempfile.TemporaryDirectory(dir="/var/tmp") as temp:
+        source, new = Path(temp)/"input", Path(temp)/"verified"
+        receive(sys.stdin.buffer, source, version, want)
+        if stage(source, new, "amd64", want) != version:
+            raise ValueError("Version changed")
+        expose_package(new)
+        if want:
+            (new / "laterstep-rdp.deb").chmod(0o644)
+        apt = bundle_plan(new, current, had, version, want, rollback)
+        offline()
+        subprocess.run([apt[0], "-y", *apt[1:]], check=True, stdin=subprocess.DEVNULL)
+
+
+def bundle(root, args, installed, arch):
+    updates["require_platform"](arch)
+    offline()
+    had, want = bool(addon_version()), args.with_rdp
+    with tempfile.TemporaryDirectory() as temp:
+        old, new = Path(temp)/"old", Path(temp)/"new"
+        if stage(args.old, old, arch, had) != installed:
+            raise ValueError("Wrong previous version")
+        version = stage(args.new, new, arch, want)
+        bundle_plan(new, installed, had, version, want, args.rollback)
+        print(f"{CORE} {installed} -> {version}, {RDP} {had} -> {want}", flush=True)
+        if not args.confirm:
+            print("Preview only / 確認のみ。変更には --confirm が必要です")
+            return
+        data = backup["snapshot"](root)
+        dest = Path(tempfile.mkdtemp(prefix=f"LaterStep-rollback-before-{version}-tmp", dir=Path.home()))
+        print("Backup / 退避先", dest, flush=True)
+        for name in release_names(installed, had):
+            shutil.copyfile(args.old / name, dest / name)
+        if stage(dest, Path(temp)/"saved", arch, had) != installed:
+            raise ValueError("Backup mismatch")
+        shutil.copyfile(old / DEB, dest / DEB)
+        shutil.copyfile(old / (DEB + ".sha256"), dest / (DEB + ".sha256"))
+        backup["atomic_text"](dest / "settings.json", data)
+        if inspect(dest, arch) != installed or backup["snapshot"](root) != data:
+            raise ValueError("Settings or package changed")
+        check_root(root)
+        subprocess.run(["/usr/bin/sudo", "/usr/bin/laterstep-update", "apply-bundle",
+                        installed, version, str(int(had)), str(int(want)), str(int(args.rollback))],
+                       input=payload(args.new, version, want), check=True)
+        if (installed_version() != version or addon_version() != (version if want else None)
+                or run("dpkg", "-V", CORE, *([RDP] if want else []))):
+            raise ValueError("Check package integrity")
+        updates["record"](installed, version, dest)
+        print("PASS bundle")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
@@ -312,10 +484,26 @@ def main():
     privileged = commands.add_parser("apply", help="internal authenticated install")
     privileged.add_argument("installed")
     privileged.add_argument("version")
+    pair = commands.add_parser("bundle", help="Offline signed desktop and RDP package plan")
+    pair.add_argument("old", type=Path)
+    pair.add_argument("new", type=Path)
+    choice = pair.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--with-rdp", action="store_true")
+    choice.add_argument("--without-rdp", action="store_true")
+    pair.add_argument("--confirm", action="store_true")
+    pair.add_argument("--rollback", action="store_true")
+    admin = commands.add_parser("apply-bundle", help="internal authenticated install")
+    admin.add_argument("current")
+    admin.add_argument("version")
+    admin.add_argument("flags", nargs=3, choices=["0", "1"])
     args = parser.parse_args()
-    if args.action == "apply":
+    if args.action in ("apply", "apply-bundle"):
         if os.geteuid() != 0 or Path(__file__).resolve() != Path("/usr/bin/laterstep-update"):
             raise ValueError("Use the installed updater")
+        if args.action == "apply-bundle":
+            if not updates["VERSION"].fullmatch(args.current):
+                raise ValueError("Invalid current version")
+            return apply_bundle(args.current, args.version, *(flag == "1" for flag in args.flags))
         return apply_signed(args.installed, args.version)
     if os.geteuid() == 0:
         raise ValueError("Run without sudo / 一般ユーザーで実行してください")
@@ -333,6 +521,8 @@ def main():
         online(root, version, arch, args.version, args.confirm_migration)
     elif args.action == "live":
         live(root, args, version, arch)
+    elif args.action == "bundle":
+        bundle(root, args, version, arch)
     elif args.action == "prepare":
         prepare(root, args.old, args.new, args.dest, version, arch)
     else:

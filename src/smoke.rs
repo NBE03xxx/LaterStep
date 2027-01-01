@@ -710,12 +710,148 @@ impl Check {
             }
             return false;
         }
+        if std::env::var_os("LATERSTEP_WAKE_FAIL_TEST").is_some() {
+            match self.stage {
+                0 => {
+                    app.lock.sleep_changed(true);
+                    app.lock.requested = true;
+                    self.stage = 1;
+                }
+                1 if app.lock.failed => {
+                    assert!(app.lock.active && app.lock.input_blocked());
+                    app.lock.sleep_changed(false);
+                    app.lock.simulate_missing_frame();
+                    self.stage = 2;
+                }
+                2 if app.lock.failed && !app.lock.requested => {
+                    assert!(app.lock.active && app.lock.input_blocked());
+                    app.lock.simulate_missing_frame();
+                    self.stage = 3;
+                }
+                3 if app.lock.resume_timeout().is_none() => {
+                    assert!(app.lock.active && app.lock.input_blocked() && !app.lock.requested);
+                    println!("PASS shield after failed locker launch");
+                    return true;
+                }
+                _ => {}
+            }
+            app.dirty = true;
+            return false;
+        }
+        if std::env::var_os("LATERSTEP_WAKE_TEST").is_some() {
+            let keyboard = app.seat.get_keyboard().unwrap();
+            match self.stage {
+                0 => {
+                    app.lock.requested = true;
+                    self.stage = 1;
+                }
+                1 if app.lock.ready(&app.layout) && app.lock.confirmation.is_none() => {
+                    assert!(app.lock.prompt_ready(&app.layout, &keyboard));
+                    app.lock.sleep_changed(true);
+                    assert!(!app.lock.prompt_ready(&app.layout, &keyboard));
+                    app.key(38u32.into(), KeyState::Pressed, time);
+                    assert!(app.consumed.contains(&38u32.into()));
+                    app.key(38u32.into(), KeyState::Released, time);
+                    keyboard.set_focus(app, None, SERIAL_COUNTER.next_serial());
+                    self.next = time + 1200;
+                    self.stage = 2;
+                    println!("resume-test=shield");
+                }
+                2 if time >= self.next => {
+                    assert!(app.lock.active && app.lock.input_blocked());
+                    app.cast.paused = true;
+                    app.lock.sleep_changed(false);
+                    app.check_resume();
+                    assert!(app.lock.input_blocked() && app.lock.resume_timeout().is_none());
+                    assert!(keyboard.current_focus().is_none());
+                    app.cast.paused = false;
+                    app.key(38u32.into(), KeyState::Pressed, time);
+                    assert!(app.consumed.contains(&38u32.into()));
+                    app.key(38u32.into(), KeyState::Released, time);
+                    self.stage = 3;
+                }
+                3 if !app.lock.input_blocked() => {
+                    assert!(app.lock.active && keyboard.current_focus().is_some());
+                    assert!(app.lock.prompt_ready(&app.layout, &keyboard));
+                    app.lock.sleep_changed(true);
+                    app.lock.sleep_changed(false);
+                    app.lock.simulate_missing_frame();
+                    self.stage = 4;
+                }
+                4 if !app.lock.input_blocked() => {
+                    assert!(app.lock.active && app.lock.ready(&app.layout));
+                    app.lock.simulate_missing_frame();
+                    self.stage = 5;
+                }
+                5 if app.lock.resume_timeout().is_none() => {
+                    assert!(app.lock.active && app.lock.input_blocked() && !app.lock.requested);
+                    assert!(!app.lock.prompt_ready(&app.layout, &keyboard));
+                    println!("PASS resume shield, input gate, focus, recovery and retry limit");
+                    return true;
+                }
+                _ => {}
+            }
+            app.dirty = true;
+            return false;
+        }
         if std::env::var_os("LATERSTEP_LOCK_TEST").is_some() {
             return false;
         }
         if std::env::var_os("LATERSTEP_PORTAL_TEST").is_some() {
+            #[cfg(feature = "remote-preview")]
+            if app.cast.input.is_some()
+                && app.seat.get_keyboard().unwrap().modifier_state().shift
+                && app.seat.get_pointer().unwrap().is_grabbed()
+            {
+                if self.stage == 6 {
+                    app.key(50u32.into(), KeyState::Pressed, time);
+                    assert!(app.cast.input.is_none());
+                    assert!(app.seat.get_keyboard().unwrap().modifier_state().shift);
+                    app.key(50u32.into(), KeyState::Released, time);
+                    assert!(!app.seat.get_keyboard().unwrap().modifier_state().shift);
+                } else if self.stage == 7 {
+                    app.lock.sleeping = true;
+                    app.pump_remote(time);
+                    assert!(app.cast.input.is_none());
+                    app.lock.sleeping = false;
+                } else if self.stage == 8 {
+                    let layout = app
+                        .layout
+                        .iter()
+                        .zip(&app.areas)
+                        .map(|((name, scale), area)| (name.clone(), scale + 0.25, *area))
+                        .collect();
+                    app.layout_outputs(layout);
+                    assert!(app.cast.input.is_none());
+                } else if self.stage == 9 {
+                    // Consume the nested logout result here so the fixture can
+                    // inspect releases and continue to the final lock test.
+                    assert!(app.power.request(crate::power::Action::Logout));
+                    assert!(app.process_power());
+                    assert!(app.cast.input.is_none());
+                } else if self.stage == 10 {
+                    app.cast
+                        .request
+                        .as_ref()
+                        .unwrap()
+                        .revoked
+                        .store(true, std::sync::atomic::Ordering::Release);
+                    app.pump_remote(time);
+                    assert!(app.cast.input.is_none());
+                }
+            }
             if app.cast.asking() {
-                let keys: &[u32] = if self.stage == 0 { &[9] } else { &[64, 50, 29] };
+                let keys: &[u32] = if std::env::var_os("LATERSTEP_RDP_PREVIEW").is_some()
+                    && app.cast.request.as_ref().unwrap().devices != 0
+                {
+                    &[64, 50, 27]
+                } else if self.stage == 0 {
+                    &[9]
+                } else if self.stage >= 2 && app.cast.request.as_ref().unwrap().devices != 0 {
+                    &[64, 50, 27]
+                } else {
+                    &[64, 50, 29]
+                };
                 for k in keys {
                     app.key((*k).into(), KeyState::Pressed, time);
                 }

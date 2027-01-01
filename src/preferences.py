@@ -306,6 +306,7 @@ class StatusPage:
 
 
 HELP_TOPICS = {
+    "リモートアクセス": "remote",
     "LaterStep について": "updates",
     "表示方法": "visibility", "呼び出し": "reveal", "常時表示": "always", "配置": "placement",
     "ワークスペース": "workspaces", "アプリメニュー": "apps", "ステータス": "status",
@@ -355,7 +356,7 @@ class Preferences:
             nav.set_child(tabs)
             # A notification can open the last category before the first layout.
             self.navigation = nav.get_vadjustment()
-            self.navigation.connect("changed", self.reveal_info)
+            self.navigation.connect("changed", lambda adj: GLib.idle_add(self.reveal_info, adj))
             body.append(nav)
         tabs.add_css_class("tabs")
         scroll = Gtk.ScrolledWindow(vexpand=True)
@@ -407,7 +408,8 @@ class Preferences:
                                     *((title, icon, {}) for title, icon in EXTRA_PAGES),
                                     ("テーマ", "preferences-desktop-theme", {}),
                                     ("LaterStep について", "help-about", {}),
-                                    ("ヘルプ", "help-browser", {})]:
+                                    ("ヘルプ", "help-browser", {}),
+                                    *([("リモートアクセス", "network-workgroup", {})] if os.getenv("LATERSTEP_RDP_PAGE") in ("1", "session") else [])]:
             tab = Gtk.ToggleButton()
             content = box(False, 8)
             tab.set_hexpand(True)
@@ -427,6 +429,8 @@ class Preferences:
             self.stack.add_named(page, name)
             if options:
                 page.append(label(tr(name), "heading"))
+            elif name == "リモートアクセス":
+                self.remote_page(page)
             elif name == "LaterStep について":
                 self.updates = UpdatePage(page)
             elif name == "ヘルプ":
@@ -512,6 +516,8 @@ class Preferences:
                 page.append(label(tr("常に表示する場合は呼び出し不要です。GNOME 上の試作では待機操作を使います。"), "detail"))
             tab.connect("toggled", self.switch, name)
         groups = [("Dock と Clip", [0, 1, 2, 6]), ("デスクトップ", [12, 13, 3, 15, 11]), ("外観と背景", [4, 5, 14, 16, 17]), ("機器と電源", [7, 8, 9, 10]), ("その他", [18, 19])]
+        if os.getenv("LATERSTEP_RDP_PAGE") in ("1", "session"):
+            groups[-1][1].insert(0, 20)
         for group, indices in groups:
             heading = label(tr(group), "category")
             tabs.append(heading)
@@ -553,11 +559,16 @@ class Preferences:
         self.win.connect("close-request", lambda *_: self.busy or self.updates.installing)
         self.select(self.saved, self.saved_status, self.saved_design)
         show_updates = os.getenv("LATERSTEP_ABOUT") == "1" or self.updates.preview
-        self.tabs[18 if show_updates else 4 if start_appearance else 0].set_active(True)
+        remote_first = os.getenv("LATERSTEP_RDP_PAGE") == "1" or (
+            os.getenv("LATERSTEP_RDP_PAGE") == "session" and os.getenv("LATERSTEP_LOCALE_TEST") == "1"
+            and os.getenv("LATERSTEP_LOCALE_PAGE") == "remote" and not show_updates)
+        self.tabs[20 if remote_first else 18 if show_updates else 4 if start_appearance else 0].set_active(True)
         GLib.io_add_watch(0, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.reply)
         if self.updates.preview and self.tabs[18].get_active():
             self.updates.management.connect("map", lambda *_: print(
                 "settings-cleanup-ready", file=sys.stderr, flush=True))
+        if remote_first and hasattr(self, "navigation"):
+            self.win.set_focus(self.tabs[20])
         self.win.present()
 
     def build_layout(self, page):
@@ -624,6 +635,125 @@ class Preferences:
             values.extend([self.edges[i], str(gap.get_value_as_int()), self.offsets[i]])
         return ",".join([*values, str(self.angle.get_active())])
 
+    def session_remote_page(self, page):
+        page.set_spacing(12)
+        page.append(label(tr("この画面を共有するには、接続のたびにこの PC で許可します。"), "detail"))
+        page.append(Gtk.Separator())
+        indicator = label("", "heading")
+        page.append(indicator)
+        actions = box(False, 8)
+        page.append(actions)
+        buttons = {}
+        for cmd, title in [("start", "接続を待ち受ける"), ("details", "接続情報を表示"), ("stop", "待受・共有を停止")]:
+            button = Gtk.Button(label=tr(title))
+            button.connect("clicked", lambda _, op=cmd: send(op))
+            actions.append(button)
+            buttons[cmd] = button
+        buttons["start"].add_css_class("save")
+        note = label("", "detail")
+        page.append(note)
+        page.append(Gtk.Separator())
+        page.append(label(tr("接続方法"), "heading"))
+        page.append(label(tr("SSH 転送先は 127.0.0.1:43389 です。接続元で証明書の SHA-256 を照合し、今回のパスワードを入力します。"), "detail"))
+        page.append(label(tr("Alt＋Shift＋F8 で待受を開始し、Alt＋Shift＋S で停止できます。"), "detail"))
+        states = {
+            "idle": ("停止中", "待受を開始すると、接続情報がこの PC に表示されます。"),
+            "busy": ("利用できません", "ほかの画面共有や操作を終了してからお試しください。"),
+            "starting": ("待受を準備中", "接続情報を準備しています。"),
+            "waiting": ("接続待ち", "パスワードは今回限りです。接続情報の撮影や保存は避けてください。"),
+            "auth": ("認証中", "接続元で証明書の指紋を確認してください。"),
+            "permission": ("現地の許可待ち", "画面中央で共有範囲を選んでください。30秒で自動的に拒否します。"),
+            "view": ("閲覧のみ", "接続元ではマウスとキーボードを操作できません。"),
+            "control": ("遠隔操作中", "この PC のキー操作やクリックでも停止できます。"),
+        }
+        def send(cmd):
+            if cmd != "status":
+                for b in buttons.values():
+                    b.set_sensitive(False)
+            print("remote", cmd, flush=True)
+
+        def update(state):
+            title, hint = states[state]
+            indicator.set_text(tr(title))
+            note.set_text(tr(hint))
+            stopped = state in ("idle", "busy")
+            buttons["start"].set_visible(stopped)
+            buttons["start"].set_sensitive(state == "idle")
+            buttons["details"].set_visible(state in ("waiting", "auth"))
+            buttons["details"].set_sensitive(True)
+            buttons["stop"].set_visible(not stopped)
+            buttons["stop"].set_sensitive(True)
+
+        self.remote_update = update
+        update("busy")
+        # Refresh only while this page is visible. No credentials on this pipe.
+        def mapped(*_):
+            send("status")
+            self.remote_timer = GLib.timeout_add(500, lambda: send("status") or True)
+        page.connect("map", mapped)
+        page.connect("unmap", lambda *_: GLib.source_remove(self.remote_timer))
+
+    def remote_page(self, page):
+        page.append(label(tr("デスクトップ共有"), "heading"))
+        if os.getenv("LATERSTEP_RDP_PAGE") == "session":
+            return self.session_remote_page(page)
+        from pathlib import Path
+        directory = Path(os.environ["XDG_RUNTIME_DIR"])
+        paired = os.getenv("LATERSTEP_XVFB_TEST") == "pair"
+        page.append(label(tr("この PC 内で試験画面だけを共有します。認証は試験用の接続元が行います。") if paired else
+                          tr("試験画面だけを共有します。接続には SSH と今回限りのパスワードが必要です。"), "detail"))
+        once = Gtk.CheckButton(label=tr("今回だけ無人接続を許可する"))
+        page.append(once)
+        page.append(label(tr("通常は接続ごとに現地で確認します。無人接続では認証後すぐに画面の閲覧と操作が可能になります。"), "detail"))
+        indicator = label("")
+        page.append(indicator)
+        actions = box(False, 8)
+        page.append(actions)
+        start = Gtk.Button(label=tr("接続を待ち受ける"))
+        once.connect("toggled", lambda button: start.set_label(
+            tr("無人接続を1回許可して待ち受ける") if button.get_active() else tr("接続を待ち受ける")))
+        stop = Gtk.Button(label=tr("待受・共有を停止"))
+        actions.append(start)
+        actions.append(stop)
+        page.append(label(tr("緑の PASS が出たら試験画面をクリックして停止してください。") if paired else
+                          tr("接続情報は試験を起動した端末に表示します。遠隔操作中は現地のキーやクリックでも停止できます。"), "detail"))
+        states = {"waiting": "接続待ち", "authenticating": "認証中", "permission": "現地の許可待ち",
+                  "control": "遠隔操作中", "view": "閲覧のみ", "stopped": "停止中"}
+
+        def refresh_remote():
+            try:
+                state = (directory / "rdp-state").read_text()
+            except OSError:
+                state = "stopped"
+            indicator.set_text(tr(states.get(state, "停止中")))
+            started = (directory / "rdp-start").exists()
+            once.set_sensitive(not started)
+            if started:
+                once.set_active((directory / "rdp-start").read_text() == "unattended")
+            start.set_sensitive(not started)
+            stop.set_sensitive(started and not (directory / "rdp-stop").exists())
+            return True
+
+        def signal_remote(widget, flag):
+            if flag == "rdp-start":
+                # Publish the complete choice atomically without replacing a prior grant.
+                import tempfile
+                with tempfile.NamedTemporaryFile(dir=directory) as choice:
+                    choice.write(b"unattended" if once.get_active() else b"confirm")
+                    choice.flush()
+                    try:
+                        os.link(choice.name, directory / flag)
+                    except FileExistsError:
+                        pass
+            else:
+                (directory / flag).touch()
+            refresh_remote()
+
+        start.connect("clicked", signal_remote, "rdp-start")
+        stop.connect("clicked", signal_remote, "rdp-stop")
+        refresh_remote()
+        GLib.timeout_add(500, refresh_remote)
+
     def reveal_info(self, adjustment):
         if getattr(self, "info_page", False):
             adjustment.set_value(adjustment.get_upper() - adjustment.get_page_size())
@@ -641,7 +771,7 @@ class Preferences:
             self.session.clear_confirmation()
             self.power_page = tab == self.tabs[10]
             self.input_page = tab in self.tabs[8:10]
-            self.info_page = name in ("LaterStep について", "ヘルプ")
+            self.info_page = name in ("LaterStep について", "ヘルプ", "リモートアクセス")
             if hasattr(self, "navigation"):
                 self.reveal_info(self.navigation)
             self.help.set_visible(name != "ヘルプ")
@@ -804,6 +934,9 @@ class Preferences:
         return True
 
     def receive(self, line):
+        if line.startswith("remote "):
+            self.remote_update(line[7:])
+            return
         if line == "about":
             self.tabs[18].set_active(True)
             self.updates.refresh()

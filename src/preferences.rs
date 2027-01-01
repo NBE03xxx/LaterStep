@@ -200,6 +200,8 @@ fn edit_file(path: &Path, change: impl FnOnce(&KeyFile)) -> outputs::Result<()> 
 
 type DialogPipe = std::sync::Mutex<std::process::ChildStdin>;
 enum Event {
+    #[cfg(feature = "remote-session")]
+    Remote(String, std::sync::mpsc::Sender<&'static str>),
     Update(String),
     Pipe(std::sync::Weak<DialogPipe>),
     Session(Option<u32>),
@@ -224,6 +226,8 @@ pub struct State {
     pid: Arc<AtomicU32>,
     pipe: std::sync::Weak<DialogPipe>,
     pub session_pid: Option<u32>,
+    #[cfg(feature = "remote-session")]
+    pub remote_enabled: bool,
     tx: channel::Sender<Event>,
 }
 impl State {
@@ -231,6 +235,18 @@ impl State {
         let (tx, rx) = channel::channel();
         let weak = handle.downgrade();
         handle.insert_source(rx, move |event, _, app| match event {
+            #[cfg(feature = "remote-session")]
+            channel::Event::Msg(Event::Remote(cmd, reply)) => {
+                if app.cast.allow_session {
+                    match cmd.as_str() {
+                        "start" => app.start_session_rdp(),
+                        "stop" if app.cast.session.is_some() => app.stop_cast("settings"),
+                        "details" => app.show_rdp_details(true),
+                        _ => (),
+                    }
+                }
+                let _ = reply.send(app.rdp_state());
+            }
             channel::Event::Msg(Event::Update(version)) => app.update_notice(&version),
             channel::Event::Msg(Event::Pipe(pipe)) => app.preferences.pipe = pipe,
             channel::Event::Msg(Event::Session(pid)) => app.preferences.session_pid = pid,
@@ -304,6 +320,8 @@ impl State {
             pid: Default::default(),
             pipe: Default::default(),
             session_pid: None,
+            #[cfg(feature = "remote-session")]
+            remote_enabled: false,
             tx,
         })
     }
@@ -351,6 +369,15 @@ impl State {
         let status = self.status.clone();
         let design = self.design.clone();
         let mut cmd = Command::new("/usr/bin/python3");
+        cmd.env_remove("LATERSTEP_RDP_PAGE");
+        #[cfg(feature = "remote-preview")]
+        if std::env::var("LATERSTEP_RDP_PREVIEW").as_deref() == Ok("1") {
+            cmd.env("LATERSTEP_RDP_PAGE", "1");
+        }
+        #[cfg(feature = "remote-session")]
+        if self.remote_enabled {
+            cmd.env("LATERSTEP_RDP_PAGE", "session");
+        }
         cmd.env_remove("LATERSTEP_STICK");
         #[cfg(feature = "kms")]
         cmd.env("LATERSTEP_STICK", self.sticks.capability());
@@ -485,6 +512,16 @@ fn dialog(
         .map_while(Result::ok)
     {
         let mut reply = reply.lock().map_err(|_| "preferences pipe unavailable")?;
+        #[cfg(feature = "remote-session")]
+        if let Some(cmd) = line.strip_prefix("remote ") {
+            let (sender, receiver) = std::sync::mpsc::channel();
+            if tx.send(Event::Remote(cmd.into(), sender)).is_err() {
+                break;
+            }
+            let Ok(state) = receiver.recv() else { break };
+            writeln!(reply, "remote {state}")?;
+            continue;
+        }
         if line == "session open" || line == "session closed" {
             tx.send(Event::Session(
                 (line == "session open").then_some(child.id()),

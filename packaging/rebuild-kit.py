@@ -117,7 +117,7 @@ def prepare(directory):
 
 def pack(destination):
     root = Path(__file__).resolve().parents[1]
-    paths = ["Cargo.toml", "Cargo.lock", "LICENSE", "src", "tests", "portal", "scripts",
+    paths = ["build.rs", "preview", "Cargo.toml", "Cargo.lock", "LICENSE", "src", "tests", "portal", "scripts",
              "third_party", "packaging", "help", "docs", "examples", "README.md", "README.en.md"]
     subprocess.run(["git", "diff", "--exit-code", "--quiet", "--", *paths], cwd=root, check=True)
     if subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--", *paths], cwd=root):

@@ -236,9 +236,18 @@ impl App {
                 ));
     }
 
+    pub(super) fn status_height(&self) -> i32 {
+        let cfg = &self.preferences.status;
+        let base = cfg.height(&self.shell.status);
+        #[cfg(feature = "remote-session")]
+        if cfg.enabled && self.cast.session.is_some() {
+            return base.max(5) + H;
+        }
+        base
+    }
     pub(super) fn status_span(&self, t: placement::Track) -> i32 {
         let cfg = &self.preferences.status;
-        let mut height = cfg.height(&self.shell.status);
+        let mut height = self.status_height();
         if cfg.show_tray() {
             height += self.shell.tray.height(t.length - height)
         }
@@ -265,7 +274,32 @@ impl App {
         let first = tiles.len();
         let height = t.length;
         let cfg = &self.preferences.status;
-        let reserved = cfg.height(&self.shell.status);
+        let reserved = self.status_height();
+        #[cfg(feature = "remote-session")]
+        if cfg.enabled && self.cast.session.is_some() {
+            let text = match self.rdp_state() {
+                "control" => "操作 ×",
+                "view" => "閲覧 ×",
+                "permission" => "許可 ×",
+                "auth" => "認証 ×",
+                _ => "待受 ×",
+            };
+            let mut tile = Tile::new(
+                x,
+                y,
+                SIDE,
+                crate::i18n::tr(text).into(),
+                true,
+                Control::StopCast,
+            );
+            tile.rect.size.h = H;
+            tile.label.height = H;
+            tile.label.use_palette = true;
+            tile.label.calendar_cell = true;
+            tile.label.outlined = self.shell.hover == Some(Control::StopCast);
+            tiles.push(tile);
+            y += H;
+        }
         for item in cfg.items(&self.shell.status) {
             if y + H > height {
                 break;

@@ -2,7 +2,7 @@
 
 [開発方針](development.md) · [公開計画](release-plan.md) · [公開前の点検](publication-audit.md) · [初回ベータの判定](beta-review.md)
 
-[第59段階のメディア試験](placement.md#メディアの検証) · [第57段階の総合検証](phase57.md) · [第58段階の配布予行と判定手順](phase58.md)
+[ロック解除の案内](integration.md#ロック解除の案内と円形表示) · [GNOME と LaterStep の実機比較](stability.md#gnome-と-laterstep-の実機比較) · [Bluetooth の省電力と復帰時間](stability.md#bluetooth-の省電力と復帰時間の比較) · [スリープ開始時間の短縮](stability.md#tty2-を確認した再試験) · [ふたの開閉](stability.md#2027年1月1日ふたの開閉と非アクティブ端末) · [専用端末での復帰確認](stability.md#2027年1月1日専用端末での復帰確認) · [復帰時の保護](stability.md#復帰時の保護) · [実機の復帰遅延](stability.md#2027年1月1日-thinkpad-t16-の復帰遅延) · [第64段階の総合検証](phase64.md) · [第63段階の遠隔操作の許可と安全管理](phase63.md) · [第62段階の RDP 共有](phase62.md) · [第61段階の仮想入力](phase61.md) · [第60段階のリモート接続試作](phase60.md) · [第59段階のメディア試験](placement.md#メディアの検証) · [第57段階の総合検証](phase57.md) · [第58段階の配布予行と判定手順](phase58.md)
 
 [第25段階のヘルプの検証](help.md#第25段階の検証記録)にはブラウザー・仮想画面・導入試験の結果をまとめた。
 

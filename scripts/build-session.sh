@@ -41,16 +41,24 @@ print(pathlib.Path(p["manifest_path"]).parents[1])')
     flags+=$'\x1f'"--remap-path-prefix=$source_dir=/build/cargo/registry/src/$original"
 fi
 export CARGO_ENCODED_RUSTFLAGS=$flags
+features=kms
+if [[ $ID == ubuntu && $VERSION_ID == 26.04 && $(dpkg --print-architecture) == amd64 ]]; then
+    features=kms,remote-session
+fi
 case ${1:-} in
-    --binary-only) cargo build --frozen --release --features kms; exit ;;
+    --remote-dev)
+        [[ $ID == ubuntu && $VERSION_ID == 26.04 && $(dpkg --print-architecture) == amd64 ]]
+        cargo build --locked --release --features kms,remote-session ;;
+    --binary-only) cargo build --frozen --release --features "$features"; exit ;;
     --candidate)
+        [[ $features == kms,remote-session ]]
         test -f Cargo.lock.upstream && test -f registry/original-source.txt || {
             echo "Build the distribution candidate inside the reviewed rebuild kit." >&2
             exit 2
         }
-        cargo build --frozen --release --features kms ;;
-    ""|--debian13) cargo build --locked --release --features kms ;;
-    *) echo 'Usage: build-session.sh [--binary-only|--candidate|--debian13]' >&2; exit 2 ;;
+        cargo build --frozen --release --features "$features" ;;
+    ""|--debian13) cargo build --locked --release --features "$features" ;;
+    *) echo 'Usage: build-session.sh [--binary-only|--candidate|--debian13|--remote-dev]' >&2; exit 2 ;;
 esac
 umask 022
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(date +%s)}
@@ -61,6 +69,12 @@ else
     version=$(python3 -I scripts/session-version.py)
 fi
 if [[ ${1:-} == --debian13 ]]; then version+=+deb13; fi
+out=target
+if [[ ${1:-} == --remote-dev ]]; then
+    version="0.4.0~dev${SOURCE_DATE_EPOCH}"
+    out=target/remote-dev
+    mkdir -p "$out"
+fi
 dpkg --validate-version "$version"
 work=$(mktemp -d "$PWD/target/session.XXXXXXXX")
 root="$work/debian/laterstep-session"
@@ -93,7 +107,12 @@ cat packaging/plasma-notice.txt >>"$doc/copyright"
 agent=polkit-mate-authentication-agent-1
 (
     cd "$work"
-    apt-get "${apt_options[@]}" download "$agent_package"
+    if [[ $ID == ubuntu && -n ${MATE_DEB:-} ]]; then
+        cp "$MATE_DEB" mate-polkit_1.26.1-6_amd64.deb
+        echo "8bd42ddf19e59ed59d537da2928c5e8ad0100343595032dc73d444eaaef09d6b  mate-polkit_1.26.1-6_amd64.deb" | sha256sum -c -
+    else
+        apt-get "${apt_options[@]}" download "$agent_package"
+    fi
     archive=(mate-polkit_*.deb)
     [[ ${#archive[@]} == 1 && $(dpkg-deb -f "${archive[0]}" Package) == mate-polkit ]]
     if [[ $ID == debian ]]; then
@@ -144,7 +163,10 @@ Description: LaterStep Wayland desktop session for $platform
  Includes Plasma blur protocol bindings (LGPL-2.1-or-later).
  See /usr/share/doc/laterstep-session/plasma-notice.txt.
 META
+if [[ $features == kms,remote-session ]]; then
+    echo "Provides: laterstep-rdp-abi-1" >>"$root/DEBIAN/control"
+fi
 dpkg-deb --root-owner-group --build "$root" "$work/laterstep-session.deb"
 (cd "$work" && sha256sum laterstep-session.deb >laterstep-session.deb.sha256)
-mv "$work"/laterstep-session.deb{,.sha256} target/
-echo "target/laterstep-session.deb ($version)"
+mv "$work"/laterstep-session.deb{,.sha256} "$out/"
+echo "$out/laterstep-session.deb ($version)"

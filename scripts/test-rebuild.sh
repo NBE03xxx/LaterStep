@@ -27,7 +27,12 @@ trap 'rm -rf -- "$work"' EXIT
         [[ $(dpkg-deb -f "${files[0]}" Architecture) == amd64 ]]
         [[ $(dpkg-deb -f "${files[0]}" X-LaterStep-Platform) == debian-13 ]]
     else
-        LC_ALL=C sha256sum "${files[0]}" LaterStep-rebuild.tar.xz mate-polkit_* | cmp - SHA256SUMS
+        addon=${files[0]/laterstep-session/laterstep-rdp}
+        LC_ALL=C sha256sum "${files[0]}" "$addon" LaterStep-rebuild.tar.xz mate-polkit_* | cmp - SHA256SUMS
+    fi
+    if [[ -n ${addon:-} ]]; then
+        dpkg-deb -x "$addon" "$work/helper"
+        cp "${files[0]}" "$work/base.deb"
     fi
     dpkg-deb -x "${files[0]}" "$work/deb"
     tar -xf LaterStep-rebuild.tar.xz -C "$work"
@@ -42,6 +47,13 @@ unset CARGO_TARGET_DIR CARGO_ENCODED_RUSTFLAGS RUSTFLAGS
 export CARGO_HOME="$work/empty-cargo" CARGO_NET_OFFLINE=true
 bin=target/release/laterstep
 original="$work/deb/usr/libexec/laterstep/laterstep"
+if [[ -f $work/base.deb ]]; then
+    cp "$work/base.deb" target/laterstep-session.deb
+    bash scripts/build-rdp-package.sh --rebuild-helper
+    dpkg-deb -x target/laterstep-rdp.deb "$work/rebuilt"
+    diff -r "$work/helper/usr" "$work/rebuilt/usr"
+    echo 'PASS rebuilt optional helper and notices'
+fi
 marker=laterstep_rebuild_probe
 bash scripts/build-session.sh --binary-only
 for f in "$original" "$bin"; do

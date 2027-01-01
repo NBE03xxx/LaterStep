@@ -1,6 +1,6 @@
 [package]
 name = "laterstep"
-version = "0.3.4"
+version = "0.4.0"
 edition = "2021"
 license = "MIT"
 publish = false
@@ -20,4 +20,6 @@ xcursor = { version = "0.3", optional = true }
 [features]
 smoke-test = []
 power-preview = []
+remote-preview = []
+remote-session = ["remote-preview"]
 kms = ["dep:xcursor", "smithay/backend_gbm", "smithay/renderer_pixman", "smithay/backend_drm", "smithay/backend_udev", "smithay/backend_libinput", "smithay/backend_session_libseat"]

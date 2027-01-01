@@ -409,6 +409,10 @@ pub enum Control {
     BluetoothSettings,
     LockScreen,
     StopCast,
+    #[cfg(feature = "remote-session")]
+    RemoteGrant(bool),
+    #[cfg(feature = "remote-session")]
+    RemoteHide,
     Status(status::Item),
     Media(u32, media::Op),
     Tray(u32),
@@ -1883,6 +1887,35 @@ impl App {
                 self.shell.status.inbox.overlay(&mut tiles, *area);
             }
         }
+        #[cfg(feature = "remote-session")]
+        if let (Some(session), Some(area)) = (&self.cast.session, self.areas.first()) {
+            if !self.lock.active && !self.lock.requested && !self.cast.active {
+                let rows = session.labels();
+                let count = rows.len();
+                let w = scaled_menu_width(540, area.size.w);
+                let x = area.loc.x + (area.size.w - w) / 2;
+                let y = area.loc.y + (area.size.h - count as i32 * row_height()).max(0) / 2;
+                for (j, label) in rows.into_iter().enumerate() {
+                    let action = match count - j {
+                        1 if count > 1 => Control::StopCast,
+                        2 => Control::RemoteHide,
+                        _ => Control::Dismiss,
+                    };
+                    let mut tile = Tile::new(
+                        x,
+                        y + j as i32 * row_height(),
+                        w,
+                        label,
+                        j == 0 || self.shell.hover == Some(action) && action != Control::Dismiss,
+                        action,
+                    );
+                    tile.label.calendar_cell = true;
+                    tile.label.use_palette = true;
+                    tile.label.outlined = j > 0 && action != Control::Dismiss;
+                    tiles.insert(0, tile);
+                }
+            }
+        }
         if let Some(name) = &self.cast.output {
             if let Some(i) = self.layout.iter().position(|(out, _)| out == name) {
                 let area = self.areas[i];
@@ -1892,44 +1925,84 @@ impl App {
                     } else {
                         &request.app
                     };
-                    let w = 420.min(area.size.w);
+                    let remote = request.devices != 0;
+                    let w = scaled_menu_width(if remote { 540 } else { 420 }, area.size.w);
                     let x = area.loc.x + (area.size.w - w) / 2;
-                    let y = (area.size.h / 2 - 2 * row_height()).max(0);
-                    for (j, label) in [
+                    let mut rows = vec![
                         crate::i18n::tr("{name} の画面全体を共有しますか？")
                             .replace("{name}", name),
                         format!("{}  {app}", crate::i18n::tr("要求元")),
-                        crate::i18n::tr("Alt＋Shift＋Y  この回だけ許可").into(),
-                        crate::i18n::tr("Esc  拒否").into(),
-                    ]
-                    .into_iter()
-                    .enumerate()
-                    {
-                        tiles.insert(
-                            0,
-                            Tile::new(
-                                x,
-                                y + j as i32 * row_height(),
-                                w,
-                                label,
-                                true,
-                                Control::Dismiss,
-                            ),
+                    ];
+                    if remote {
+                        rows.push(crate::i18n::tr("Alt＋Shift＋Y  閲覧のみ").into());
+                        rows.push(
+                            crate::i18n::tr(match request.devices {
+                                1 => "Alt＋Shift＋R  閲覧とキーボード操作",
+                                2 => "Alt＋Shift＋R  閲覧とマウス操作",
+                                _ => "Alt＋Shift＋R  閲覧とマウス・キーボード操作",
+                            })
+                            .into(),
                         );
+                    } else {
+                        rows.push(crate::i18n::tr("Alt＋Shift＋Y  この回だけ許可").into());
+                    }
+                    rows.push(crate::i18n::tr("Esc  拒否").into());
+                    #[cfg(feature = "remote-session")]
+                    if let Some(session) = &self.cast.session {
+                        rows[0] = crate::i18n::tr("RDP  ·  {name} の画面全体を共有しますか？")
+                            .replace("{name}", name);
+                        rows[1] =
+                            crate::i18n::tr("接続元は認証済みです。あと {n} 秒で拒否します。")
+                                .replace("{n}", &session.seconds.to_string());
+                    }
+                    let y =
+                        area.loc.y + (area.size.h - rows.len() as i32 * row_height()).max(0) / 2;
+                    for (j, label) in rows.into_iter().enumerate() {
+                        let action = Control::Dismiss;
+                        #[cfg(feature = "remote-session")]
+                        let action = if self.cast.session.is_some() {
+                            match j {
+                                2 => Control::RemoteGrant(false),
+                                3 => Control::RemoteGrant(true),
+                                4 => Control::StopCast,
+                                _ => action,
+                            }
+                        } else {
+                            action
+                        };
+                        let tile =
+                            Tile::new(x, y + j as i32 * row_height(), w, label, true, action);
+                        #[cfg(feature = "remote-session")]
+                        let mut tile = tile;
+                        #[cfg(feature = "remote-session")]
+                        if self.cast.session.is_some() {
+                            tile.label.calendar_cell = true;
+                            tile.label.use_palette = true;
+                            tile.label.active =
+                                j == 0 || j >= 2 && self.shell.hover == Some(action);
+                            tile.label.outlined = j >= 2;
+                        }
+                        tiles.insert(0, tile);
                     }
                 } else if self.cast.active && self.cast.request.is_some() {
-                    let w = 260.min(area.size.w);
-                    tiles.insert(
-                        0,
-                        Tile::new(
-                            area.loc.x + (area.size.w - w) / 2,
-                            0,
-                            w,
-                            crate::i18n::tr("画面共有中   Alt＋Shift＋S  停止").into(),
-                            true,
-                            Control::Dismiss,
-                        ),
+                    let control = self.cast.request.as_ref().is_some_and(|r| r.control);
+                    let w = scaled_menu_width(if control { 460 } else { 360 }, area.size.w);
+                    let mut tile = Tile::new(
+                        area.loc.x + (area.size.w - w) / 2,
+                        area.loc.y,
+                        w,
+                        crate::i18n::tr(if control {
+                            "遠隔操作中   現地のキー・クリックで停止"
+                        } else {
+                            "画面共有中   Alt＋Shift＋S  停止"
+                        })
+                        .into(),
+                        true,
+                        Control::StopCast,
                     );
+                    tile.label.use_palette = true;
+                    tile.label.calendar_cell = true;
+                    tiles.insert(0, tile);
                 }
             }
         }
@@ -2669,11 +2742,16 @@ impl App {
                 }
             }
             Control::LockScreen => self.lock.requested = true,
+            #[cfg(feature = "remote-session")]
+            Control::RemoteHide => self.show_rdp_details(false),
+            #[cfg(feature = "remote-session")]
+            Control::RemoteGrant(_) => (), // Only a matching physical press and release can approve.
             Control::StopCast => self.stop_cast("control center"),
             Control::Media(id, op) => self.media_action(id, op, anchor, copy),
-            Control::TrayFold => self.shell.tray.advance(
-                self.track(Dock).length - self.preferences.status.height(&self.shell.status),
-            ),
+            Control::TrayFold => self
+                .shell
+                .tray
+                .advance(self.track(Dock).length - self.status_height()),
             Control::Tray(id) | Control::TrayMenu(id) => {
                 self.shell.tray.open(id, c == Control::Tray(id), p);
             }
@@ -3062,7 +3140,44 @@ impl App {
         let mut result = vec![];
         if self.lock.active {
             if let Some(i) = self.areas.iter().position(|a| a.loc == offset) {
-                if let Some(surface) = self.lock.surface(&self.layout[i].0) {
+                let size = self.areas[i].size;
+                let notice = self.lock.notice();
+                let prompt = notice.is_none()
+                    && self
+                        .lock
+                        .prompt_ready(&self.layout, &self.seat.get_keyboard().unwrap());
+                // The ring occupies 60 logical pixels on either side of the centre.
+                let top = size.h / 2 + 80;
+                if notice.is_some() || (prompt && top + row_height() <= size.h) {
+                    let width = scaled_menu_width(420, size.w);
+                    let x = (size.w - width) / 2;
+                    let density = scale.ceil() as i32;
+                    let style = &self.preferences.design.style;
+                    let (y, buffer) = if let Some(message) = notice {
+                        let y = (size.h - row_height()) / 2;
+                        let hint =
+                            Tile::text_hint(x, y, width, crate::i18n::tr(message).to_owned(), true);
+                        (y, hint.label.paint(density, None, style))
+                    } else {
+                        (top, paint::lock_prompt(width, density, style))
+                    };
+                    if let Ok(el) = MemoryRenderBufferRenderElement::from_buffer(
+                        renderer,
+                        Pos::from((x, y)).to_f64().to_physical(scale),
+                        &buffer,
+                        None,
+                        None,
+                        None,
+                        Kind::Unspecified,
+                    ) {
+                        result.push(el.into());
+                    }
+                }
+                if let Some(surface) = self
+                    .lock
+                    .surface(&self.layout[i].0)
+                    .filter(|_| notice.is_none())
+                {
                     result.extend(render_elements_from_surface_tree::<_, scene::Element<R>>(
                         renderer,
                         surface,

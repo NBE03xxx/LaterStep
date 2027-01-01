@@ -51,6 +51,10 @@ fn shortcut(key: u32, shift: bool) -> Option<Action> {
 impl App {
     pub fn key(&mut self, key: Keycode, state: KeyState, time: u32) {
         if state == KeyState::Pressed {
+            #[cfg(feature = "remote-preview")]
+            if self.cast.input.is_some() {
+                self.stop_cast("local keyboard");
+            }
             self.text_input.cancel_read();
         }
         let keyboard = self.seat.get_keyboard().unwrap();
@@ -62,6 +66,9 @@ impl App {
         let alone = state == KeyState::Pressed
             && matches!(key.raw(), 133 | 134)
             && keyboard.pressed_keys().is_empty();
+        #[cfg(feature = "remote-session")]
+        let mut listen = false;
+        let mut stop = false;
         let action = keyboard.input(
             self,
             key,
@@ -135,7 +142,31 @@ impl App {
                     return FilterResult::Intercept(None);
                 }
                 if app.lock.active {
+                    if app.lock.input_blocked() {
+                        if state == KeyState::Pressed {
+                            app.consumed.insert(key);
+                        }
+                        return FilterResult::Intercept(None);
+                    }
                     return FilterResult::Forward;
+                }
+                #[cfg(feature = "remote-session")]
+                if app.cast.allow_session
+                    && state == KeyState::Pressed
+                    && mods.alt
+                    && mods.shift
+                    && !mods.ctrl
+                    && !mods.logo
+                {
+                    if key.raw() == 74 && !app.cast.asking() && !app.cast.active {
+                        listen = true;
+                    } else if key.raw() == 39 && app.cast.session.is_some() {
+                        stop = true;
+                    }
+                    if listen || stop {
+                        app.consumed.insert(key);
+                        return FilterResult::Intercept(None);
+                    }
                 }
                 if state == KeyState::Pressed
                     && !mods.shift
@@ -220,8 +251,16 @@ impl App {
                 if state == KeyState::Pressed && (app.cast.asking() || app.cast.active) {
                     let combo = mods.alt && mods.shift && !mods.ctrl && !mods.logo;
                     if combo && key.raw() == 39 || app.cast.asking() && key.raw() == 9 {
-                        app.stop_cast("requested");
-                    } else if app.cast.asking() && combo && key.raw() == 29 {
+                        stop = true;
+                    } else if app.cast.asking()
+                        && combo
+                        && (key.raw() == 29
+                            || key.raw() == 27
+                                && app.cast.request.as_ref().is_some_and(|r| r.devices != 0))
+                    {
+                        if let Some(r) = &mut app.cast.request {
+                            r.control = key.raw() == 27;
+                        }
                         app.cast.active = true;
                         app.dirty = true;
                     } else {
@@ -338,6 +377,15 @@ impl App {
                 FilterResult::Forward
             },
         );
+        #[cfg(feature = "remote-session")]
+        if listen {
+            self.start_session_rdp();
+            return;
+        }
+        if stop {
+            self.stop_cast("requested");
+            return;
+        }
         // A stationary pointer can switch layouts without another motion event.
         if let Some(d) = &mut self.drag {
             if was_ctrl != keyboard.modifier_state().ctrl {

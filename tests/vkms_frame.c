@@ -8,6 +8,17 @@
 #include <xf86drm.h>
 #include <xf86drmMode.h>
 
+// The caption is white text composited over a known opaque probe colour.
+// Admit only that blend, only within the scaled caption bounds. Keep hashing
+// the whole frame so that S3 and hotplug must preserve the exact glyphs.
+static int caption_pixel(uint32_t pixel, uint32_t base) {
+    int r = (pixel >> 16) & 255, g = (pixel >> 8) & 255, b = pixel & 255;
+    int br = (base >> 16) & 255, bg = (base >> 8) & 255, bb = base & 255;
+    return r >= br && g >= bg && b >= bb &&
+        abs((g-bg)*(255-br) - (r-br)*(255-bg)) <= 3*255 &&
+        abs((b-bb)*(255-br) - (r-br)*(255-bb)) <= 3*255;
+}
+
 static int check(int fd, drmModeConnector *con, const char *stage, int locked) {
     drmModeEncoder *enc = drmModeGetEncoder(fd, con->encoder_id);
     if (!enc) return 0;
@@ -23,7 +34,8 @@ static int check(int fd, drmModeConnector *con, const char *stage, int locked) {
     unsigned char *data = mmap(NULL, size, PROT_READ, MAP_SHARED, fd, map.offset);
     if (data == MAP_FAILED) return 0;
     uint32_t colour = con->connector_type_id == 1 ? 0x704060 : 0x267254;
-    int different = 0, inner = 0;
+    int different = 0, inner = 0, caption = 0;
+    int scale100 = con->connector_type_id == 1 ? 125 : 150;
     uint32_t hash = 2166136261u;
     unsigned left = fb->width, top = fb->height, right = 0, bottom = 0;
     for (unsigned y = 0; y < fb->height; y++) {
@@ -33,6 +45,14 @@ static int check(int fd, drmModeConnector *con, const char *stage, int locked) {
             if ((row[x] & 0xffffff) == colour) continue;
             different++;
             if (x && y && x + 1 < fb->width && y + 1 < fb->height) {
+                int dx = abs((int)x - (int)fb->width / 2);
+                int dy = (int)y - (int)fb->height / 2;
+                if (locked && dx <= 210 * scale100 / 100 + 2 &&
+                    dy >= 80 * scale100 / 100 - 2 && dy <= 110 * scale100 / 100 + 2 &&
+                    caption_pixel(row[x], colour)) {
+                    caption++;
+                    continue;
+                }
                 inner++;
                 if (x < left) left = x;
                 if (x > right) right = x;
@@ -49,7 +69,7 @@ static int check(int fd, drmModeConnector *con, const char *stage, int locked) {
     // Bilinear scaling blends the outermost row/column with the cleared background.
     // A software cursor may overlay the lock colour.
     if (!locked) return different > 700000;
-    return !inner || (right - left < 48 && bottom - top < 48);
+    return caption > 100 && (!inner || (right - left < 48 && bottom - top < 48));
 }
 
 int main(int argc, char **argv) {

@@ -832,6 +832,35 @@ fn icon_pixels_and_clip_hit_regions_share_the_selected_size() {
     }
 }
 
+// A transparent caption over swaylock. It never receives input.
+pub(super) fn lock_prompt(width: i32, scale: i32, style: &design::Style) -> MemoryRenderBuffer {
+    let h = row_height();
+    let mut image =
+        cairo::ImageSurface::create(cairo::Format::ARgb32, width * scale, h * scale).unwrap();
+    let cr = cairo::Context::new(&image).unwrap();
+    cr.scale(scale as f64, scale as f64);
+    solid(&cr, 0xffffff);
+    text(
+        style,
+        &cr,
+        crate::i18n::tr("パスワードを入力して Enter"),
+        width,
+        CALENDAR_CENTER,
+        h,
+        false,
+    );
+    drop(cr);
+    let pixels = image.data().unwrap();
+    MemoryRenderBuffer::from_slice(
+        &pixels,
+        Fourcc::Argb8888,
+        (width * scale, h * scale),
+        scale,
+        Transform::Normal,
+        None,
+    )
+}
+
 // Keep a single miniature of the layout for the duration of the selection.
 pub(super) fn column_panel(
     size: Size<i32, Logical>,

@@ -2,6 +2,8 @@
 
 [日本語](update.md) · [Installation and removal](gdm.en.md) · [Debian 13 trial](install-debian.en.md)
 
+[0.4.0 installation (unreleased)](install-0.4.0.en.md)
+
 Save your work and finish or cancel pending restores.
 
 ## Update from Desktop Settings (0.2.4 and later)
@@ -86,7 +88,7 @@ Run this block in the verified download directory. It extracts the source for th
   test ! -e LaterStep
   tar -xf LaterStep.tar.gz
   mkdir LaterStep/target
-  deb=$(awk '$2 ~ /^laterstep-session_0[.][23][.][0-9]+_amd64[.]deb$/ {print $2}' SHA256SUMS)
+  deb=$(awk '$2 ~ /^laterstep-session_0[.][234][.][0-9]+_amd64[.]deb$/ {print $2}' SHA256SUMS)
   test -f "$deb"
   sha256sum --strict -c SHA256SUMS
   cp "$deb" LaterStep/target/laterstep-session.deb
@@ -144,3 +146,17 @@ python3 -I scripts/session-update.py restore "$HOME/LaterStep-rollback" --confir
 ```
 
 LaterStep saves the settings it replaces. To undo the restore, open Desktop Settings → Session, confirm the option to return to the previous settings and sign in again. If the old version also fails, return to Ubuntu and see [Remove LaterStep](gdm.en.md#remove-laterstep).
+
+## Remote Access packages
+
+Starting with 0.4.0, stop listening and sharing, log out of all LaterStep sessions and use an Ubuntu terminal. Place verified release files for the current version in `~/old` and the target in `~/new`. For an add-on change alone, put the current release in `~/new`.
+
+If dependencies are missing, review and install them with `sudo apt install --no-install-recommends libei1 libfreerdp3-3 libwinpr3-3 python3-cairo openssl gstreamer1.0-tools gstreamer1.0-plugins-base`. Choose one command to preview the change. Append ` --confirm` to the same command only when ready to apply it.
+
+- Add Remote Access with `laterstep-update bundle ~/new ~/new --with-rdp`
+- Remove it with `laterstep-update bundle ~/new ~/new --without-rdp`
+- Update both with `laterstep-update bundle ~/old ~/new --with-rdp`
+- Restore both with `laterstep-update bundle ~/new ~/old --with-rdp --rollback`
+- Return to 0.3.4 with `laterstep-update bundle ~/new ~/old --without-rdp --rollback`
+
+For rollback, use current files in `~/new` and the previous release or its matching backup in `~/old`. To restore settings too, follow the recovery instructions above with the pre-migration backup. Log in again to check the version.

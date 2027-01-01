@@ -2,6 +2,8 @@
 
 [日本語](gdm.md) · [Debian 13 trial](install-debian.en.md)
 
+[0.4.0 installation (unreleased)](install-0.4.0.en.md)
+
 On Ubuntu 26.04 (amd64), you can choose **LaterStep** or your usual Ubuntu desktop each time you sign in.
 
 ## Installation
@@ -28,7 +30,7 @@ Open an Ubuntu terminal and run `sudo apt update` to refresh the package list. I
 sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev \
   libegl1-mesa-dev libgles-dev libglib2.0-dev libcairo2-dev libpango1.0-dev \
   libgdk-pixbuf-2.0-dev libseat-dev libinput-dev libudev-dev libpixman-1-dev \
-  libgbm-dev libdrm-dev dpkg-dev desktop-file-utils python3 gzip
+  libgbm-dev libdrm-dev libeis-dev dpkg-dev desktop-file-utils python3 gzip
 ```
 
 The build downloads `mate-polkit` through Ubuntu APT. Use an internet connection and the standard Ubuntu repositories including universe. The package includes a private authentication agent for LaterStep. You do not need to install the MATE desktop.
