@@ -2,6 +2,13 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.4.1 (Unreleased)
+
+[Release notes](docs/notes-0.4.1.en.md) · [Installation guide](docs/install-0.4.1.en.md)
+
+- The lock screen now shows a clock, the date, your username and a masked password field. It reports authentication progress, failed attempts and Caps Lock.
+- Choose a solid color or a PNG or JPEG image in Appearance. The password panel follows the pin colors and fill.
+
 ## [0.4.0](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.0) (2027-01-01 JST)
 
 [Release notes](docs/notes-0.4.0.en.md) · [Installation guide](docs/install-0.4.0.en.md)

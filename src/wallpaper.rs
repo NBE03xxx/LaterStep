@@ -21,7 +21,8 @@ impl App {
         let d = &self.preferences.design;
         let wall = d.wall(self.workspace);
         if self.lock.active {
-            return Color32F::new(0.09, 0.14, 0.19, 1.);
+            let (r, g, b) = rgb(d.lock_wall.first);
+            return Color32F::new(r as f32, g as f32, b as f32, 1.);
         }
         if wall.mode == "auto" {
             if d.style.dark {
@@ -128,6 +129,13 @@ pub struct Cache {
     buffers: std::collections::HashMap<Dimensions, Option<MemoryRenderBuffer>>,
 }
 impl Cache {
+    // Re-open the image at a lock boundary even if the same path is used
+    // for the wallpaper and has since been replaced or removed.
+    pub fn invalidate(&mut self) {
+        self.current = None;
+        self.buffers.clear();
+    }
+
     pub fn new(handle: LoopHandle<'static, App>) -> outputs::Result<Self> {
         let (tx, rx) = channel::channel();
         handle.insert_source(rx, |event, _, app| {
@@ -143,7 +151,7 @@ impl Cache {
                     }
                     cache.buffers.insert(size, data);
                 }
-                app.dirty |= !app.lock.active;
+                app.dirty = true;
             }
         })?;
         Ok(Self {

@@ -229,6 +229,7 @@ impl Wall {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Design {
     pub style: Style,
+    pub lock_wall: Wall,
     common: Wall,
     spaces: [Option<Wall>; workspace::COUNT],
 }
@@ -252,6 +253,7 @@ impl Design {
             style: Style::parse(values.each_ref().map(String::as_str)).ok_or(
                 "Invalid appearance name, mode, palette, gradient, font size (8..16) cursor size (12..96) icon size (24..256) or text scale (100..150)",
             )?,
+            lock_wall: read("LockScreen").filter(|w|matches!(w.mode.as_str(),"solid"|"fill")).unwrap_or_else(||Wall::parse("solid|142431|142431|").unwrap()),
             common: read("Default").unwrap_or_else(|| Wall::parse("auto|172430|426880|").unwrap()),
             spaces: std::array::from_fn(|i| read(&format!("Workspace{}", i + 1))),
         })
@@ -264,6 +266,7 @@ impl Design {
         for (key, val) in KEYS.into_iter().zip(self.style.fields()) {
             file.set_string("Appearance", key, &val);
         }
+        file.set_string("Background", "LockScreen", &self.lock_wall.encode());
         file.set_string("Background", "Default", &self.common.encode());
         for (i, wall) in self.spaces.iter().enumerate() {
             let key = format!("Workspace{}", i + 1);
@@ -282,16 +285,18 @@ impl Design {
                 .iter()
                 .map(|w| w.as_ref().map(Wall::encode).unwrap_or_default()),
         );
+        lines.push(self.lock_wall.encode());
         glib::base64_encode(lines.join("\n").as_bytes()).into()
     }
     pub fn edited(&self, encoded: &str) -> Option<Self> {
         let data = String::from_utf8(glib::base64_decode(encoded)).ok()?;
         let lines: Vec<_> = data.split('\n').collect();
-        if lines.len() != STYLE_LEN + 1 + workspace::COUNT {
+        if lines.len() != STYLE_LEN + 2 + workspace::COUNT {
             return None;
         }
         let mut next = Self {
             style: Style::parse(lines[..STYLE_LEN].try_into().ok()?)?,
+            lock_wall: Wall::parse(lines.last()?)?,
             common: Wall::parse(lines[STYLE_LEN])?,
             spaces: Default::default(),
         };
@@ -299,6 +304,12 @@ impl Design {
             if !text.is_empty() {
                 *slot = Some(Wall::parse(text)?);
             }
+        }
+        if !matches!(next.lock_wall.mode.as_str(), "solid" | "fill") {
+            return None;
+        }
+        if next.lock_wall.image() && next.lock_wall.path != self.lock_wall.path {
+            crate::wallpaper::info(&next.lock_wall.path)?;
         }
         // A removed wallpaper must not prevent unrelated preferences being saved.
         for (new, old) in std::iter::once((&next.common, Some(&self.common))).chain(
@@ -321,6 +332,13 @@ fn appearance_and_wallpaper_round_trip() {
     let original = Design::load(&f).unwrap();
     assert_eq!(original.style.fields(), DEFAULTS);
     let mut changed = original.clone();
+    assert_eq!(original.lock_wall.encode(), "solid|142431|142431|");
+    changed.lock_wall = Wall::parse("fill|123456|123456|/dev/null/missing.png").unwrap();
+    assert!(original.edited(&changed.wire()).is_none());
+    assert_eq!(changed.edited(&changed.wire()), Some(changed.clone()));
+    changed.lock_wall = Wall::parse("fit|123456|123456|/dev/null/missing.png").unwrap();
+    assert!(changed.edited(&changed.wire()).is_none());
+    changed.lock_wall = Wall::parse("solid|123456|123456|").unwrap();
     changed.style.dark = false;
     changed.style.font = "Noto Sans CJK JP".into();
     changed.style.text_scale = 127;

@@ -25,6 +25,7 @@ pub mod media;
 pub mod notifications;
 #[path = "paint.rs"]
 mod paint;
+pub(crate) use paint::fill_source;
 #[path = "profiles.rs"]
 pub mod profiles;
 #[path = "status.rs"]
@@ -3142,7 +3143,8 @@ impl App {
             if let Some(i) = self.areas.iter().position(|a| a.loc == offset) {
                 let size = self.areas[i].size;
                 let notice = self.lock.notice();
-                let prompt = notice.is_none()
+                let prompt = self.lock.fallback
+                    && notice.is_none()
                     && self
                         .lock
                         .prompt_ready(&self.layout, &self.seat.get_keyboard().unwrap());
@@ -3187,6 +3189,13 @@ impl App {
                         Kind::Unspecified,
                     ));
                 }
+                self.preferences.background.append(
+                    &self.preferences.design.lock_wall,
+                    renderer,
+                    self.areas[i],
+                    scale,
+                    &mut result,
+                );
             }
             return result;
         }

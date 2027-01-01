@@ -36,6 +36,7 @@ pub struct Lock {
     surfaces: Vec<(Output, LockSurface, bool)>,
     child: Option<Child>,
     closed: Arc<AtomicBool>,
+    pub fallback: bool,
     retried: bool,
     retiring: bool,
     resume: ResumeCheck,
@@ -56,6 +57,7 @@ impl Lock {
             surfaces: vec![],
             child: None,
             closed: Arc::default(),
+            fallback: false,
             retried: false,
             retiring: false,
             resume: ResumeCheck::Idle,
@@ -344,13 +346,24 @@ impl App {
                 ..Default::default()
             }),
         )?;
-        #[cfg(not(feature = "smoke-test"))]
-        let program = "/usr/bin/swaylock";
+        // Restart the same executable even after a live package update.
+        let mut program = "/proc/self/exe".to_owned();
+        // Require the explicit PAM policy for the built-in client.
+        self.lock.fallback = (self.lock.active && self.lock.retried)
+            || !std::path::Path::new("/etc/pam.d/swaylock").is_file();
+        if self.lock.fallback {
+            program = "/usr/bin/swaylock".into();
+        }
         #[cfg(feature = "smoke-test")]
-        let program =
-            std::env::var("LATERSTEP_LOCK_TEST").unwrap_or_else(|_| "/usr/bin/swaylock".into());
-        let child = Command::new(program)
-            .args([
+        if let Ok(test) = std::env::var("LATERSTEP_LOCK_TEST") {
+            if test != "builtin" {
+                program = test;
+                self.lock.fallback = true;
+            }
+        }
+        let mut command = Command::new(program);
+        if self.lock.fallback {
+            command.args([
                 "-C",
                 "/dev/null",
                 "-c",
@@ -360,7 +373,14 @@ impl App {
                 "50",
                 "--indicator-thickness",
                 "10",
-            ])
+            ]);
+        } else {
+            command
+                .arg("--lock-client")
+                .arg(locker::theme(&self.preferences.design.style));
+        }
+        let child = command
+            .env_remove("WAYLAND_DEBUG")
             .stdin(Stdio::from(OwnedFd::from(client)))
             .env("WAYLAND_SOCKET", "0")
             .env_remove("WAYLAND_DISPLAY")
@@ -391,6 +411,7 @@ impl App {
         self.clear_copy();
         self.cancel_import();
         self.picker = None;
+        self.preferences.background.invalidate();
         self.lock.active = true;
         self.lock.surfaces.clear();
         self.lock.confirmation = None;
@@ -463,6 +484,7 @@ impl SessionLockHandler for App {
             .unwrap()
             .change_repeat_info(self.preferences.input.rate, self.preferences.input.delay);
         self.idle.activity();
+        self.preferences.background.invalidate();
         self.lock.active = false;
         self.consumed.clear();
         self.restore_focus();

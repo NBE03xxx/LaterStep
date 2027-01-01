@@ -287,6 +287,15 @@ def exercise():
         assert view.indicators.controls["Volume"][1].get_label() == ("Volume" if english else "音量")
         assert d.inputs[0].get_selected_item().get_string() == ("Dark" if english else "ダーク")
         assert d.style() == STYLE_DEFAULT and len(d.choices) == 6
+        assert d.lock_value() == "solid|142431|142431|"
+        before_lock = d.values()
+        d.lock_image(os.path.abspath("docs/preferences.png"))
+        assert d.lock_value().startswith("fill|") and view.save.get_sensitive()
+        assert d.values() == before_lock
+        d.lock_image("/dev/null/not-an-image")
+        assert d.lock_value().endswith("preferences.png")
+        d.lock_image("")
+        assert not view.save.get_sensitive()
         d.hex.set_text("#xyz")
         assert not view.save.get_sensitive() and view.revert.get_sensitive()
         view.revert.emit("clicked")
@@ -325,6 +334,8 @@ def exercise():
         d.pin_choices["light"].set_active_id("custom")
         view.design.inputs[3].set_value(12)
         view.design.inputs[6].set_value(32)
+        d.lock_color.set_rgba(color("345678"))
+        d.lock_image(os.path.abspath("docs/clip.png"))
         d.text_scale.set_text("127")
         assert view.save.get_sensitive() and d.style()[-1] == "127"
     elif step == "wall":
@@ -350,6 +361,8 @@ def exercise():
         theme = view.themes
         packed = theme.pack()
         assert d.path not in packed
+        assert view.saved_lock == "fill|345678|345678|" + os.path.abspath("docs/clip.png")
+        assert "clip.png" not in packed
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
             path = root / "test.laterstep"
@@ -553,10 +566,12 @@ def exercise():
         assert view.saved == ("maximized", "dwell", "running", "false", "true", "classic", "start")
         view.reset.emit("clicked")
         assert view.design.style() == STYLE_DEFAULT
+        assert view.design.lock_value() == "solid|142431|142431|"
         assert view.values() == ("overlap", "pressure", "none", "true", "false", "modern", "end")
         view.revert.emit("clicked")
         assert view.values() == view.saved
         assert view.design.values() == view.saved_design
+        assert view.design.lock_value() == view.saved_lock
         assert view.edit.get_sensitive()
         view.edit.emit("clicked")
         return False

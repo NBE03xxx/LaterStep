@@ -51,6 +51,8 @@ for entry in Count=7 Name7=資料 RememberApps=true First=probe-menu Hidden=prob
     IconSize=80 Frameorg.gnome.Nautilus=csd Mode=light DarkPalette=custom LightPalette=custom DarkAccent=ffec44 LightAccent=220044 Gradient=false FontSize=12 CursorSize=32 'Default=horizontal|172430|426880|' 'Workspace2=solid|ac7621|426880|'; do
     grep -Fxq "$entry" "$file"
 done
+grep -Fxq "LockScreen=fill|345678|345678|$PWD/docs/clip.png" "$file"
+echo "PASS independent lock background, theme isolation, reset and revert"
 ! grep -q '^Workspace1=' "$file"
 stick=
 if [[ ${LATERSTEP_TEST_STICK:-} == middle ]]; then

@@ -356,6 +356,7 @@ mod instruments;
 #[cfg(feature = "kms")]
 mod kms;
 mod lock;
+mod locker;
 mod login_apps;
 mod outputs;
 mod picker;
@@ -986,6 +987,9 @@ fn scaled_pointer() {
 const KEY_REPEAT_DELAY: i32 = 200;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--lock-client")) {
+        return locker::run();
+    }
     if x11_lazy::is_helper() {
         return x11_lazy::wait();
     }

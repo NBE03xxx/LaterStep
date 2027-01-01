@@ -467,7 +467,8 @@ class Preferences:
                 page.append(label(tr("デスクトップを右クリックすると、モダンでは同じ場所に、クラシックでは横に子メニューが開きます。"), "detail"))
                 page.append(Gtk.Separator())
             elif name == "背景":
-                self.saved_design = tuple(base64.b64decode(sys.argv[8]).decode().split("\n"))
+                *design, self.saved_lock = base64.b64decode(sys.argv[8]).decode().split("\n")
+                self.saved_design = tuple(design)
                 self.design = DesignPages(self, style_page, page, compact, self.saved_design)
             else:
                 self.indicators = StatusPage(page, compact, self.refresh)
@@ -843,9 +844,12 @@ class Preferences:
                     ("1", ",".join(INDICATORS), "1"*len(INDICATORS), "x"),
                     (*STYLE_DEFAULT, WALL_DEFAULT, *([""]*(len(self.design.walls)-1))))
 
+        self.design.set_lock("solid|142431|142431|")
         self.set_layout(DEFAULT_LAYOUT)
+        self.refresh()
 
     def select(self, values, indicators, design):
+        self.design.set_lock(self.saved_lock)
         self.design.select(design)
         self.indicators.select(indicators)
         mode, reveal, names, corner, grouped, menu, media = values
@@ -878,6 +882,7 @@ class Preferences:
             return
         self.angle.set_sensitive(self.corner.get_active())
         dirty = (self.layout() != self.saved_layout or self.values() != self.saved or self.indicators.values() != self.saved_status
+                 or self.design.lock_value() != self.saved_lock
                  or self.design.values() != self.saved_design or self.design.invalid_accent or self.themes.button is not None)
         error = self.design.error(self.saved_design)
         if self.current_extra:
@@ -916,7 +921,7 @@ class Preferences:
             return
         self.busy = True
         self.win.get_child().set_sensitive(False)
-        encoded = base64.b64encode("\n".join(self.design.values()).encode()).decode()
+        encoded = base64.b64encode("\n".join((*self.design.values(), self.design.lock_value())).encode()).decode()
         if self.themes.button:
             encoded = self.themes.button + ":" + encoded
         print(*self.values(), self.layout(), *self.indicators.values(), encoded, flush=True)
@@ -966,6 +971,7 @@ class Preferences:
                 page.controls["ButtonStyle"].set_active_id(self.themes.button)
                 self.themes.button = None
             self.saved_design = self.design.values()
+            self.saved_lock = self.design.lock_value()
             self.saved_status = self.indicators.values()
             self.saved_layout = self.layout()
             self.saved = self.values()

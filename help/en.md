@@ -239,6 +239,14 @@ Select Dark or Light and preview menu and title bar colors, gradients and pin ba
 
 The numbers beside GTK themes identify compatible GTK versions. After changing themes or cursors, save and sign in again.
 
+## Change the lock screen
+
+Under **Lock screen** near the bottom of Appearance, choose a background color. For a photo, click **Choose a Background Image**, select a PNG or JPEG file and save. If the image is unavailable, the background color is used. Select **Use solid color** to remove the image.
+
+The center panel follows the colors and fill selected under **Dock and Clip Pin Backgrounds**. **Classic** uses graphite for the panel. Turn off **Use gradients in both modes** for a solid panel.
+
+Press `Alt+Shift+L` to check the result. Type your login password without clicking the field and press Enter to unlock. Press Esc to clear your entry.
+
 # Background {#settings-background}
 
 Choose a wallpaper to see up to five swatches under **Colors from Wallpaper**. Click a swatch to preview the current mode in [Appearance](#settings-appearance). Try another swatch or edit the base color, then click **Save** to apply both the wallpaper and color changes. All workspaces share the same color scheme.

@@ -815,3 +815,12 @@ RDP  ·  {name} の画面全体を共有しますか？	RDP  ·  Share the entir
 認証画面を確認しています…	Checking the lock screen…
 認証画面を再試行するには Alt＋Shift＋L	Press Alt+Shift+L to retry the lock screen.
 パスワードを入力して Enter	Type your password and press Enter
+ロック画面	Lock screen
+単色に戻す	Use solid color
+画像が読めないときは背景色を使います。	If the image is unavailable, the background color is used.
+%m月%d日	%B %d
+パスワード	Password
+認証中…	Checking…
+認証に失敗しました。再入力してください	Authentication failed. Try again.
+パスワードを入力して Enter で解除	Enter your password and press Enter to unlock
+Caps Lock が有効です	Caps Lock is on

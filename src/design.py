@@ -247,6 +247,25 @@ class DesignPages:
             row(style_page, title, choice).append(sample)
         row(style_page, "共通の塗り方", self.pin_fill)
 
+        style_page.append(Gtk.Separator())
+        style_page.append(label(tr("ロック画面"), "heading"))
+        self.lock_color = Gtk.ColorButton(use_alpha=False)
+        self.lock_color.connect("color-set", lambda *_: self.view.refresh())
+        line = row(style_page, "背景色", self.lock_color)
+        self.lock_preview = Gtk.Picture(width_request=68, height_request=42)
+        line.append(self.lock_preview)
+        choose = Gtk.Button(label=tr("背景画像を選択"))
+        choose.connect("clicked", lambda *_: self.open_image(lock=True))
+        line.append(choose)
+        self.solid = Gtk.Button(label=tr("単色に戻す"))
+        self.solid.connect("clicked", lambda *_: self.lock_image(""))
+        line.append(self.solid)
+        self.lock_caption = label("", "detail")
+        self.lock_caption.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+        style_page.append(self.lock_caption)
+        style_page.append(label(tr("画像が読めないときは背景色を使います。"), "detail"))
+        self.set_lock(view.saved_lock)
+
         wall_page.append(label(tr("デスクトップの背景"), "heading"))
         self.scope = combo(self.workspace_options(len(initial)-len(STYLE_DEFAULT)), max_chars=25)
         self.scope.set_active(0)
@@ -572,7 +591,39 @@ class DesignPages:
                 return tr("{target}の画像を選んでください").format(target=target)
         return None
 
-    def open_image(self, *_):
+    def lock_value(self):
+        shade = hex_value(self.lock_color)
+        return "|".join(("fill" if self.lock_path else "solid", shade, shade, self.lock_path))
+
+    def set_lock(self, value):
+        mode, shade, _, path = value.split("|", 3)
+        self.lock_color.set_rgba(color(shade))
+        self.lock_image(path if mode == "fill" else "", loading=True)
+
+    def lock_image(self, path, loading=False):
+        pix = None
+        if path:
+            try:
+                if os.path.isfile(path) and path.isprintable() and len(path.encode()) <= 4096:
+                    fmt, w, h = GdkPixbuf.Pixbuf.get_file_info(path)
+                    if fmt and fmt.get_name() in ("png", "jpeg") and 0 < w*h <= 64000000:
+                        pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 68, 42, True)
+            except (GLib.Error, TypeError, ValueError):
+                pass
+            if not pix and not loading:
+                self.lock_caption.set_text(tr("画像を読み込めません"))
+                self.lock_caption.set_visible(True)
+                return
+        self.lock_path = path
+        self.lock_preview.set_pixbuf(pix)
+        self.lock_preview.set_visible(bool(pix))
+        self.lock_caption.set_text(os.path.basename(path) if pix else tr("画像を読み込めません"))
+        self.lock_caption.set_visible(bool(path))
+        self.solid.set_sensitive(bool(path))
+        if not loading:
+            self.view.refresh()
+
+    def open_image(self, *_, lock=False):
         dialog = Gtk.FileChooserDialog(title=tr("背景画像を選択"), transient_for=self.view.win,
                                        modal=True, action=Gtk.FileChooserAction.OPEN)
         dialog.add_buttons(tr("キャンセル"), Gtk.ResponseType.CANCEL, tr("選択"), Gtk.ResponseType.ACCEPT)
@@ -586,6 +637,8 @@ class DesignPages:
             file = chooser.get_file()
             chooser.destroy()
             if response == Gtk.ResponseType.ACCEPT and file and file.get_path():
+                if lock:
+                    return self.lock_image(file.get_path())
                 self.path = file.get_path()
                 self.file = None
                 if self.mode.get_active_id() not in IMAGES:

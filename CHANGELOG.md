@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.4.1（未公開）
+
+[リリースノート](docs/notes-0.4.1.md) · [導入ガイド](docs/install-0.4.1.md)
+
+- ロック画面に時計、日付、利用者名と伏せ字のパスワード入力欄を追加しました。認証中や入力の誤り、Caps Lock の状態が分かります。
+- 「外観」でロック画面に単色または PNG・JPEG 画像を選べます。入力パネルはピンの配色と塗り方に連動します。
+
 ## [0.4.0](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.0)（2027-01-01 日本時間）
 
 [リリースノート](docs/notes-0.4.0.md) · [導入ガイド](docs/install-0.4.0.md)

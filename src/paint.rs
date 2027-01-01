@@ -11,7 +11,7 @@ fn solid(cr: &cairo::Context, color: u32) {
     cr.set_source_rgb(r, g, b);
 }
 
-fn fill_source(cr: &cairo::Context, w: i32, h: i32, top: u32, bottom: u32, fill: &str) {
+pub(crate) fn fill_source(cr: &cairo::Context, w: i32, h: i32, top: u32, bottom: u32, fill: &str) {
     let [r, g, b] = rgb(top);
     let [x, y, z] = rgb(bottom);
     if fill != "solid" {

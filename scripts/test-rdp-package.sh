@@ -14,7 +14,7 @@ lib=$root/usr/libexec/laterstep
 mkdir -p "$db/info"
 (cd "$out" && sha256sum -c laterstep-{session,rdp}.deb.sha256)
 version=$(dpkg-deb -f "$base" Version)
-[[ $version == 0.4.0~dev* && $version == "$(dpkg-deb -f "$addon" Version)" ]]
+[[ $version == 0.4.1~dev* && $version == "$(dpkg-deb -f "$addon" Version)" ]]
 [[ $(dpkg-deb -f "$base" Provides) == laterstep-rdp-abi-1 ]]
 for file in "$base" "$addon"; do
     dpkg-deb --ctrl-tarfile "$file" | tar tf - >"$work/list"

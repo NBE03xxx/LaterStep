@@ -30,9 +30,9 @@ fi
 [[ -x target/laterstep-smoke ]] || fail "E02 Missing target/laterstep-smoke. See docs/integration.md."
 export XDG_CONFIG_HOME=$work/config XDG_CACHE_HOME=$work/cache XDG_DATA_HOME=$work/data
 export LATERSTEP_SMOKE=1 LATERSTEP_OUTPUTS=2 LATERSTEP_SCALES=Nested-1=1.25,Nested-2=1.5
-export LATERSTEP_LOCK_TEST=${LATERSTEP_LOCK_TEST:-/usr/bin/swaylock}
-[[ -x $LATERSTEP_LOCK_TEST ]] || export LATERSTEP_LOCK_TEST=$PWD/target/locker/usr/bin/swaylock
-[[ -x $LATERSTEP_LOCK_TEST ]] || fail "E03 Missing swaylock. Install with: sudo apt install swaylock"
+export LATERSTEP_LOCK_TEST=${LATERSTEP_LOCK_TEST:-builtin}
+[[ $LATERSTEP_LOCK_TEST == builtin || -x $LATERSTEP_LOCK_TEST ]] || export LATERSTEP_LOCK_TEST=$PWD/target/locker/usr/bin/swaylock
+[[ $LATERSTEP_LOCK_TEST == builtin || -x $LATERSTEP_LOCK_TEST ]] || fail "E03 Missing swaylock. Install with: sudo apt install swaylock"
 unset LATERSTEP_WAKE_TEST LATERSTEP_WAKE_FAIL_TEST
 if [[ $mode == resume ]]; then
     LATERSTEP_WAKE_TEST=1 timeout 20s target/laterstep-smoke >>"$log" 2>&1
@@ -81,12 +81,12 @@ if [[ $mode == visual ]]; then
     echo 'PASS two lock surfaces' | tee -a "$log"
     exit 0
 fi
-kill -KILL "$(pgrep -P "$server" -x swaylock)"
+kill -KILL "$(pgrep -P "$server" -x "laterstep-lock|swaylock")"
 wait_for_locker 2
 [[ $(grep -c '^lock=presented' "$log") -ge 2 ]]
 [[ $(grep -c '^lock=retry' "$log") == 1 ]]
 [[ $(grep -c '^lock=surface' "$log") -ge 4 ]]
-kill -KILL "$(pgrep -P "$server" -x swaylock)"
+kill -KILL "$(pgrep -P "$server" -x "laterstep-lock|swaylock")"
 sleep .5
 [[ $(grep -c '^lock=shielded' "$log") == 2 ]]
 kill -USR2 "$server"
