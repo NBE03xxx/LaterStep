@@ -107,7 +107,11 @@ impl View {
             }
             return;
         }
-        let normal = fit_normal(current, available, limits);
+        self.fit_initial(available);
+    }
+    pub(crate) fn fit_initial(&mut self, available: Area) {
+        let current = self.rect();
+        let normal = fit_normal(current, available, self.limits());
         self.origin = normal.loc - self.window.geometry().loc;
         if normal.size != current.size {
             let top = self.top();

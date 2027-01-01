@@ -98,6 +98,41 @@ pub struct Anchor {
     finish: Option<Serial>,
 }
 impl Anchor {
+    // Limit the requested size from the original fixed edge. The client
+    // may still be committing earlier frames from this same drag.
+    #[cfg(feature = "remote-preview")]
+    fn shared_size(
+        self,
+        area: outputs::Area,
+        title: i32,
+        delta: Pos,
+        min: Dimensions,
+        max: Dimensions,
+    ) -> Option<Dimensions> {
+        let (x, y) = direction(self.edge);
+        let start = self.rect;
+        let offset = start.loc - area.loc;
+        let width = if x < 0 {
+            offset.x + start.size.w
+        } else {
+            area.size.w - offset.x
+        };
+        let height = if y < 0 {
+            offset.y + start.size.h - title
+        } else {
+            area.size.h - offset.y
+        };
+        let mut size = requested(self.edge, start.size, delta, min, max);
+        size.w = size.w.min(width);
+        size.h = size.h.min(height);
+        let rect = outputs::Area::new(self.position(size), size);
+        (size.w >= min.w.max(1)
+            && size.h >= min.h.max(1)
+            && rect.loc.y >= area.loc.y + title
+            && area.contains_rect(rect))
+        .then_some(size)
+    }
+
     pub fn placement(rect: outputs::Area, serial: Serial) -> Self {
         Self {
             rect,
@@ -183,9 +218,19 @@ impl View {
         }
     }
     pub fn resize_by(&mut self, edge: Edge, start: Dimensions, delta: Pos) {
-        self.unsnapped = None;
         let (min, max) = self.limits();
-        let size = requested(edge, start, delta, min, max);
+        self.resize_to(requested(edge, start, delta, min, max));
+    }
+    #[cfg(feature = "remote-preview")]
+    pub fn resize_shared(&mut self, area: outputs::Area, title: i32, delta: Pos) {
+        let Some(anchor) = self.anchor else { return };
+        let (min, max) = self.limits();
+        if let Some(size) = anchor.shared_size(area, title, delta, min, max) {
+            self.resize_to(size);
+        }
+    }
+    fn resize_to(&mut self, size: Dimensions) {
+        self.unsnapped = None;
         if let Some(x) = self.window.x11_surface() {
             if let Some(anchor) = self.anchor {
                 let _ = x.configure(outputs::Area::new(anchor.position(size), size));
@@ -238,6 +283,59 @@ impl View {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "remote-preview")]
+    #[test]
+    fn shared_edges_stay_on_output_and_keep_the_opposite_edge_fixed() {
+        let area = outputs::Area::new((-800, 40).into(), (800, 600).into());
+        let rect = outputs::Area::new((-650, 160).into(), (300, 200).into());
+        for edge in EDGES {
+            let anchor = Anchor {
+                rect,
+                edge,
+                finish: None,
+            };
+            let (x, y) = direction(edge);
+            let requested = |distance, max| {
+                anchor
+                    .shared_size(
+                        area,
+                        30,
+                        (distance * x, distance * y).into(),
+                        (100, 80).into(),
+                        max,
+                    )
+                    .unwrap()
+            };
+            let size = requested(900, (0, 0).into());
+            assert_eq!(
+                size.w,
+                match x {
+                    -1 => 450,
+                    1 => 650,
+                    _ => 300,
+                }
+            );
+            assert_eq!(
+                size.h,
+                match y {
+                    -1 => 290,
+                    1 => 480,
+                    _ => 200,
+                }
+            );
+            let at = anchor.position(size);
+            assert!(area.contains_rect(outputs::Area::new(at, size)));
+            assert!(at.y >= area.loc.y + 30);
+            let small = requested(-900, (0, 0).into());
+            assert_eq!(small.w, if x == 0 { 300 } else { 100 });
+            assert_eq!(small.h, if y == 0 { 200 } else { 80 });
+            assert_eq!(requested(900, rect.size), rect.size);
+            assert!(anchor
+                .shared_size(area, 30, Pos::default(), (850, 80).into(), (0, 0).into())
+                .is_none());
+        }
+    }
 
     #[test]
     fn all_edges_keep_opposite_side_after_clamping() {

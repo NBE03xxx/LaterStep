@@ -227,6 +227,10 @@ pub struct Cast {
     pub session: Option<crate::remote_session::Session>,
     #[cfg(feature = "remote-preview")]
     pub input: Option<crate::remote::Input>,
+    // Set only for an approved, authenticated session. Portal clients
+    // keep their existing application-only input scope.
+    #[cfg(feature = "remote-preview")]
+    pub desktop: Option<crate::outputs::Area>,
     automatic: bool,
     pub output: Option<String>,
     pub active: bool,
@@ -239,6 +243,8 @@ impl Cast {
         Self {
             #[cfg(feature = "remote-preview")]
             input: None,
+            #[cfg(feature = "remote-preview")]
+            desktop: None,
             #[cfg(feature = "remote-session")]
             allow_session: false,
             #[cfg(feature = "remote-session")]
@@ -334,6 +340,11 @@ impl crate::App {
                                 self.stop_cast("input unavailable");
                                 return false;
                             };
+                            #[cfg(feature = "remote-session")]
+                            if private && self.cast.session.is_some() {
+                                self.cast.desktop = Some(area);
+                                self.last_title = None;
+                            }
                             self.cast.input = Some(input);
                             grant.input = Some(fd);
                         }

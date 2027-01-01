@@ -996,6 +996,10 @@ fn move_pointer(
     if app.areas.is_empty() {
         return;
     }
+    #[cfg(feature = "remote-preview")]
+    if app.cast.desktop.is_some() {
+        return;
+    }
     let pos = clamp(app, p);
     if app.lock.active {
         return;

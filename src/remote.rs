@@ -1,5 +1,6 @@
 //! Opt-in remote input. Each approved session owns a distinct EIS context.
 use super::*;
+use shell::Control;
 use smithay::backend::input::{AxisSource, KeyState};
 use std::{
     collections::BTreeSet, ffi::c_void, os::fd::FromRawFd, ptr::NonNull, sync::atomic::Ordering,
@@ -24,8 +25,10 @@ pub struct Input {
     keys: BTreeSet<u32>,
     buttons: BTreeSet<u32>,
     consumed: BTreeSet<u32>,
-    started: bool,
+    pub(crate) started: bool,
     used_ime: bool,
+    shell_button: Option<u32>,
+    super_tap: Option<u32>,
 }
 impl Drop for Input {
     fn drop(&mut self) {
@@ -48,6 +51,8 @@ impl Input {
                 consumed: Default::default(),
                 started: false,
                 used_ime: false,
+                shell_button: None,
+                super_tap: None,
             },
             unsafe { OwnedFd::from_raw_fd(fd) },
         ))
@@ -77,11 +82,197 @@ fn point(
     ((0.0..w).contains(&x) && (0.0..h).contains(&y)).then(|| origin + Point::from((x, y)))
 }
 
+pub(crate) fn desktop_action(c: Control) -> bool {
+    use shell::{devices::Action as DeviceAction, status::Item, WindowAction};
+    use Control::*;
+    matches!(
+        c,
+        Menu | Spaces
+            | More
+            | SystemMenu
+            | SearchApps
+            | Applications(_)
+            | Categories
+            | Group(_)
+            | Launch(_)
+            | Terminal
+            | Editor
+            | Help
+            | RefreshApps
+            | Clip
+            | ClipMenu
+            | Switch(_)
+            | Page(_)
+            | Raise(..)
+            | Pin(..)
+            | DrawerPage
+            | Desktop
+            | ExpandDock
+            | Center
+            | Preferences
+            | SelectSection(_)
+            | Readout
+            | ToggleMode
+            | Adjust(_)
+            | Devices
+            | RetryDevices
+            | ImeMenu
+            | SetIme(_)
+            | Status(Item::Volume | Item::Clock | Item::Battery | Item::Network | Item::Bluetooth)
+            | Month(_)
+            | ThisMonth
+            | Device(DeviceAction::Volume(_) | DeviceAction::Brightness(_) | DeviceAction::Mute)
+            | Move(_)
+            | Resize(..)
+            | Maximize(_)
+            | Minimize(_)
+            | Close(_)
+            | WindowMenu(_)
+            | Window(WindowAction::Minimize | WindowAction::Maximize | WindowAction::Close)
+            | Dismiss
+            | Cancel
+    )
+}
+
+// Clamp the client rectangle, reserving space above it for a server title.
+fn move_origin(area: outputs::Area, rect: outputs::Area, title: i32, wanted: Pos) -> Pos {
+    let max = area.loc + Pos::from((area.size.w - rect.size.w, area.size.h - rect.size.h));
+    Pos::from((
+        wanted.x.clamp(area.loc.x, max.x.max(area.loc.x)),
+        wanted
+            .y
+            .clamp(area.loc.y + title, max.y.max(area.loc.y + title)),
+    ))
+}
+
+impl App {
+    pub(crate) fn remote_allowed(&self, c: Control, area: outputs::Area) -> bool {
+        let inside = |v: &View| v.managed() && area.contains_rect(v.rect());
+        if !desktop_action(c) {
+            return false;
+        }
+        match c {
+            Control::Resize(i, edge) => self
+                .views
+                .get(i)
+                .is_some_and(|v| inside(v) && !v.folded() && v.allowed(edge) == Some(edge)),
+            Control::Move(i)
+            | Control::Maximize(i)
+            | Control::Minimize(i)
+            | Control::Close(i)
+            | Control::WindowMenu(i) => self.views.get(i).is_some_and(inside),
+            Control::Window(_) => self
+                .views
+                .iter()
+                .any(|v| self.shell.window_target.as_ref() == Some(&v.surface) && inside(v)),
+            Control::Raise(n, i) => {
+                let stack = self.stack(n);
+                stack
+                    .get(i)
+                    .or_else(|| self.minimized[n].get(i.saturating_sub(stack.len())))
+                    .is_some_and(inside)
+            }
+            Control::Pin(n, i) => {
+                let id = &self.shell.pins.0[n][i];
+                let option = self.options.get(n, id);
+                // No arbitrary pin command, picker, or external widget input.
+                pins::drawer(id) || (!option.dockapp && option.command.is_empty())
+            }
+            _ => true,
+        }
+    }
+
+    pub(crate) fn remote_drag(&mut self, area: outputs::Area, p: Pos) {
+        let Some(d) = self.drag.as_mut() else { return };
+        let Some(v) = self.views.iter_mut().find(|v| v.window == d.target) else {
+            return;
+        };
+        if !area.contains(p) || !area.contains_rect(v.rect()) {
+            return;
+        }
+        d.last_pointer = p;
+        let delta = p - d.start;
+        if delta.x.abs().max(delta.y.abs()) >= 4 {
+            self.last_title = None;
+        }
+        let offset = v.window.geometry().loc;
+        let title = if v.decorated() {
+            shell::row_height()
+        } else {
+            0
+        };
+        if let Some(edge) = d.edge {
+            if !v.folded() && v.allowed(edge) == Some(edge) {
+                v.resize_shared(area, title, delta);
+            }
+        } else {
+            let origin = move_origin(area, v.rect(), title, d.origin + offset + delta);
+            v.relocate(origin - offset);
+        }
+        self.dirty = true;
+    }
+
+    // Remote presses never enter button(), which owns local approval and
+    // placement gestures. A release belongs to the same path as its press.
+    fn desktop_press(&mut self, p: Pos, button: u32, time: u32) -> bool {
+        let control = self.control(p);
+        if self.shell.launcher.is_some() {
+            if button == LEFT {
+                if let Some(Control::Launch(i)) = control {
+                    self.launcher_activate(i);
+                } else {
+                    self.launcher_click(p, button);
+                    self.shell.pressed = None;
+                }
+            }
+            return true;
+        }
+        self.outside_drawer(control);
+        let action = match (button, control) {
+            (LEFT, Some(c)) => c,
+            (RIGHT, None) if self.hit(p.to_f64()).is_none() => Control::Menu,
+            // Only the mixer opens the system menu. Generic secondary()
+            // may also change the pin layout, which is local-only.
+            (RIGHT, Some(Control::Pin(pins::GLOBAL, i)))
+                if self.shell.pins.0[pins::GLOBAL]
+                    .get(i)
+                    .is_some_and(|id| id == pins::CENTER) =>
+            {
+                Control::SystemMenu
+            }
+            (RIGHT, Some(Control::Clip)) => Control::ClipMenu,
+            (RIGHT, Some(Control::Move(i))) => Control::WindowMenu(i),
+            (_, Some(_)) => Control::Dismiss,
+            _ => return false,
+        };
+        if !self.start_slider(action, p) {
+            self.activate(action, p, time);
+        }
+        true
+    }
+}
+
 impl App {
     pub fn release_remote(&mut self) {
         let Some(mut input) = self.cast.input.take() else {
             return;
         };
+        input.super_tap = None;
+        if self.cast.desktop.take().is_some() {
+            self.shell.dismiss_menu();
+            self.close_launcher(true);
+            self.shell.drawer = None;
+            self.shell.hover = None;
+            self.shell.pressed = None;
+            self.last_title = None;
+            self.reset_reveal();
+            self.scroll = Default::default();
+            if self.drag.is_some() {
+                input.buttons.remove(&LEFT);
+                self.finish_drag(0);
+            }
+            self.dirty = true;
+        }
         // Invalidate pending text-input replies before the local seat takes over.
         if input.used_ime {
             if let Some(surface) = self.text_input.focused_surface().cloned() {
@@ -101,6 +292,20 @@ impl App {
     fn remote_key(&mut self, input: &mut Input, code: u32, down: bool, time: u32) {
         let keyboard = self.seat.get_keyboard().unwrap();
         let raw = code + 8;
+        enum KeyAction {
+            Launcher(smithay::input::keyboard::Keysym, bool),
+            Menu,
+            Window(Control),
+            Toggle,
+        }
+        let mut action = None;
+        let desktop = self.cast.desktop.is_some();
+        let focus = keyboard.current_focus();
+        let focused = self.views.last().is_some_and(|v| {
+            !v.folded()
+                && input.area.contains_rect(v.rect())
+                && focus.as_ref().is_some_and(|f| f.0 == v.surface)
+        });
         keyboard.input::<(), _>(
             self,
             raw.into(),
@@ -112,7 +317,58 @@ impl App {
             SERIAL_COUNTER.next_serial(),
             time,
             |app, mods, sym| {
-                // Never enter LaterStep's local shortcuts, confirmation or power menu.
+                // Run only explicitly supported shortcuts, outside the keyboard lock.
+                if !down && input.consumed.remove(&code) {
+                    if desktop && input.super_tap == Some(code) {
+                        input.super_tap = None;
+                        action = Some(KeyAction::Toggle);
+                    }
+                    return FilterResult::Intercept(());
+                }
+                if desktop && down {
+                    input.super_tap = None;
+                    // The local seat owns approval, lock, stop and session shortcuts.
+                    if mods.alt
+                        && ((mods.shift && matches!(raw, 27 | 29 | 39 | 46 | 74))
+                            || (mods.ctrl && raw == 9))
+                    {
+                        input.consumed.insert(code);
+                        return FilterResult::Intercept(());
+                    }
+                    let plain = !mods.ctrl && !mods.alt && !mods.logo;
+                    let idle = input.buttons.is_empty()
+                        && input.shell_button.is_none()
+                        && app.drag.is_none();
+                    let overlay = app.shell.menu.is_some() || app.shell.launcher.is_some();
+                    let super_key = matches!(code, 125 | 126);
+                    if idle && super_key && input.keys.len() == 1 {
+                        input.super_tap = Some(code);
+                    } else if idle && plain && !sym.modified_sym().is_modifier_key() {
+                        if app.shell.launcher.is_some() {
+                            action = Some(KeyAction::Launcher(sym.modified_sym(), mods.shift));
+                        } else if app.shell.menu.is_some() {
+                            action = Some(KeyAction::Menu);
+                        }
+                    } else if idle
+                        && !overlay
+                        && focused
+                        && mods.alt
+                        && !mods.ctrl
+                        && !mods.shift
+                        && !mods.logo
+                    {
+                        let i = app.views.len() - 1;
+                        action = match raw {
+                            75 => Some(KeyAction::Window(Control::Minimize(i))),
+                            76 => Some(KeyAction::Window(Control::Maximize(i))),
+                            _ => None,
+                        };
+                    }
+                    if super_key || mods.logo || overlay || action.is_some() || !focused {
+                        input.consumed.insert(code);
+                        return FilterResult::Intercept(());
+                    }
+                }
                 if down && !mods.ctrl && !mods.logo && !mods.shift {
                     app.shell
                         .ime
@@ -121,9 +377,6 @@ impl App {
                         input.consumed.insert(code);
                         return FilterResult::Intercept(());
                     }
-                }
-                if !down && input.consumed.remove(&code) {
-                    return FilterResult::Intercept(());
                 }
                 if !mods.ctrl
                     && !mods.alt
@@ -147,6 +400,23 @@ impl App {
                 FilterResult::Forward
             },
         );
+        match action {
+            Some(KeyAction::Toggle) => {
+                let p = self
+                    .seat
+                    .get_pointer()
+                    .unwrap()
+                    .current_location()
+                    .to_i32_floor();
+                if input.area.contains(p) {
+                    self.toggle_launcher();
+                }
+            }
+            Some(KeyAction::Launcher(sym, shift)) => self.launcher_key(raw, sym, shift),
+            Some(KeyAction::Menu) => self.menu_key(raw, time),
+            Some(KeyAction::Window(c)) => self.activate(c, input.area.loc, time),
+            None => {}
+        }
     }
     fn remote_button(&mut self, button: u32, down: bool, time: u32) {
         let ptr = self.seat.get_pointer().unwrap();
@@ -169,6 +439,7 @@ impl App {
         let ptr = self.seat.get_pointer().unwrap();
         let p = ptr.current_location();
         let area = input.area;
+        let desktop = self.cast.desktop == Some(area);
         if !e.x.is_finite() || !e.y.is_finite() {
             return;
         }
@@ -186,6 +457,14 @@ impl App {
                 let Some(to) = point(area, e.x, e.y, (e.kind == 1).then_some(p)) else {
                     return;
                 };
+                if desktop {
+                    if self.drag.is_none() && input.shell_button.is_none() {
+                        self.edge_motion(to, None, time);
+                    }
+                    self.motion(to, time);
+                    self.dirty = true;
+                    return;
+                }
                 let focus = target(self, to).map(|(_, s, o)| (s, o.to_f64()));
                 ptr.motion(
                     self,
@@ -201,6 +480,38 @@ impl App {
             }
             3 if matches!(e.code, 0x110..=0x112) => {
                 let down = e.x != 0.;
+                if desktop {
+                    input.super_tap = None;
+                    if !down
+                        && (input.shell_button == Some(e.code)
+                            || (self.drag.is_some() && e.code == LEFT))
+                    {
+                        input.shell_button = None;
+                        input.buttons.remove(&e.code);
+                        let at = self.drag.as_ref().map_or(p, |d| d.last_pointer.to_f64());
+                        if e.code == LEFT {
+                            self.slide(at.to_i32_floor(), true);
+                            self.finish_drag(time);
+                        }
+                        self.motion(at, time);
+                        return;
+                    }
+                    if down {
+                        if !area.contains(p.to_i32_floor())
+                            || input.shell_button.is_some()
+                            || self.drag.is_some()
+                        {
+                            return;
+                        }
+                        if input.buttons.is_empty()
+                            && !ptr.is_grabbed()
+                            && self.desktop_press(p.to_i32_floor(), e.code, time)
+                        {
+                            input.shell_button = Some(e.code);
+                            return;
+                        }
+                    }
+                }
                 if down {
                     let Some((i, s, _)) = target(self, p) else {
                         return;
@@ -220,11 +531,13 @@ impl App {
                 let down = e.x != 0.;
                 if down {
                     let focus = self.seat.get_keyboard().unwrap().current_focus();
-                    if !self.views.last().is_some_and(|v| {
-                        !v.folded()
-                            && area.contains_rect(v.rect())
-                            && focus.as_ref().is_some_and(|f| f.0 == v.surface)
-                    }) || !input.keys.insert(e.code)
+                    if (!desktop
+                        && !self.views.last().is_some_and(|v| {
+                            !v.folded()
+                                && area.contains_rect(v.rect())
+                                && focus.as_ref().is_some_and(|f| f.0 == v.surface)
+                        }))
+                        || !input.keys.insert(e.code)
                     {
                         return;
                     }
@@ -236,7 +549,16 @@ impl App {
             5 | 6
                 if e.x.abs() <= 12000.
                     && e.y.abs() <= 12000.
-                    && target(self, p).is_some_and(|(_, s, _)| ptr.current_focus() == Some(s)) =>
+                    && ((desktop
+                        && area.contains(p.to_i32_floor())
+                        && (self.shell.menu.is_some()
+                            || self.shell.launcher.is_some()
+                            || matches!(
+                                self.control(p.to_i32_floor()),
+                                Some(Control::Clip | Control::Switch(_))
+                            )))
+                        || target(self, p)
+                            .is_some_and(|(_, s, _)| ptr.current_focus() == Some(s))) =>
             {
                 let deltas = [e.x, e.y].map(|v| (v != 0.).then_some(v));
                 let discrete = e.kind == 6;
@@ -285,13 +607,19 @@ impl App {
             )
         };
         if count < 0
+            || !self.cast.active
+            || !self.areas.contains(&input.area)
             || self.lock.active
             || self.lock.requested
             || self.lock.sleeping
             || self.cast.paused
-            || self.shell.menu.is_some()
-            || self.shell.launcher.is_some()
-            || self.drag.is_some()
+            || self.shell.reboot_reply.is_some()
+            || self.placement.drag.is_some()
+            || self.shell.gesture.is_some()
+            || (self.cast.desktop.is_none()
+                && (self.shell.menu.is_some()
+                    || self.shell.launcher.is_some()
+                    || self.drag.is_some()))
             || self.picker.is_some()
         {
             self.cast.input = Some(input);
@@ -315,6 +643,12 @@ impl App {
                     break;
                 }
                 self.remote_event(&mut input, e, time);
+                if self.lock.active || self.lock.requested || self.lock.sleeping || self.cast.paused
+                {
+                    self.cast.input = Some(input);
+                    self.stop_cast("lock");
+                    return;
+                }
             }
         }
         self.cast.input = Some(input);
@@ -354,4 +688,67 @@ pub fn cancel_wait() {
     if let Some(path) = preview_stop() {
         let _ = std::fs::File::create_new(path);
     }
+}
+
+#[test]
+fn desktop_control_never_grants_session_actions() {
+    use Control::*;
+    for a in [
+        power::Action::Suspend,
+        power::Action::Logout,
+        power::Action::Reboot,
+        power::Action::PowerOff,
+    ] {
+        assert!(!desktop_action(AskPower(a)));
+        assert!(!desktop_action(ConfirmPower(a)));
+    }
+    for c in [
+        LockScreen,
+        PowerMenu,
+        StopCast,
+        EditPin,
+        AddLogin,
+        Unpin,
+        TrayRun(1, 2),
+    ] {
+        assert!(!desktop_action(c), "{c:?}");
+    }
+    #[cfg(feature = "remote-session")]
+    for c in [RemoteGrant(true), RemoteGrant(false), RemoteHide] {
+        assert!(!desktop_action(c));
+    }
+    for c in [
+        Menu,
+        SearchApps,
+        Applications(0),
+        Launch(1),
+        Pin(0, 0),
+        Clip,
+        Raise(0, 1),
+        Center,
+        SystemMenu,
+        Move(0),
+        Resize(0, resize::Edge::BottomRight),
+        Maximize(0),
+        Minimize(0),
+        Close(0),
+        Window(shell::WindowAction::Close),
+    ] {
+        assert!(desktop_action(c), "{c:?}");
+    }
+}
+
+#[test]
+fn remote_drag_keeps_title_and_window_in_selected_output() {
+    let area = outputs::Area::new((-800, 40).into(), (800, 600).into());
+    let r = outputs::Area::new((-640, 100).into(), (300, 200).into());
+    assert_eq!(
+        move_origin(area, r, 30, (-900, 10).into()),
+        (-800, 70).into()
+    );
+    assert_eq!(
+        move_origin(area, r, 0, (20, 900).into()),
+        (-300, 440).into()
+    );
+    assert_eq!(move_origin(area, r, 30, r.loc), r.loc);
 }

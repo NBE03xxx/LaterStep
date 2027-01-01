@@ -179,7 +179,8 @@ static BOOL key(rdpInput *in, UINT16 flags, UINT8 sc) {
             [0x1c]=KEY_KPENTER,[0x1d]=KEY_RIGHTCTRL,[0x35]=KEY_KPSLASH,
             [0x38]=KEY_RIGHTALT,[0x47]=KEY_HOME,[0x48]=KEY_UP,[0x49]=KEY_PAGEUP,
             [0x4b]=KEY_LEFT,[0x4d]=KEY_RIGHT,[0x4f]=KEY_END,[0x50]=KEY_DOWN,
-            [0x51]=KEY_PAGEDOWN,[0x52]=KEY_INSERT,[0x53]=KEY_DELETE
+            [0x51]=KEY_PAGEDOWN,[0x52]=KEY_INSERT,[0x53]=KEY_DELETE,
+            [0x5b]=KEY_LEFTMETA,[0x5c]=KEY_RIGHTMETA
         };
         code = ext[sc];
     } else if (sc > 88) {

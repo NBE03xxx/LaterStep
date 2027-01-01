@@ -490,7 +490,7 @@ impl App {
             self.motion(pointer.current_location(), 0);
         }
     }
-    fn launcher_activate(&mut self, i: usize) {
+    pub(crate) fn launcher_activate(&mut self, i: usize) {
         let id = self.shell.apps[i].id.clone();
         self.close_launcher(true);
         self.launch_from_launcher(

@@ -244,6 +244,19 @@ impl Backend for Host {
                 WindowEvent::Focused(false) => {
                     app.picker = None;
                     app.switching = None;
+                    // A nested window can lose focus before key-up, e.g.
+                    // when switching to the RDP viewer after approval.
+                    // Do not release keys held by an active remote seat.
+                    #[cfg(feature = "remote-preview")]
+                    let local_keys = !app.cast.input.as_ref().is_some_and(|i| i.started);
+                    #[cfg(not(feature = "remote-preview"))]
+                    let local_keys = true;
+                    if local_keys {
+                        app.shell.super_tap = None;
+                        for key in app.seat.get_keyboard().unwrap().pressed_keys() {
+                            app.key(key, KeyState::Released, time);
+                        }
+                    }
                     app.scroll = Default::default();
                     app.reset_reveal();
                     app.shell.gesture = None;
@@ -278,6 +291,10 @@ impl Backend for Host {
                 }
                 WindowEvent::CursorMoved { position, .. } => {
                     s.cursor = (position.x, position.y);
+                    #[cfg(feature = "remote-preview")]
+                    if app.cast.desktop.is_some() {
+                        continue;
+                    }
                     let p = offset + pointer_position(s.cursor, scale);
                     if !app.lock.active {
                         app.edge_motion(p, None, time);

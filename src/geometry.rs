@@ -139,6 +139,24 @@ impl App {
             return;
         }
         v.placement_checked = true;
+        // A cascaded client-decorated window can start below a small output.
+        // Keep the input boundary intact. Fit only newly mapped main windows
+        // on a single, controlled desktop, before any saved placement wins.
+        #[cfg(feature = "remote-preview")]
+        if self
+            .cast
+            .desktop
+            .is_some_and(|area| self.areas.as_slice() == [area] && !area.contains_rect(v.rect()))
+            && !v.decorated()
+            && !v.fullscreen()
+            && v.saved.is_none()
+            && v.window.toplevel().is_some_and(|t| t.parent().is_none())
+        {
+            let available =
+                window_state::work_area(&self.areas, 0, false, self.reservations(&self.areas));
+            self.views[i].fit_initial(available);
+        }
+        let v = &self.views[i];
         if self.geometry.0.is_empty() {
             return;
         }

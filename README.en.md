@@ -24,6 +24,6 @@ On Ubuntu 26.04 LTS (amd64), [verify and install the 0.4.2 deb or build from sou
 
 ## Remote Access
 
-The optional [Desktop Sharing package](docs/remote-access.en.md) lets you view a signed-in desktop or control open apps with approval on the host for each connection. Remote wake and remote login are goals for 0.5.0 and later.
+The optional [Desktop Sharing package](docs/remote-access.en.md) lets you view a signed-in desktop or control open apps with approval on the host for each connection. [0.4.3 (unreleased)](docs/notes-0.4.3.en.md) also lets you launch apps during a session. Remote wake and remote login are goals for 0.5.0 and later.
 
 [MIT license](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [Release notes](docs/notes-0.4.2.en.md) · [Changelog](CHANGELOG.en.md) · [Image credits](docs/images/README.en.md) · [Rebuild guide](docs/rebuild.en.md) · [DockApp development](docs/dockapp-api.en.md)

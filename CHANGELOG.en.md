@@ -2,6 +2,14 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.4.3 (Unreleased)
+
+[Release notes](docs/notes-0.4.3.en.md) · [Installation guide](docs/install-0.4.3.en.md)
+
+- With the host's approval, open apps from the desktop menu, Dock or Clip during an RDP session. Use the mixer to open Control Center or the LaterStep menu.
+- Move, resize, minimize, restore and close windows within the shared screen. New windows such as terminals now fit small single-screen desktops when their minimum size allows.
+- Fixed lost input after switching focus during approval. Ending control clears remote key presses, drags and open menus.
+
 ## [0.4.2](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.2) (2027-01-01 JST)
 
 [Release notes](docs/notes-0.4.2.en.md) · [Installation guide](docs/install-0.4.2.en.md)

@@ -1,6 +1,6 @@
-# Remote Access (0.4.2)
+# Remote Access (0.4.2 and 0.4.3 development build)
 
-[日本語](remote-access.md) · [Installing 0.4.2](install-0.4.2.en.md)
+[日本語](remote-access.md) · [Installing 0.4.2](install-0.4.2.en.md) · [Installing 0.4.3 (unreleased)](install-0.4.3.en.md)
 
 ## Desktop Sharing
 
@@ -31,7 +31,15 @@ Use the name `laterstep` and the one-time password shown on the host. Enter the 
 
 ## 3. Approve and stop on the host
 
-With control enabled, the client can interact with app windows that fit entirely on the shared screen. Open the apps you need before sharing. The desktop context menu and the Control Center opened from the mixer are available only on the host.
+In 0.4.2, open the apps you need before sharing. Remote control covers app windows that fit entirely on the shared screen.
+
+**0.4.3**  Right-click the background and select **Search Apps**, or press Super if your client forwards it. Use Dock and Clip pins to launch apps and the running icons to restore windows. Click the mixer to open Control Center or right-click it to open the LaterStep menu.
+
+You can control windows that fit entirely on the shared screen. If a window extends beyond an edge, stop sharing, move it fully into view on the host, then reconnect.
+
+Drag the title bar to move a window or drag an edge or corner to resize it. Click × to close the window. Use Alt+F10 to maximize or restore it and Alt+F9 to minimize it.
+
+The host handles approval, unlocking, sign-out and power actions. Menu items marked “host only” are unavailable remotely. Apps, including terminals, run with the signed-in user's permissions. Give control only to someone you trust.
 
 After verifying the certificate, check the **host** immediately, even if the client window is black. The desktop appears only after approval. If the prompt has expired, start listening again.
 

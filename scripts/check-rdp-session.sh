@@ -1,21 +1,26 @@
 #!/bin/bash
-# Both endpoints use disposable desktops. Only the receiving client gets
-# synthetic input in manual mode.
+# The manual desktop trial uses two visible windows and no synthetic input.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
 ulimit -c 0
-unset LS_SETTINGS_CHECK
+unset LS_SETTINGS_CHECK LS_DESKTOP_CHECK LS_CLIENT_DISPLAY LS_CLIENT_AUTH LS_LOCAL_HOST
 case ${1:-manual} in
+    desktop|desktop-auto) export LS_DESKTOP_CHECK=1 ;;
     settings|settings-auto) export LS_SETTINGS_CHECK=1 ;;
 esac
 case ${1:-manual} in
-    manual|settings|guide)
+    manual|settings|guide|desktop)
         host=${WAYLAND_DISPLAY:-wayland-0}
         [[ $host == /* ]] || host=$XDG_RUNTIME_DIR/$host
         [[ -S $host ]] || exit 1
-        export LS_LOCAL_HOST=$host ;;
-    auto|settings-auto) unset LS_LOCAL_HOST ;;
+        export LS_LOCAL_HOST=$host
+        if [[ ${1:-} == desktop ]]; then
+            export LS_CLIENT_DISPLAY=${DISPLAY:?XWayland is required}
+            export LS_CLIENT_AUTH=${XAUTHORITY:-$HOME/.Xauthority}
+        fi ;;
+
+    auto|settings-auto|desktop-auto) unset LS_LOCAL_HOST ;;
     *) exit 2 ;;
 esac
 unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET DBUS_SESSION_BUS_ADDRESS LATERSTEP_SESSION LATERSTEP_SMOKE LATERSTEP_PORTAL_TEST LATERSTEP_REMOTE_PREVIEW LATERSTEP_RDP_PREVIEW
@@ -43,4 +48,7 @@ run=(xvfb-run -a -s "-noreset -screen 0 1280x800x24 -nolisten tcp")
 if [[ -z ${LS_LOCAL_HOST:-} ]]; then
     run+=(bash -c 'export LS_TEST_DISPLAY=$DISPLAY LS_TEST_AUTH=$XAUTHORITY; exec xvfb-run -a -s "-noreset -screen 0 1280x800x24 -nolisten tcp" "$@"' test)
 fi
-timeout -k 5 300 "${run[@]}" dbus-run-session -- /usr/bin/python3 tests/remote/login.py </dev/null
+limit=300
+# Allow the full 70 s startup window plus 240 s of use and orderly shutdown.
+if [[ ${1:-} == desktop ]]; then limit=330; fi
+timeout -k 5 "$limit" "${run[@]}" dbus-run-session -- /usr/bin/python3 tests/remote/login.py </dev/null

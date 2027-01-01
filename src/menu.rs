@@ -319,6 +319,15 @@ impl App {
         let mut rows = self.visible_rows(self.menu_rows());
         let mut parents = self.cascade(&mut rows);
         rows.append(&mut parents);
+        #[cfg(feature = "remote-preview")]
+        if self.cast.desktop.is_some() {
+            for row in &mut rows {
+                if !crate::remote::desktop_action(row.action) {
+                    row.label.note = true;
+                    row.label.text.push_str(tr("（現地のみ）"));
+                }
+            }
+        }
         rows
     }
 

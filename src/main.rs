@@ -493,6 +493,16 @@ impl App {
         serial: Option<Serial>,
         edge: Option<resize::Edge>,
     ) {
+        #[cfg(feature = "remote-preview")]
+        if let Some(area) = self.cast.desktop {
+            if !self
+                .views
+                .iter()
+                .any(|v| v.surface == *surface && v.managed() && area.contains_rect(v.rect()))
+            {
+                return;
+            }
+        }
         if self.lock.active || self.drag.is_some() || self.shell.gesture.is_some() {
             return;
         }
@@ -642,6 +652,11 @@ impl App {
             return;
         }
         if self.drag.is_some() {
+            #[cfg(feature = "remote-preview")]
+            if let Some(area) = self.cast.desktop {
+                self.remote_drag(area, p.to_i32_floor());
+                return;
+            }
             let preview = self.preview_snap(p.to_i32_floor());
             let attraction = if preview.is_none()
                 && self.preferences.input.attract
@@ -730,7 +745,14 @@ impl App {
         let target = if control.is_some() {
             None
         } else {
-            self.hit(p).map(|(_, s, o)| (s, o.to_f64()))
+            let hit = self.hit(p);
+            #[cfg(feature = "remote-preview")]
+            let hit = hit.filter(|(i, _, _)| {
+                self.cast.desktop.is_none_or(|area| {
+                    area.contains(p.to_i32_floor()) && area.contains_rect(self.views[*i].rect())
+                })
+            });
+            hit.map(|(_, s, o)| (s, o.to_f64()))
         };
         if let Some((surface, _)) = &target {
             self.maybe_import_drag(surface, time);

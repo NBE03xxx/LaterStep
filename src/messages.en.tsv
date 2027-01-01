@@ -853,3 +853,4 @@ SSH 転送を確認し、もう一度待受を開始して5分以内に接続し
 接続終了	Disconnected
 接続元の窓を閉じ、再接続時は SSH 転送を確認して待受からやり直してください。	Close the client window. To reconnect, check SSH forwarding and start listening again.
 待受・共有を停止しました。次回は新しい接続情報を使います。	Listening and sharing stopped. Use new connection details next time.
+（現地のみ）	 (host only)

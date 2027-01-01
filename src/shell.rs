@@ -2402,6 +2402,14 @@ impl App {
         }
     }
     pub fn activate(&mut self, c: Control, p: Pos, time: u32) {
+        // Includes keyboard navigation, classic menus and nested actions
+        // (e.g. Pin -> Raise). Never dispatch an unreviewed desktop action.
+        #[cfg(feature = "remote-preview")]
+        if let Some(area) = self.cast.desktop {
+            if !self.remote_allowed(c, area) {
+                return;
+            }
+        }
         if c == Control::RefreshApps {
             self.shell.request_reload();
             return;
@@ -3531,7 +3539,7 @@ fn group_slots(
 }
 
 impl App {
-    fn stack(&self, n: usize) -> &[View] {
+    pub(crate) fn stack(&self, n: usize) -> &[View] {
         if n == self.workspace {
             &self.views
         } else {

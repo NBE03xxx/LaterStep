@@ -57,6 +57,32 @@ def local(action, *codes):
 
 
 settings = os.environ.get("LS_SETTINGS_CHECK") == "1"
+desktop = os.environ.get("LS_DESKTOP_CHECK") == "1"
+
+
+def desktop_trial(client, root):
+    print("共有元で Alt＋Shift＋R を押して離し、別の RDP 窓で操作してください。", flush=True)
+    deadline = time.monotonic() + 240
+    reported = set()
+    while client.poll() is None:
+        # Only test modes and the three disposable fixtures, never user input.
+        for marker, label in (("control", "遠隔操作を許可"), ("view", "閲覧のみ。操作試験には再接続が必要です。"),
+                              ("opened-Dock", "ZZDock 起動"), ("opened-Clip", "ZZClip 起動"),
+                              ("opened-Launcher", "ZZLauncher 起動"), ("opened-Terminal", "Ptyxis / Bash 起動")):
+            if marker not in reported and (root / marker).is_file():
+                print("RDP 試験", label, flush=True)
+                reported.add(marker)
+        if time.monotonic() >= deadline:
+            print("RDP 試験の4分が経過しました。接続を終了します。", flush=True)
+            client.terminate()
+            try:
+                client.wait(timeout=3)
+            except sp.TimeoutExpired:
+                client.kill()
+                client.wait()
+            return
+        time.sleep(.2)
+    print("RDP 終了", client.returncode, flush=True)
 
 
 def step(message, x, y):
@@ -96,6 +122,8 @@ def run(server, relay, root):
             modes.append("view")
         else:
             modes = ["cancel", "deny", "view", "timeout", "control", "keyboard", "disconnect", "view"]
+    if desktop:
+        modes = ["control"]
     for mode in modes:
         if mode == "view" and not settings and not manual:
             # Reset the fixture after control, so a leaked grant changes the test colour.
@@ -133,11 +161,28 @@ def run(server, relay, root):
             args = ["/v:127.0.0.1:43389", "/u:laterstep", "/size:1280x800", "-clipboard"]
         args += ["/p:"+data[:20].decode(), "/cert:fingerprint:sha256:"+data[20:].decode().lower(),
                  "/f", "/audio-mode:none", "/sec:nla", "-gfx"]
-        client = sp.Popen(["xfreerdp", "/args-from:stdin"], stdin=sp.PIPE,
+        client_env = os.environ.copy()
+        if desktop and manual:
+            args.remove("/f")
+            args += ["/t:LaterStep RDP 0.4.3", "-grab-keyboard"]
+            client_env.update(DISPLAY=os.environ["LS_CLIENT_DISPLAY"], XAUTHORITY=os.environ["LS_CLIENT_AUTH"])
+        client = sp.Popen(["xfreerdp", "/args-from:stdin"], stdin=sp.PIPE, env=client_env,
                           stdout=sp.DEVNULL, stderr=sp.DEVNULL)
         try:
             client.stdin.write(("\n".join(args)+"\n").encode())
             client.stdin.close()
+            if desktop:
+                if manual:
+                    desktop_trial(client, root)
+                else:
+                    color(client_screen, "725531")
+                    time.sleep(.8)
+                    from shell_check import approve_and_switch, exercise
+                    approve_and_switch(host)
+                    exercise(client_screen, host, click, keys, root)
+                    client.wait(timeout=8)
+                    print("PASS desktop", flush=True)
+                continue
             color(client_screen, "725531")
             time.sleep(.5)
             color(client_screen, "725531", .3)
@@ -231,6 +276,11 @@ with tempfile.TemporaryDirectory(dir=build) as folder, socket.socket(socket.AF_U
     source = (build/"rdp/server.py").read_text()
     relay.bind(str(tree/"pair"))
     relay.settimeout(70 if manual else 10)
+    if manual and desktop:
+        grant = "    video = fds[0]"
+        assert source.count(grant) == 1
+        source = source.replace(grant, grant + '''
+    (Path.home().parent / ("control" if len(fds) == 2 else "view")).touch()''')
     line = '        control.send((password + fingerprint.replace(":", "")).encode("ascii"))'
     assert source.count(line)==1
     (tree/"rdp/server.py").write_text(source.replace(line,line+'''
@@ -248,6 +298,9 @@ with tempfile.TemporaryDirectory(dir=build) as folder, socket.socket(socket.AF_U
         env["XAUTHORITY"] = env["LS_TEST_AUTH"]
     if settings:
         env.update(LATERSTEP_LOCALE_TEST="1", LATERSTEP_LOCALE_PAGE="remote")
+    if desktop:
+        from shell_check import prepare
+        prepare()
     server = sp.Popen([tree/"laterstep"], env=env)
     fixture = None
     try:
@@ -256,14 +309,14 @@ with tempfile.TemporaryDirectory(dir=build) as folder, socket.socket(socket.AF_U
                 break
             assert server.poll() is None
             time.sleep(.05)
-        if not settings:
+        if not settings and not desktop:
             fixture = sp.Popen(["/usr/bin/python3", "tests/remote/fixture.py"],
                            env=dict(env, WAYLAND_DISPLAY="laterstep-0", GDK_BACKEND="wayland"))
         time.sleep(1.5)
         if host:
             host.set_input_focus(host.screen().root.query_tree().children[-1], X.RevertToParent, X.CurrentTime)
             host.sync()
-            if not settings:
+            if not settings and not desktop:
                 color(host, "996633")
         run(server, relay, root)
     finally:

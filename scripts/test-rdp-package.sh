@@ -14,7 +14,15 @@ lib=$root/usr/libexec/laterstep
 mkdir -p "$db/info"
 (cd "$out" && sha256sum -c laterstep-{session,rdp}.deb.sha256)
 version=$(dpkg-deb -f "$base" Version)
-[[ $version == 0.4.2~dev* && $version == "$(dpkg-deb -f "$addon" Version)" ]]
+release=$(python3 -I -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+[[ $version == "$(dpkg-deb -f "$addon" Version)" ]]
+if [[ ${1:-} == --candidate ]]; then
+    shift
+    [[ $release =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $version == "$release" ]]
+else
+    prefix="${release%%~*}~dev"
+    [[ $version == "$prefix"* && ${version#"$prefix"} =~ ^[0-9]+$ ]]
+fi
 [[ $(dpkg-deb -f "$base" Provides) == laterstep-rdp-abi-1 ]]
 for file in "$base" "$addon"; do
     dpkg-deb --ctrl-tarfile "$file" | tar tf - >"$work/list"
