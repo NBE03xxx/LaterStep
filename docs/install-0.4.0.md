@@ -1,8 +1,8 @@
-# LaterStep 0.4.0 の導入（未公開）
+# LaterStep 0.4.0 の導入
 
 [English](install-0.4.0.en.md) · [リリースノート](notes-0.4.0.md)
 
-更新する場合は先に [0.3.4](install-0.3.4.md) に移り、[デスクトップ設定から更新](update.md)します。リモートアクセスは任意です。
+0.3 系から更新する場合は先に [0.3.4](install-0.3.4.md) に移り、[デスクトップ設定から更新](update.md)します。リモートアクセスは任意です。
 
 Ubuntu 26.04 LTS（amd64）と GDM が対象です。通常はビルド済みの **deb** をお勧めします。どの方法でも、まず以下の検証を行います。
 
@@ -10,7 +10,7 @@ Debian 13 では[試験サポートの手順](install-debian.md)を使ってく�
 
 ## 署名とファイルの確認
 
-公開後、[配布一覧](https://github.com/NBE03xxx/LaterStep/releases)で v0.4.0 を選び、**Assets** から以下の10点を新しいフォルダーに保存します。自動生成されたソース2点は使いません。
+[v0.4.0 の配布ページ](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.0)の**Assets** から以下の10点を新しいフォルダーに保存します。自動生成されたソース2点は使いません。
 
 - `LaterStep.tar.gz`
 - `laterstep-session_0.4.0_amd64.deb`

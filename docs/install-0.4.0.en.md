@@ -1,8 +1,8 @@
-# Installing LaterStep 0.4.0 (unreleased)
+# Installing LaterStep 0.4.0
 
 [日本語](install-0.4.0.md) · [Release notes](notes-0.4.0.en.md)
 
-Upgrade to [0.3.4](install-0.3.4.en.md) first, then use [Desktop Settings](update.en.md) to install the desktop alone. Remote Access is optional.
+If you use 0.3.x, upgrade to [0.3.4](install-0.3.4.en.md) first, then use [Desktop Settings](update.en.md) to install the desktop alone. Remote Access is optional.
 
 For Ubuntu 26.04 LTS (amd64) with GDM, we recommend the **prebuilt deb**. Verify the files below before choosing an installation method.
 
@@ -10,7 +10,7 @@ For Debian 13, use the [experimental Debian guide](install-debian.en.md).
 
 ## Verify the download
 
-After publication, save the ten files below from **Assets** for v0.4.0 on the [releases page](https://github.com/NBE03xxx/LaterStep/releases). Use a new folder. Skip the automatic source archives.
+Save the ten files below from **Assets** on the [v0.4.0 release page](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.0). Use a new folder. Skip the automatic source archives.
 
 - `LaterStep.tar.gz`
 - `laterstep-session_0.4.0_amd64.deb`

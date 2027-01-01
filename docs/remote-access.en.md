@@ -1,4 +1,4 @@
-# Remote Access (0.4.0 unreleased)
+# Remote Access (0.4.0)
 
 [日本語](remote-access.md) · [Installation](install-0.4.0.en.md)
 

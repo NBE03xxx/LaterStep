@@ -1,4 +1,4 @@
-# リモートアクセス（0.4.0 未公開）
+# リモートアクセス（0.4.0）
 
 [English](remote-access.en.md) · [導入](install-0.4.0.md)
 

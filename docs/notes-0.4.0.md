@@ -1,6 +1,6 @@
-# LaterStep 0.4.0（未公開）
+# LaterStep 0.4.0
 
-[English](notes-0.4.0.en.md) · [変更履歴](../CHANGELOG.md)
+[English](notes-0.4.0.en.md) · [変更履歴](../CHANGELOG.md) · [配布ページ](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.0) · 2027年1月1日（日本時間）
 
 ## リモートログインへの第一歩
 

@@ -1,6 +1,6 @@
-# LaterStep 0.4.0 (unreleased)
+# LaterStep 0.4.0
 
-[日本語](notes-0.4.0.md) · [Changelog](../CHANGELOG.en.md)
+[日本語](notes-0.4.0.md) · [Changelog](../CHANGELOG.en.md) · [Release files](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.0) · 2027-01-01 JST
 
 ## A first step toward remote login
 

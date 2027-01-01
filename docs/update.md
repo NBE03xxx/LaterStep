@@ -2,7 +2,7 @@
 
 [English](update.en.md) · [導入と削除](gdm.md) · [設定の復元対象](session.md#設定の退避と復元) · [Debian 13 で試す](install-debian.md)
 
-[0.4.0 の導入案内（未公開）](install-0.4.0.md)
+[0.4.0 の導入案内](install-0.4.0.md)
 
 作業を保存し、設定の復元予約を済ませてください。
 
@@ -22,9 +22,9 @@
 
 ## 0.3 系から 0.4 系へ移るとき
 
-Ubuntu 26.04 amd64 では、まず [0.3.4](install-0.3.4.md) に更新し、ログインし直します。0.4 系正式版の公開後に「その他」→「LaterStep について」→「今すぐ確認」を開き、変更内容と移行先を確認して更新します。本体だけが更新され、リモートアクセスは別途導入できます。
+Ubuntu 26.04 amd64 では、まず [0.3.4](install-0.3.4.md) に更新し、ログインし直します。「その他」→「LaterStep について」→「今すぐ確認」を開き、変更内容と移行先を確認して更新します。本体だけが更新され、リモートアクセスは別途導入できます。
 
-0.3.3 以前は、最新版が 0.4 系になると設定画面で更新を確認できません。0.3 系をお使いの場合は[配布一覧](https://github.com/NBE03xxx/LaterStep/releases)から 0.3.4 を選び、下の同じ系列の端末手順で更新してログインし直してください。新しい版の動作を確認するまで、退避先を残してください。
+0.3.3 以前は、最新版が 0.4 系になると設定画面で更新を確認できません。0.3.3 以前をお使いの場合は[配布一覧](https://github.com/NBE03xxx/LaterStep/releases)から 0.3.4 を選び、下の同じ系列の端末手順で更新してログインし直してください。新しい版の動作を確認するまで、退避先を残してください。
 
 端末で 0.3.4 から 0.4 系へ移行する場合は、下の手順に従い旧版と新版の配布物を検証します。`laterstep-update live ~/old ~/new --check-only` が成功し、変更内容を確認した場合だけ `laterstep-update live ~/old ~/new --confirm-migration` を実行します。APT がほかのパッケージの追加を必要とする場合は中止し、ログアウト後に署名済みの配布版の導入手順に従ってください。
 
@@ -43,7 +43,7 @@ python3 -I ~/new/LaterStep/scripts/session-update.py live ~/old ~/new --check-on
 
 ## LaterStep を使いながら更新する
 
-同じ系列の新しい配布用 deb に更新できます。導入済みの版の deb、`SHA256SUMS`、`SHA256SUMS.sig`、`laterstep-release.pub` を `~/old` に、更新先の配布物一式を `~/new` に用意します。作業前に更新先の導入ガイド（[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)、[0.3.2](install-0.3.2.md)、[0.3.3](install-0.3.3.md)、[0.3.4](install-0.3.4.md)）で署名とファイルを確認してください。
+同じ系列の新しい配布用 deb に更新できます。導入済みの版の deb、`SHA256SUMS`、`SHA256SUMS.sig`、`laterstep-release.pub` を `~/old` に、更新先の配布物一式を `~/new` に用意します。作業前に更新先の導入ガイド（[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)、[0.3.2](install-0.3.2.md)、[0.3.3](install-0.3.3.md)、[0.3.4](install-0.3.4.md)、[0.4.0](install-0.4.0.md)）で署名とファイルを確認してください。
 
 **0.2.2 以前から初めて更新する場合**は、更新先の検証済みソースを展開し、その中のツールを使います。以下は一般ユーザーで実行してください。最初の事前確認が成功した場合だけ、最後の行で更新に進みます。
 
@@ -76,7 +76,7 @@ laterstep-update live ~/old ~/new --check-only &&
 
 旧版の `target` にある `laterstep-session.deb` と `laterstep-session.deb.sha256` を残してください。例では旧版のソースを `~/LaterStep-old` とします。**同じ場所でビルドすると旧版を上書きします。** 旧版のファイルがなければ、この手順で元のパッケージに戻せません。
 
-更新先の版（[0.2.0](install-0.2.0.md)、[0.2.1](install-0.2.1.md)、[0.2.2](install-0.2.2.md)、[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)、[0.3.2](install-0.3.2.md)、[0.3.3](install-0.3.3.md)、[0.3.4](install-0.3.4.md)）の署名とファイルを確認し、次のどちらか一方で新版を用意します。
+更新先の版（[0.2.0](install-0.2.0.md)、[0.2.1](install-0.2.1.md)、[0.2.2](install-0.2.2.md)、[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)、[0.3.2](install-0.3.2.md)、[0.3.3](install-0.3.3.md)、[0.3.4](install-0.3.4.md)、[0.4.0](install-0.4.0.md)）の署名とファイルを確認し、次のどちらか一方で新版を用意します。
 
 ### 配布用 deb を使う場合
 

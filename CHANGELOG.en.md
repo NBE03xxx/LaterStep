@@ -2,7 +2,9 @@
 
 [日本語](CHANGELOG.md)
 
-## [0.4.0](docs/notes-0.4.0.en.md) (unreleased)
+## [0.4.0](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.0) (2027-01-01 JST)
+
+[Release notes](docs/notes-0.4.0.en.md) · [Installation guide](docs/install-0.4.0.en.md)
 
 - Added Desktop Sharing as the first step in Remote Access. This optional package shares a signed-in desktop over an SSH tunnel. The host can allow viewing, allow control or deny each connection.
 - The lock screen now shows a circle and a password prompt before you start typing. After waking, LaterStep checks that the lock screen is ready for keyboard input.
