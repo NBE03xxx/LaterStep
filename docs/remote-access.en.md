@@ -1,6 +1,6 @@
-# Remote Access (0.4.2 development)
+# Remote Access (0.4.2)
 
-[日本語](remote-access.md) · [Installing 0.4.2 (unreleased)](install-0.4.2.en.md)
+[日本語](remote-access.md) · [Installing 0.4.2](install-0.4.2.en.md)
 
 ## Desktop Sharing
 
