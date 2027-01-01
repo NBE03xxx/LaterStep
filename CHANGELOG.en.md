@@ -2,6 +2,14 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.4.2 (Unreleased)
+
+[Release notes](docs/notes-0.4.2.en.md) · [Installation guide](docs/install-0.4.2.en.md)
+
+- Desktop Sharing now guides you through SSH forwarding, saving a Windows connection file and checking the certificate. It groups the one-time password for easier entry and explains why a connection ended.
+- Improved the approval screen and fixed missing parts of the desktop seen with the Windows Remote Desktop client in testing.
+- GTK 3 file choosers on XWayland now follow the desktop theme when a matching theme is available.
+
 ## [0.4.1](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.1) (2027-01-01 JST)
 
 [Release notes](docs/notes-0.4.1.en.md) · [Installation guide](docs/install-0.4.1.en.md)

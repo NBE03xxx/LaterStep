@@ -245,7 +245,7 @@ impl State {
                         _ => (),
                     }
                 }
-                let _ = reply.send(app.rdp_state());
+                let _ = reply.send(app.rdp_settings_state());
             }
             channel::Event::Msg(Event::Update(version)) => app.update_notice(&version),
             channel::Event::Msg(Event::Pipe(pipe)) => app.preferences.pipe = pipe,
@@ -269,6 +269,12 @@ impl State {
                     || app.preferences.status != cfg;
                 let old = app.preferences.current;
                 if app.preferences.design != *design {
+                    let previous = &app.preferences.design.style;
+                    if previous.dark != design.style.dark || previous.theme != design.style.theme {
+                        if let Some(wm) = app.x11.wm.as_mut() {
+                            crate::x11::publish_theme(wm, &design.style);
+                        }
+                    }
                     shell::set_text_scale(design.style.text_scale);
                     shell::fit_icons(design.style.icon_size, &app.areas);
                     crate::appearance::update_mode(design.style.dark);
@@ -399,6 +405,8 @@ impl State {
             include_str!("updates.py"),
             "\n",
             include_str!("update_page.py"),
+            "\n",
+            include_str!("remote_page.py"),
             "\n",
             include_str!("preferences.py")
         );

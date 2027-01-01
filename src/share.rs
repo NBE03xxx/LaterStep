@@ -222,6 +222,8 @@ pub struct Cast {
     #[cfg(feature = "remote-session")]
     pub allow_session: bool,
     #[cfg(feature = "remote-session")]
+    pub last_rdp: Option<&'static str>,
+    #[cfg(feature = "remote-session")]
     pub session: Option<crate::remote_session::Session>,
     #[cfg(feature = "remote-preview")]
     pub input: Option<crate::remote::Input>,
@@ -239,6 +241,8 @@ impl Cast {
             input: None,
             #[cfg(feature = "remote-session")]
             allow_session: false,
+            #[cfg(feature = "remote-session")]
+            last_rdp: None,
             #[cfg(feature = "remote-session")]
             session: None,
             automatic: output.is_none(),
@@ -269,7 +273,8 @@ impl crate::App {
             crate::remote::cancel_wait();
         }
         #[cfg(feature = "remote-session")]
-        if self.cast.session.take().is_some() {
+        if let Some(session) = self.cast.session.take() {
+            self.cast.last_rdp = Some(session.outcome(reason));
             self.dirty = true;
         }
         if self.cast.active || self.cast.request.is_some() {

@@ -37,6 +37,28 @@ pub fn installed() -> bool {
     })
 }
 
+// Input has already been checked for ASCII hex on the private socket.
+fn password_row(hex: &str) -> String {
+    format!(
+        "{}  {}  {}  {}  {}",
+        &hex[..4],
+        &hex[4..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..]
+    )
+}
+
+fn fingerprint_row(hex: &str) -> String {
+    format!(
+        "{}  {}  {}  {}",
+        &hex[..8],
+        &hex[8..16],
+        &hex[16..24],
+        &hex[24..]
+    )
+}
+
 impl Session {
     fn start() -> io::Result<Self> {
         let path = std::env::current_exe()?.with_file_name("rdp/server.py");
@@ -85,10 +107,37 @@ impl Session {
         self.stage = Stage::Streaming;
         true
     }
+    pub fn outcome(&self, reason: &str) -> &'static str {
+        self.stage.outcome(reason)
+    }
+}
+impl Stage {
+    fn outcome(&self, reason: &str) -> &'static str {
+        match reason {
+            "RDP wait expired" => "wait_expired",
+            "RDP approval expired" => "approval_expired",
+            "RDP ended" => match self {
+                Stage::Starting => "start_failed",
+                Stage::Waiting(_) => "auth_failed",
+                _ => "disconnected",
+            },
+            "requested" | "control center" if matches!(self, Stage::Asking(_)) => "declined",
+            "requested" | "settings" | "control center" | "local pointer" | "local keyboard"
+            | "sleep" | "lock" | "session paused" | "logout" => "stopped",
+            _ => "disconnected",
+        }
+    }
+}
+impl Session {
     fn poll(&mut self) -> io::Result<bool> {
-        if self.child.try_wait()?.is_some()
-            || matches!(self.stage, Stage::Asking(end) if Instant::now() >= end)
-        {
+        if matches!(self.stage, Stage::Asking(end) if Instant::now() >= end) {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        if let Some(status) = self.child.try_wait()? {
+            // Exit 20 is reserved for the initial accept deadline.
+            if status.code() == Some(20) && matches!(self.stage, Stage::Waiting(_)) && !self.auth {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
             return Err(io::ErrorKind::ConnectionAborted.into());
         }
         let mut buf = [0; 85];
@@ -125,14 +174,14 @@ impl Session {
                 format!(
                     "{}   {}",
                     if en {
-                        "One-time password"
+                        "Password (no spaces)"
                     } else {
-                        "今回のパスワード"
+                        "パスワード（空白なし）"
                     },
-                    &data[..20]
+                    password_row(&data[..20])
                 ),
-                format!("SHA256   {}", &data[20..52]),
-                format!("               {}", &data[52..]),
+                format!("SHA-256  1/2   {}", fingerprint_row(&data[20..52])),
+                format!("SHA-256  2/2   {}", fingerprint_row(&data[52..])),
                 crate::i18n::tr("接続情報を隠す").into(),
                 crate::i18n::tr("待受・共有を停止").into(),
             ],
@@ -182,16 +231,26 @@ impl App {
         }
         "idle"
     }
+    pub fn rdp_settings_state(&self) -> &'static str {
+        match self.rdp_state() {
+            "idle" => self.cast.last_rdp.unwrap_or("idle"),
+            state => state,
+        }
+    }
     pub fn start_session_rdp(&mut self) {
         if self.rdp_state() != "idle" || !installed() {
             return;
         }
+        self.cast.last_rdp = None;
         match Session::start() {
             Ok(s) => {
                 self.cast.session = Some(s);
                 self.dirty = true;
             }
-            Err(_) => self.local_notice("LaterStep RDP", "遠隔接続の待受を開始できませんでした。"),
+            Err(_) => {
+                self.cast.last_rdp = Some("start_failed");
+                self.local_notice("LaterStep RDP", "遠隔接続の待受を開始できませんでした。");
+            }
         }
     }
     pub fn poll_session(&mut self) {
@@ -206,9 +265,14 @@ impl App {
             }
         }
         match s.poll() {
-            Err(_) => {
+            Err(e) => {
                 let failed = matches!(s.stage, Stage::Starting);
-                self.stop_cast("RDP ended");
+                let reason = match (&s.stage, e.kind()) {
+                    (Stage::Asking(_), io::ErrorKind::TimedOut) => "RDP approval expired",
+                    (Stage::Waiting(_), io::ErrorKind::TimedOut) => "RDP wait expired",
+                    _ => "RDP ended",
+                };
+                self.stop_cast(reason);
                 if failed {
                     self.local_notice("LaterStep RDP", "遠隔接続の待受を開始できませんでした。")
                 }
@@ -236,6 +300,44 @@ impl App {
                 }
                 self.dirty = true;
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn group_password_for_manual_entry_only() {
+        let sample = "00ab123456789abcdef0";
+        let display = password_row(sample);
+        assert_eq!(display, "00ab  1234  5678  9abc  def0");
+        assert_eq!(display.replace(' ', ""), sample);
+    }
+
+    #[test]
+    fn display_preserves_all_certificate_digits() {
+        let row = "00112233445566778899AABBCCDDEEFF";
+        assert_eq!(
+            fingerprint_row(row),
+            "00112233  44556677  8899AABB  CCDDEEFF"
+        );
+    }
+
+    #[test]
+    fn distinguish_local_stops_deadlines_and_transport_failures() {
+        let wait = Stage::Waiting(String::new());
+        let prompt = Stage::Asking(Instant::now());
+        assert_eq!(Stage::Starting.outcome("RDP ended"), "start_failed");
+        assert_eq!(wait.outcome("RDP wait expired"), "wait_expired");
+        assert_eq!(wait.outcome("RDP ended"), "auth_failed");
+        assert_eq!(prompt.outcome("requested"), "declined");
+        assert_eq!(prompt.outcome("control center"), "declined");
+        assert_eq!(prompt.outcome("RDP approval expired"), "approval_expired");
+        assert_eq!(Stage::Streaming.outcome("RDP ended"), "disconnected");
+        for reason in ["lock", "sleep", "settings", "local pointer", "requested"] {
+            assert_eq!(Stage::Streaming.outcome(reason), "stopped");
         }
     }
 }

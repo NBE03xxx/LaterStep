@@ -175,6 +175,30 @@ impl State {
         }
     }
 }
+
+// X11 clients that don't inherit GTK_THEME read Net/ThemeName instead.
+// Publish only to this compositor's XWayland, including on a lazy start.
+pub fn publish_theme(wm: &mut X11Wm, style: &crate::design::Style) {
+    let mut name = style.theme.clone();
+    if style.dark && !name.ends_with("-dark") {
+        let dark = format!("{name}-dark");
+        if name == "Adwaita"
+            || std::iter::once(gio::glib::user_data_dir().join("themes"))
+                .chain(std::iter::once(gio::glib::home_dir().join(".themes")))
+                .chain(
+                    gio::glib::system_data_dirs()
+                        .iter()
+                        .map(|p| p.join("themes")),
+                )
+                .any(|root| root.join(&dark).join("gtk-3.0/gtk.css").is_file())
+        {
+            name = dark;
+        }
+    }
+    if let Err(err) = wm.set_xsettings(std::iter::once(("Net/ThemeName".into(), name.into()))) {
+        eprintln!("X11 GTK theme: {err}");
+    }
+}
 // The XWM callback holds a loop handle. Explicit removal releases X11 sockets
 // before dropping the event loop, including early exits from the render loop.
 pub struct Server {
@@ -211,6 +235,7 @@ pub fn start(
             display_number,
         } => match X11Wm::start_wm(h.clone(), x11_socket, client.clone()) {
             Ok(mut wm) => {
+                publish_theme(&mut wm, &state.preferences.design.style);
                 let style = &crate::appearance::get().design.style;
                 if style.text_scale != 100 {
                     let points = f64::from(style.size * style.text_scale) / 100.;

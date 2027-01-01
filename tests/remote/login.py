@@ -122,9 +122,17 @@ def run(server, relay, root):
                 time.sleep(.6)
                 click(host, 475, 240)
                 time.sleep(.5)
-        args = ["/v:127.0.0.1:43389", "/u:laterstep", "/p:"+data[:20].decode(),
-                "/cert:fingerprint:sha256:"+data[20:].decode().lower(),
-                "/size:1280x800", "/f", "-clipboard", "/audio-mode:none", "/sec:nla", "-gfx"]
+        if settings and not manual and mode == "control":
+            # Exercise the exported endpoint and username. Supply the one-use
+            # credentials and pinned fingerprint only via the private pipe.
+            import runpy
+            profile = root / "LaterStep.rdp"
+            runpy.run_path("src/remote_page.py")["save_rdp_profile"](profile)
+            args = [str(profile)]
+        else:
+            args = ["/v:127.0.0.1:43389", "/u:laterstep", "/size:1280x800", "-clipboard"]
+        args += ["/p:"+data[:20].decode(), "/cert:fingerprint:sha256:"+data[20:].decode().lower(),
+                 "/f", "/audio-mode:none", "/sec:nla", "-gfx"]
         client = sp.Popen(["xfreerdp", "/args-from:stdin"], stdin=sp.PIPE,
                           stdout=sp.DEVNULL, stderr=sp.DEVNULL)
         try:

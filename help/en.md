@@ -363,26 +363,38 @@ Use Desktop Sharing to demonstrate a task or get help from another PC. Sign in t
 
 This page appears after you install a compatible session and the optional `laterstep-rdp` package and sign in again. Close private windows and notifications before sharing.
 
-## Prepare the connection
+## 1. Start SSH forwarding on the client
+
+The host is the PC sharing its screen. The client is the PC you connect from. Open **How to connect** on the host and expand the first step. Enter the host SSH account and address, for example `guest@192.0.2.3`. Choose **Copy command** and take the command to your client. This only copies text on the host. It does not run SSH or send anything to another PC.
 
 Check with the administrator that SSH is available on the host. Run the following on the client, replacing `user@host` with your SSH username and the host name.
 
 `ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -L 127.0.0.1:43389:127.0.0.1:43389 user@host`
 
-On first use, verify the SSH host key fingerprint with the administrator. Leave the terminal open. On the host, choose **Start listening** and initiate the connection within five minutes.
+On first use, verify the SSH host key fingerprint with the administrator. Leave the terminal open.
 
-## Connect from the client
+## 2. Prepare the client and start listening
+
+Before listening, expand the second step. Choose **Save .rdp for Windows…** and save a new file, for example `LaterStep.rdp`. Transfer it to the Windows PC using a trusted channel. It points to the local SSH tunnel and contains no password or certificate. You can reuse it. With Remmina, use the settings below directly.
+
+Choose **Start listening** on the host. Within five minutes, open the file on Windows or connect manually.
 
 - On Windows, press `Win + R` and run `mstsc /v:127.0.0.1:43389 /w:1280 /h:800 /prompt`.
 - In Remmina, select RDP, server `127.0.0.1:43389`, NLA security and 1280×800.
 
-Use the name `laterstep` and the one-time password shown on the host. Do not save credentials. Compare the certificate SHA-256 with both lines of the host fingerprint in order. If Windows does not show SHA-256, open View Certificate, export a new DER file and run `Get-FileHash -Algorithm SHA256 "$HOME\Downloads\rdp.cer"` in PowerShell, using the actual file path. Cancel if you cannot verify a match.
+Use the name `laterstep` and the one-time password shown on the host. Enter the five groups of four characters without spaces. Do not save credentials. Choose **Show connection details** on the host. Compare all 64 SHA-256 digits in groups of eight, row 1/2 followed by row 2/2. If Windows does not show SHA-256, open View Certificate, export a new DER file and run `(Get-FileHash -Algorithm SHA256 "$HOME\Downloads\rdp.cer").Hash -replace '(.{8})','$1 '` in PowerShell, using the actual file path. Cancel if you cannot verify a match. Never install the certificate or suppress future warnings.
 
-## Approve and stop on the host
+## 3. Approve and stop on the host
+
+With control enabled, the client can interact with app windows that fit entirely on the shared screen. Open the apps you need before sharing. The desktop context menu and the Control Center opened from the mixer are available only on the host.
+
+After verifying the certificate, check the **host** immediately, even if the client window is black. The desktop appears only after approval. If the prompt has expired, start listening again.
 
 Within 30 seconds of the prompt, press `Alt + Shift + Y` for viewing, `Alt + Shift + R` for control or `Esc` to deny. Choose **Stop listening and sharing** or press `Alt + Shift + S` on the host, then press `Ctrl + C` in the SSH terminal on the client. During remote control a local key or click also stops sharing.
 
-If refused, check the SSH tunnel and listening status. After listening ends, start again with a new password and certificate. Close the client window if the last frame stays visible after a network interruption.
+## If the connection ends
+
+The status above the buttons shows when listening or approval expires, authentication does not complete or a connection ends. If approval times out, reconnect and approve within 30 seconds. If authentication fails, verify the username, new password and certificate. If the client cannot connect, check the SSH tunnel and listening status. After listening ends, start again with a new password and certificate. Close the client window if the last frame stays visible after a network interruption.
 
 ## Before updating
 

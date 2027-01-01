@@ -9,6 +9,7 @@ static BOOL receive_bitmap(rdpContext *ctx, const BITMAP_UPDATE *update) {
     (void)ctx;
     assert(update->number==1);
     const BITMAP_DATA *r=update->rectangles;
+    if (!merge_tiles) assert(r->width<=48 && r->height<=48);
     assert(r->bitmapLength<=12*1024);
     assert(r->destRight<width && r->destBottom<height);
     assert(r->cbUncompressedSize==r->width*r->height*4);
@@ -23,6 +24,38 @@ static void compare_frame(void) {
         assert(!memcmp(decoded+i,source+i,3));
 }
 
+static void check_mode(UINT32 os, UINT64 first) {
+    merge_tiles=can_merge_tiles(depth,os);
+    tiles=0;
+    memset(source,0x33,sizeof(source));
+    compare_frame();
+    assert(tiles==first);
+    // The receiver missed the initial frame. A full resend must repair it
+    // even though the encoder's cache already matches the source.
+    memset(decoded,0,sizeof(decoded));
+    assert(paint_full(source,sizeof(source)));
+    assert(tiles==2*first);
+    compare_frame();
+    assert(tiles==2*first);
+    source[sizeof(source)-4]=1;
+    source[4*(width*49+95)]=2;
+    compare_frame();
+    assert(tiles==2*first+2);
+    // A detailed pattern forces a split even when all subtiles changed.
+    unsigned n=42;
+    for (unsigned i=0;i<sizeof(source);i++) {
+        n=1664525u*n+1013904223u;
+        source[i]=n>>24;
+    }
+    compare_frame();
+    if (merge_tiles) assert(tiles>3*first+2);
+    else assert(tiles==3*first+2);
+    memset(source,0x66,sizeof(source));
+    compare_frame();
+    free(previous);
+    previous=NULL;
+}
+
 int main(void) {
     rdpUpdate update={.BitmapUpdate=receive_bitmap};
     rdpContext ctx={.update=&update};
@@ -35,28 +68,12 @@ int main(void) {
     planar=freerdp_bitmap_planar_context_new(PLANAR_FORMAT_HEADER_NA|PLANAR_FORMAT_HEADER_RLE,144,96);
     decoder=freerdp_bitmap_planar_context_new(0,144,96);
     assert(planar && decoder);
-    memset(source,0x33,sizeof(source));
-    compare_frame();
-    assert(tiles==81);
-    compare_frame();
-    assert(tiles==81);
-    source[sizeof(source)-4]=1;
-    source[4*(width*49+95)]=2;
-    compare_frame();
-    assert(tiles==83);
-    // A detailed pattern forces a split even when all subtiles changed.
-    unsigned n=42;
-    for (unsigned i=0;i<sizeof(source);i++) {
-        n=1664525u*n+1013904223u;
-        source[i]=n>>24;
-    }
-    compare_frame();
-    assert(tiles>83+81);
-    memset(source,0x66,sizeof(source));
-    compare_frame();
-    free(previous);
+    assert(!can_merge_tiles(32,OSMAJORTYPE_UNSPECIFIED));
+    assert(!can_merge_tiles(24,OSMAJORTYPE_UNIX));
+    check_mode(OSMAJORTYPE_WINDOWS,459);
+    check_mode(OSMAJORTYPE_UNIX,81);
     freerdp_bitmap_planar_context_free(decoder);
     freerdp_bitmap_planar_context_free(planar);
-    puts("PASS planar round trip, idle, edge, sparse and dense updates");
+    puts("PASS small and merged Planar round trip, idle, edge, sparse and dense updates");
     return 0;
 }

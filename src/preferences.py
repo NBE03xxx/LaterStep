@@ -655,7 +655,7 @@ class Preferences:
         page.append(note)
         page.append(Gtk.Separator())
         page.append(label(tr("接続方法"), "heading"))
-        page.append(label(tr("SSH 転送先は 127.0.0.1:43389 です。接続元で証明書の SHA-256 を照合し、今回のパスワードを入力します。"), "detail"))
+        set_sharing = connection_guide(page)
         page.append(label(tr("Alt＋Shift＋F8 で待受を開始し、Alt＋Shift＋S で停止できます。"), "detail"))
         states = {
             "idle": ("停止中", "待受を開始すると、接続情報がこの PC に表示されます。"),
@@ -667,7 +667,20 @@ class Preferences:
             "view": ("閲覧のみ", "接続元ではマウスとキーボードを操作できません。"),
             "control": ("遠隔操作中", "この PC のキー操作やクリックでも停止できます。"),
         }
+        ended = {
+            "start_failed": ("待受を開始できません", "ほかの待受を終了し、共有用パッケージの導入を確認してください。"),
+            "wait_expired": ("待受期限切れ", "SSH 転送を確認し、もう一度待受を開始して5分以内に接続してください。"),
+            "auth_failed": ("認証・接続の未完了", "新しく待受を開始し、今回のパスワードと証明書を確認してください。"),
+            "approval_expired": ("許可期限切れ", "再度接続し、30秒以内にこの PC で許可してください。"),
+            "declined": ("共有を許可せず終了", "共有する場合は待受からやり直してください。"),
+            "disconnected": ("接続終了", "接続元の窓を閉じ、再接続時は SSH 転送を確認して待受からやり直してください。"),
+            "stopped": ("停止中", "待受・共有を停止しました。次回は新しい接続情報を使います。"),
+        }
+        states.update(ended)
+
         def send(cmd):
+            if cmd == "start":
+                set_sharing(True)
             if cmd != "status":
                 for b in buttons.values():
                     b.set_sensitive(False)
@@ -677,9 +690,10 @@ class Preferences:
             title, hint = states[state]
             indicator.set_text(tr(title))
             note.set_text(tr(hint))
-            stopped = state in ("idle", "busy")
+            stopped = state in ("idle", "busy") or state in ended
+            set_sharing(not stopped)
             buttons["start"].set_visible(stopped)
-            buttons["start"].set_sensitive(state == "idle")
+            buttons["start"].set_sensitive(stopped and state != "busy")
             buttons["details"].set_visible(state in ("waiting", "auth"))
             buttons["details"].set_sensitive(True)
             buttons["stop"].set_visible(not stopped)

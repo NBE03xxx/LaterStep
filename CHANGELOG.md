@@ -2,6 +2,14 @@
 
 [English](CHANGELOG.en.md)
 
+## 0.4.2（未公開）
+
+[リリースノート](docs/notes-0.4.2.md) · [導入ガイド](docs/install-0.4.2.md)
+
+- デスクトップ共有で SSH 転送、Windows 用の接続ファイルの保存、証明書の照合を順に案内します。今回限りのパスワードを4文字ずつ表示し、接続が終了した理由を案内します。
+- 許可待ちの案内を再表示し、Windows 標準クライアントで画面の一部が黒く残る現象を改善しました。
+- XWayland 上の GTK 3 のファイル選択画面に、利用可能なテーマに応じて外観モードを反映します。
+
 ## [0.4.1](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.1)（2027-01-01 日本時間）
 
 [リリースノート](docs/notes-0.4.1.md) · [導入ガイド](docs/install-0.4.1.md)

@@ -1,5 +1,6 @@
 // One authenticated peer per process. No filesystem or clipboard channels.
 #include <freerdp/freerdp.h>
+#include <freerdp/constants.h>
 #include <freerdp/peer.h>
 #include <freerdp/codec/color.h>
 #include <freerdp/codec/planar.h>
@@ -28,6 +29,7 @@ void paint_counts(UINT64 *counts) {
     counts[2]=encoded;
 }
 static UINT32 depth;
+static BOOL merge_tiles;
 static BITMAP_PLANAR_CONTEXT *planar;
 static BITMAP_INTERLEAVED_CONTEXT *interleaved;
 
@@ -141,13 +143,20 @@ static BOOL capabilities(freerdp_peer *p) {
 static BOOL connected(freerdp_peer *p) {
     return p->authenticated;
 }
+// The 144x96 Planar optimization is tested with Unix clients. Keep the
+// original 48x48 rectangles for mstsc and clients we cannot identify.
+static BOOL can_merge_tiles(UINT32 bpp, UINT32 os) {
+    return bpp==32 && os==OSMAJORTYPE_UNIX;
+}
 static BOOL activate(freerdp_peer *p) {
     if (!p->authenticated || active) return FALSE;
     depth=freerdp_settings_get_uint32(p->context->settings,FreeRDP_ColorDepth);
+    merge_tiles=can_merge_tiles(depth,freerdp_settings_get_uint32(p->context->settings,FreeRDP_OsMajorType));
     if (depth==32) {
         planar=freerdp_bitmap_planar_context_new(PLANAR_FORMAT_HEADER_NA|PLANAR_FORMAT_HEADER_RLE,144,96);
         if (!planar) return FALSE;
         trace("bitmap-planar");
+        trace(merge_tiles ? "bitmap-merged" : "bitmap-small");
     } else if (depth==24 || depth==16 || depth==15) {
         interleaved=bitmap_interleaved_context_new(TRUE);
         if (!interleaved) return FALSE;
@@ -326,15 +335,15 @@ static int rectangle(const BYTE *pixels, unsigned x, unsigned y, unsigned w, uns
     return peer->context->update->BitmapUpdate(peer->context,&batch) ? 1 : 0;
 }
 
-int paint(const BYTE *pixels, unsigned size) {
+static int paint_frame(const BYTE *pixels, unsigned size, BOOL full) {
     if (!active || size!=width*height*4) return 0;
     frames++;
-    unsigned bw=depth==32?144:48, bh=depth==32?96:48;
+    unsigned bw=merge_tiles?144:48, bh=merge_tiles?96:48;
     for (unsigned y=0;y<height;y+=bh) for (unsigned x=0;x<width;x+=bw) {
         unsigned w=MIN(bw,width-x), h=MIN(bh,height-y);
         unsigned dirty=0, count=0;
         for (unsigned j=0;j<h;j+=48) for (unsigned i=0;i<w;i+=48) {
-            if (changed(pixels,x+i,y+j,MIN(48,w-i),MIN(48,h-j))) dirty |= 1u<<count;
+            if (full || changed(pixels,x+i,y+j,MIN(48,w-i),MIN(48,h-j))) dirty |= 1u<<count;
             count++;
         }
         if (!dirty) continue;
@@ -352,4 +361,12 @@ int paint(const BYTE *pixels, unsigned size) {
     if (!previous) return 0;
     memcpy(previous,pixels,size);
     return 1;
+}
+
+int paint(const BYTE *pixels, unsigned size) {
+    return paint_frame(pixels,size,FALSE);
+}
+
+int paint_full(const BYTE *pixels, unsigned size) {
+    return paint_frame(pixels,size,TRUE);
 }

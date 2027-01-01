@@ -240,10 +240,19 @@ def session_stream(w, h):
     if not peer.paint(image, len(image)):
         raise RuntimeError("waiting screen unavailable")
     control.send(b"ASK")
-    deadline = time.monotonic() + 31
+    started_waiting = time.monotonic()
+    deadline = started_waiting + 31
+    # A client window can miss the first bitmap while it is being created.
+    # Repeat only the generated notice, without restarting the approval timer.
+    repeats = iter((1, 4))
+    redraw_at = started_waiting + next(repeats)
     while not select.select([control], [], [], .015)[0]:
         if time.monotonic() >= deadline or peer.service() != 1:
             return
+        if time.monotonic() >= redraw_at:
+            if not peer.paint_full(image, len(image)):
+                raise RuntimeError("waiting screen redraw failed")
+            redraw_at = started_waiting + next(repeats, float("inf"))
     data, fds, flags, _ = socket.recv_fds(control, 8, 2)
     if flags & (socket.MSG_CTRUNC | socket.MSG_TRUNC) or len(fds) not in (1, 2):
         raise RuntimeError("invalid grant")
@@ -317,7 +326,12 @@ def serve(tmp):
             raise RuntimeError("Start from an interactive terminal")
 # end preview only
         del password
-        conn = first_request(listener)
+        try:
+            conn = first_request(listener)
+        except TimeoutError:
+            if local:
+                raise SystemExit(20) from None
+            raise
         if local:
             control.send(b"AUTH")
         status("authenticating")

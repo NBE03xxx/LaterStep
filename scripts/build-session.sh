@@ -71,7 +71,7 @@ fi
 if [[ ${1:-} == --debian13 ]]; then version+=+deb13; fi
 out=target
 if [[ ${1:-} == --remote-dev ]]; then
-    version="0.4.1~dev${SOURCE_DATE_EPOCH}"
+    version="0.4.2~dev${SOURCE_DATE_EPOCH}"
     out=target/remote-dev
     mkdir -p "$out"
 fi
