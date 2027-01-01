@@ -1,6 +1,6 @@
-# リモートアクセス（0.4.0）
+# リモートアクセス（0.4.1）
 
-[English](remote-access.en.md) · [導入](install-0.4.0.md)
+[English](remote-access.en.md) · [導入](install-0.4.1.md)
 
 ## デスクトップ共有
 

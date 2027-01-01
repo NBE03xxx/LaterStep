@@ -2,7 +2,7 @@
 
 [日本語](CHANGELOG.md)
 
-## 0.4.1 (Unreleased)
+## [0.4.1](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.1) (2027-01-01 JST)
 
 [Release notes](docs/notes-0.4.1.en.md) · [Installation guide](docs/install-0.4.1.en.md)
 

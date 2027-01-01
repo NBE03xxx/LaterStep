@@ -1,6 +1,6 @@
-# LaterStep 0.4.1 (Unreleased)
+# LaterStep 0.4.1
 
-[日本語](notes-0.4.1.md) · [Changelog](../CHANGELOG.en.md) · [Installation guide](install-0.4.1.en.md)
+[日本語](notes-0.4.1.md) · [Changelog](../CHANGELOG.en.md) · [Installation guide](install-0.4.1.en.md) · [Release files](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.1) · 2027-01-01 JST
 
 ## A visible password field after waking
 
@@ -16,4 +16,4 @@ The square panel follows the Dock and Clip pin colors and fill. Classic uses gra
 
 ## Updating
 
-If you use only the desktop package on Ubuntu 26.04 LTS (amd64), [update from Desktop Settings](update.en.md) after release and sign in again. If you installed the optional Desktop Sharing package, [update both packages together](update.en.md#remote-access-packages).
+If you use only the desktop package on Ubuntu 26.04 LTS (amd64), [update from Desktop Settings](update.en.md) and sign in again. If you installed the optional Desktop Sharing package, [update both packages together](update.en.md#remote-access-packages).

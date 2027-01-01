@@ -2,13 +2,13 @@
 
 [日本語](rebuild.md)
 
-[0.4.0 installation](install-0.4.0.en.md)
+[0.4.1 installation](install-0.4.1.en.md)
 
 For the 0.4.0 and 0.4.1 kits, install `libeis-dev libei-dev freerdp3-dev libwinpr3-dev` as well. The kit includes build.rs, src/eis.c, preview/rdp.c and preview/server.py. After extracting the kit and setting CARGO_HOME as below, run `bash scripts/build-rdp-package.sh --candidate` to rebuild both Ubuntu packages under target. Building the packages also needs the Ubuntu mate-polkit deb. Set MATE_DEB to its absolute path for an offline build. The helper uses system libraries and ships FreeRDP NOTICE and Apache-2.0.
 
 [Debian 13 rebuild test](rebuild-debian.en.md)
 
-This kit rebuilds the LaterStep executable for Ubuntu 26.04 amd64. The independent MATE authentication agent has separate source files. [Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), [0.2.2](install-0.2.2.en.md), [0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), [0.3.0](install-0.3.0.en.md), [0.3.1](install-0.3.1.en.md), [0.3.2](install-0.3.2.en.md), [0.3.3](install-0.3.3.en.md), [0.3.4](install-0.3.4.en.md), or [0.4.0](install-0.4.0.en.md), [0.4.1 (unreleased)](install-0.4.1.en.md) first.
+This kit rebuilds the LaterStep executable for Ubuntu 26.04 amd64. The independent MATE authentication agent has separate source files. [Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), [0.2.2](install-0.2.2.en.md), [0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), [0.3.0](install-0.3.0.en.md), [0.3.1](install-0.3.1.en.md), [0.3.2](install-0.3.2.en.md), [0.3.3](install-0.3.3.en.md), [0.3.4](install-0.3.4.en.md), [0.4.0](install-0.4.0.en.md), or [0.4.1](install-0.4.1.en.md) first.
 
 ## Preparation
 

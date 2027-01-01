@@ -18,7 +18,7 @@ LaterStep は、Window Maker の操作感を取り入れた軽量な Wayland デ
 
 ## はじめる
 
-Ubuntu 26.04 LTS（amd64）では、[0.4.0 の署名を確認し、deb またはソースからインストール](docs/install-0.4.0.md)します。ログイン画面（GDM）で自分の名前を選び、右下の歯車から **LaterStep** を選びます。
+Ubuntu 26.04 LTS（amd64）では、[0.4.1 の署名を確認し、deb またはソースからインストール](docs/install-0.4.1.md)します。ログイン画面（GDM）で自分の名前を選び、右下の歯車から **LaterStep** を選びます。
 
 [Debian 13 で試す（試験サポート）](docs/install-debian.md)
 
@@ -26,4 +26,4 @@ Ubuntu 26.04 LTS（amd64）では、[0.4.0 の署名を確認し、deb または
 
 任意の追加パッケージで利用できる[デスクトップ共有](docs/remote-access.md)では、接続先で毎回許可を受けて、ログイン中の画面を見たり操作を手伝ったりできます。0.5.0 以降は遠隔起動とリモートログインを目指します。
 
-[MIT ライセンス](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [リリースノート](docs/notes-0.4.0.md) · [変更履歴](CHANGELOG.md) · [画像の出典](docs/images/README.md) · [開発資料](docs/development.md)
+[MIT ライセンス](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [リリースノート](docs/notes-0.4.1.md) · [変更履歴](CHANGELOG.md) · [画像の出典](docs/images/README.md) · [開発資料](docs/development.md)
