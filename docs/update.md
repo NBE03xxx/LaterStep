@@ -2,11 +2,13 @@
 
 [English](update.en.md) · [導入と削除](gdm.md) · [設定の復元対象](session.md#設定の退避と復元) · [Debian 13 で試す](install-debian.md)
 
-[0.4.4 の導入案内](install-0.4.4.md) · [0.4.5（未公開）](install-0.4.5.md)
+[0.4.5 の導入案内](install-0.4.5.md)
 
 作業を保存し、設定の復元予約を済ませてください。
 
 ## デスクトップ設定で更新する（0.2.4 以降）
+
+**0.4.4 以前でリモートアクセスを導入済みの場合**は、0.4.5 への移行に[端末での同時更新](#端末から操作する場合)を使います。0.4.5 にログインすると、設定画面で両方を管理できます。
 
 0.2.3 からの初回更新には次の端末手順を使います。0.2.9 までの設定画面で更新できるのは 0.2 系の正式版です。通信に失敗した場合は再接続後に手動で確認してください。自動確認でパッケージの取得や管理者認証は行いません。
 
@@ -43,7 +45,7 @@ python3 -I ~/new/LaterStep/scripts/session-update.py live ~/old ~/new --check-on
 
 ## LaterStep を使いながら更新する
 
-同じ系列の新しい配布用 deb に更新できます。導入済みの版の deb、`SHA256SUMS`、`SHA256SUMS.sig`、`laterstep-release.pub` を `~/old` に、更新先の配布物一式を `~/new` に用意します。作業前に更新先の導入ガイド（[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)、[0.3.2](install-0.3.2.md)、[0.3.3](install-0.3.3.md)、[0.3.4](install-0.3.4.md)、[0.4.0](install-0.4.0.md)、[0.4.1](install-0.4.1.md)、[0.4.2](install-0.4.2.md)、[0.4.3](install-0.4.3.md)、[0.4.4](install-0.4.4.md)）で署名とファイルを確認してください。
+同じ系列の新しい配布用 deb に更新できます。導入済みの版の deb、`SHA256SUMS`、`SHA256SUMS.sig`、`laterstep-release.pub` を `~/old` に、更新先の配布物一式を `~/new` に用意します。作業前に更新先の導入ガイド（[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)、[0.3.2](install-0.3.2.md)、[0.3.3](install-0.3.3.md)、[0.3.4](install-0.3.4.md)、[0.4.0](install-0.4.0.md)、[0.4.1](install-0.4.1.md)、[0.4.2](install-0.4.2.md)、[0.4.3](install-0.4.3.md)、[0.4.4](install-0.4.4.md)、[0.4.5](install-0.4.5.md)）で署名とファイルを確認してください。
 
 **0.2.2 以前から初めて更新する場合**は、更新先の検証済みソースを展開し、その中のツールを使います。以下は一般ユーザーで実行してください。最初の事前確認が成功した場合だけ、最後の行で更新に進みます。
 
@@ -76,7 +78,7 @@ laterstep-update live ~/old ~/new --check-only &&
 
 旧版の `target` にある `laterstep-session.deb` と `laterstep-session.deb.sha256` を残してください。例では旧版のソースを `~/LaterStep-old` とします。**同じ場所でビルドすると旧版を上書きします。** 旧版のファイルがなければ、この手順で元のパッケージに戻せません。
 
-更新先の版（[0.2.0](install-0.2.0.md)、[0.2.1](install-0.2.1.md)、[0.2.2](install-0.2.2.md)、[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)、[0.3.2](install-0.3.2.md)、[0.3.3](install-0.3.3.md)、[0.3.4](install-0.3.4.md)、[0.4.0](install-0.4.0.md)、[0.4.1](install-0.4.1.md)、[0.4.2](install-0.4.2.md)、[0.4.3](install-0.4.3.md)、[0.4.4](install-0.4.4.md)）の署名とファイルを確認し、次のどちらか一方で新版を用意します。
+更新先の版（[0.2.0](install-0.2.0.md)、[0.2.1](install-0.2.1.md)、[0.2.2](install-0.2.2.md)、[0.2.3](install-0.2.3.md)、[0.2.4](install-0.2.4.md)、[0.2.5](install-0.2.5.md)、[0.2.6](install-0.2.6.md)、[0.2.7](install-0.2.7.md)、[0.2.8](install-0.2.8.md)、[0.2.9](install-0.2.9.md)、[0.2.10](install-0.2.10.md)、[0.3.0](install-0.3.0.md)、[0.3.1](install-0.3.1.md)、[0.3.2](install-0.3.2.md)、[0.3.3](install-0.3.3.md)、[0.3.4](install-0.3.4.md)、[0.4.0](install-0.4.0.md)、[0.4.1](install-0.4.1.md)、[0.4.2](install-0.4.2.md)、[0.4.3](install-0.4.3.md)、[0.4.4](install-0.4.4.md)、[0.4.5](install-0.4.5.md)）の署名とファイルを確認し、次のどちらか一方で新版を用意します。
 
 ### 配布用 deb を使う場合
 
@@ -149,7 +151,7 @@ python3 -I scripts/session-update.py restore "$HOME/LaterStep-rollback" --confir
 
 ## リモートアクセスの管理
 
-### 設定画面から操作する場合（0.4.5 開発版）
+### 設定画面から操作する場合（0.4.5 以降）
 
 0.4.4 以前では下の端末手順を使います。以下は Ubuntu 26.04 amd64 の通常ログイン用です。作業を保存し、待受と共有を停止して、現地の「デスクトップ設定 → その他 → リモートアクセス」を開きます。
 

@@ -1,12 +1,12 @@
-# Remote Access (0.4.4)
+# Remote Access (0.4.5)
 
-[日本語](remote-access.md) · [Installing 0.4.4](install-0.4.4.en.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md) · [0.4.5 (unreleased)](install-0.4.5.en.md)
+[日本語](remote-access.md) · [Installing 0.4.5](install-0.4.5.en.md) · [Installing 0.4.4](install-0.4.4.en.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md)
 
 ## Desktop Sharing
 
 Use Desktop Sharing to demonstrate a task or get help from another PC. Sign in to LaterStep on the host and open **Desktop Settings → Other → Remote Access**. Under **Desktop Sharing**, you can share your entire screen with one person. You approve each connection on the host.
 
-On 0.4.4 and earlier, this page appears only after installing the matching add-on and signing back in. On 0.4.5 (unreleased), use this page to add it, then sign back in. Close private windows and notifications before sharing.
+On 0.4.5, select **Install…** on the host if the package is missing, authenticate as an administrator and sign out and back in. Listening stays off until you start it. On 0.4.4 and earlier, this page appears after you [install the package in a terminal](update.en.md#terminal-instructions) and sign back in. Close private windows and notifications before sharing.
 
 ## 1. Start SSH forwarding on the client
 
@@ -55,18 +55,24 @@ Choose **Stop listening and sharing** or press `Alt + Shift + S` on the host, th
 
 The status above the buttons shows when listening or approval expires, authentication does not complete or a connection ends. If approval times out, reconnect and approve within 30 seconds. If authentication fails, verify the username, new password and certificate. If the client cannot connect, check the SSH tunnel and listening status. After listening ends, start again with a new password and certificate.
 
-### Stopping sharing and clearing the last image (0.4.4)
+### Stopping sharing and clearing the last image (0.4.4 and later)
 
 When the host locks or sleeps, sharing stops. Unlocking does not restart it. To reconnect, start listening again and approve the new connection on the host.
 
-With both packages at 0.4.4, the host tries to replace the last image with a solid dark gray screen before disconnecting. If the network drops first, the previous image may remain visible. Close the client window before leaving the device.
+With both packages at 0.4.4 or later, the host tries to replace the last image with a solid dark gray screen before disconnecting. If the network drops first, the previous image may remain visible. Close the client window before leaving the device.
 
 - In Windows Remote Desktop Connection, the last frame may remain visible behind the disconnection dialog. Select **OK** and make sure the session window closes.
 - Remmina may show a reconnection message on a black screen. Close the session window when you are finished. To skip retries, turn off automatic reconnection in the connection profile.
 
 ## Before updating
 
-Stop sharing and listening. If Remote Access is installed, sign out of LaterStep, sign in to Ubuntu and [update both packages together](update.en.md#remote-access-packages). If you only installed the desktop, use About LaterStep as usual. Once you are running 0.4.5, you can update both packages in Desktop Settings.
+Stop sharing and listening. Choose the steps for your installed version and packages.
+
+- **Desktop only** — Use **Other → About LaterStep**.
+- **Remote Access installed on 0.4.4 or earlier** — Sign out of LaterStep and [update both packages in Ubuntu](update.en.md#terminal-instructions).
+- **Remote Access installed on 0.4.5 or later** — In **Remote Access**, select **Check for updates → Update both…**.
+
+Sign out and back in after the update.
 
 Use one display and stop sharing before putting the host to sleep. Sharing with multiple displays is still under review. This version requires local approval and cannot sign in remotely.
 

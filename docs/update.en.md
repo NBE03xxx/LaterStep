@@ -2,11 +2,13 @@
 
 [日本語](update.md) · [Installation and removal](gdm.en.md) · [Debian 13 trial](install-debian.en.md)
 
-[0.4.4 installation](install-0.4.4.en.md) · [0.4.5 (unreleased)](install-0.4.5.en.md)
+[0.4.5 installation](install-0.4.5.en.md)
 
 Save your work and finish or cancel pending restores.
 
 ## Update from Desktop Settings (0.2.4 and later)
+
+**If you have Remote Access installed on 0.4.4 or earlier**, [update both packages in a terminal](#terminal-instructions) to move to 0.4.5. You can manage both packages in Desktop Settings after signing in to 0.4.5.
 
 Use the terminal instructions below for the first upgrade from 0.2.3. Through 0.2.9, Desktop Settings supports only stable 0.2.x packages. If offline, check manually after reconnecting. Automatic checks never download packages or request administrator authentication.
 
@@ -43,7 +45,7 @@ When using the installed 0.2.10 command to change series, also append `--confirm
 
 ## Upgrade while using LaterStep
 
-Use the distribution deb for your installed version and a newer release in the same series. Put the old deb, `SHA256SUMS`, `SHA256SUMS.sig` and `laterstep-release.pub` in `~/old`. Save all files for the new release in `~/new` and verify them using the guide for your destination version ([0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), [0.3.0](install-0.3.0.en.md), [0.3.1](install-0.3.1.en.md), [0.3.2](install-0.3.2.en.md), [0.3.3](install-0.3.3.en.md), [0.3.4](install-0.3.4.en.md), [0.4.0](install-0.4.0.en.md), [0.4.1](install-0.4.1.en.md), [0.4.2](install-0.4.2.en.md), [0.4.3](install-0.4.3.en.md), or [0.4.4](install-0.4.4.en.md)).
+Use the distribution deb for your installed version and a newer release in the same series. Put the old deb, `SHA256SUMS`, `SHA256SUMS.sig` and `laterstep-release.pub` in `~/old`. Save all files for the new release in `~/new` and verify them using the guide for your destination version ([0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), [0.3.0](install-0.3.0.en.md), [0.3.1](install-0.3.1.en.md), [0.3.2](install-0.3.2.en.md), [0.3.3](install-0.3.3.en.md), [0.3.4](install-0.3.4.en.md), [0.4.0](install-0.4.0.en.md), [0.4.1](install-0.4.1.en.md), [0.4.2](install-0.4.2.en.md), [0.4.3](install-0.4.3.en.md), [0.4.4](install-0.4.4.en.md), or [0.4.5](install-0.4.5.en.md)).
 
 **For your first upgrade from 0.2.2 or earlier**, extract the verified source archive for the new version and use the included tool. Run the commands as a regular user. The final line starts the upgrade only if the preflight check succeeds.
 
@@ -76,7 +78,7 @@ Sign in to Ubuntu as the same user.
 
 Keep `laterstep-session.deb` and `laterstep-session.deb.sha256` in the previous build’s `target` directory. This guide assumes the old source is in `~/LaterStep-old`. **Building in the same directory overwrites the old package.** Without these files you cannot roll back using this procedure.
 
-[Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), [0.2.2](install-0.2.2.en.md), [0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), [0.3.0](install-0.3.0.en.md), [0.3.1](install-0.3.1.en.md), [0.3.2](install-0.3.2.en.md), [0.3.3](install-0.3.3.en.md), [0.3.4](install-0.3.4.en.md), [0.4.0](install-0.4.0.en.md), [0.4.1](install-0.4.1.en.md), [0.4.2](install-0.4.2.en.md), [0.4.3](install-0.4.3.en.md), or [0.4.4](install-0.4.4.en.md), then choose **one** of the following methods.
+[Verify 0.2.0](install-0.2.0.en.md), [0.2.1](install-0.2.1.en.md), [0.2.2](install-0.2.2.en.md), [0.2.3](install-0.2.3.en.md), [0.2.4](install-0.2.4.en.md), [0.2.5](install-0.2.5.en.md), [0.2.6](install-0.2.6.en.md), [0.2.7](install-0.2.7.en.md), [0.2.8](install-0.2.8.en.md), [0.2.9](install-0.2.9.en.md), [0.2.10](install-0.2.10.en.md), [0.3.0](install-0.3.0.en.md), [0.3.1](install-0.3.1.en.md), [0.3.2](install-0.3.2.en.md), [0.3.3](install-0.3.3.en.md), [0.3.4](install-0.3.4.en.md), [0.4.0](install-0.4.0.en.md), [0.4.1](install-0.4.1.en.md), [0.4.2](install-0.4.2.en.md), [0.4.3](install-0.4.3.en.md), [0.4.4](install-0.4.4.en.md), or [0.4.5](install-0.4.5.en.md), then choose **one** of the following methods.
 
 ### Use the prebuilt deb
 
@@ -149,7 +151,7 @@ LaterStep saves the settings it replaces. To undo the restore, open Desktop Sett
 
 ## Remote Access packages
 
-### Desktop Settings (0.4.5 development build)
+### Desktop Settings (0.4.5 and later)
 
 On 0.4.4 and earlier use the terminal instructions below. In a normal Ubuntu 26.04 amd64 session, save your work, stop listening and sharing, and open **Desktop Settings → Other → Remote Access** on the local PC.
 

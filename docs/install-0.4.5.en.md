@@ -1,6 +1,6 @@
 # Installing LaterStep 0.4.5
 
-**Unreleased.** After publication, users of 0.4.0 through 0.4.4 with only the desktop package can update the desktop in [Desktop Settings](update.en.md). If you have installed `laterstep-rdp`, stop listening and sharing, sign out of LaterStep and [update both packages together](update.en.md#remote-access-packages) from Ubuntu.
+If you use 0.4.0 through 0.4.4 with only the desktop package, update in [Desktop Settings](update.en.md). **If you already have `laterstep-rdp` installed**, stop sharing and listening, sign out of LaterStep and [update both packages in Ubuntu](update.en.md#terminal-instructions). You can manage the optional package in Desktop Settings once you sign in to 0.4.5.
 
 [日本語](install-0.4.5.md) · [Release notes](notes-0.4.5.en.md)
 
@@ -12,7 +12,7 @@ For Debian 13, use the [experimental Debian guide](install-debian.en.md).
 
 ## Verify the download
 
-After release, save the ten files below from **Assets** for v0.4.5 on the [releases page](https://github.com/NBE03xxx/LaterStep/releases). Use a new folder. Skip the automatic source archives.
+Save the ten files below from **Assets** for v0.4.5 on the [releases page](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.5). Use a new folder. Skip the automatic source archives.
 
 - `LaterStep.tar.gz`
 - `laterstep-session_0.4.5_amd64.deb`
@@ -85,4 +85,4 @@ Use `LaterStep-rebuild.tar.xz` and the [rebuild instructions](rebuild.en.md) to 
 
 Desktop Sharing requires someone to sign in to LaterStep on the host and approve each connection. Remote login is a goal for 0.5.0 and later.
 
-After signing in to LaterStep 0.4.5, open **Desktop Settings → Other → Remote Access → Install…**. Authenticate on the host and sign out and back in. Listening stays off until you start it. See [package management](update.en.md#remote-access-packages) if dependencies are missing. An SSH connection is also required. See [Windows and Remmina instructions](remote-access.en.md).
+After signing in to LaterStep 0.4.5, open **Desktop Settings → Other → Remote Access → Install…**. Authenticate on the host and sign out and back in. Listening stays off until you start it. See [package management](update.en.md#terminal-instructions) if dependencies are missing. An SSH connection is also required. See [Windows and Remmina instructions](remote-access.en.md).
