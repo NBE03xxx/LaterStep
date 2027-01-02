@@ -1,7 +1,5 @@
 # LaterStep 0.4.6 の導入
 
-**未公開です。** 公開後に次の手順を使ってください。
-
 作業を保存し、待受と共有を停止します。0.4.5 で `laterstep-rdp` を導入済みなら、「デスクトップ設定 → その他 → リモートアクセス」から[本体とまとめて更新](update.md)できます。0.4 系の本体だけをお使いの場合は「LaterStep について」から更新します。更新後はログインし直してください。
 
 **0.4.0〜0.4.4 で追加パッケージを導入済みの場合**は、LaterStep からログアウトし、[Ubuntu から両方をまとめて更新](update.md#端末から操作する場合)してください。
@@ -16,7 +14,7 @@ Debian 13 では[試験サポートの手順](install-debian.md)を使ってく�
 
 ## 署名とファイルの確認
 
-[配布ページ](https://github.com/NBE03xxx/LaterStep/releases)で v0.4.6 の**Assets** から以下の10点を新しいフォルダーに保存します。自動生成されたソース2点は使いません。
+[v0.4.6 の配布ページ](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.6)の **Assets** から以下の10点を新しいフォルダーに保存します。自動生成されたソース2点は使いません。
 
 - `LaterStep.tar.gz`
 - `laterstep-session_0.4.6_amd64.deb`

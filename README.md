@@ -18,12 +18,12 @@ LaterStep は、Window Maker の操作感を取り入れた軽量な Wayland デ
 
 ## はじめる
 
-Ubuntu 26.04 LTS（amd64）では、[0.4.5 の署名を確認し、deb またはソースからインストール](docs/install-0.4.5.md)します。ログイン画面（GDM）で自分の名前を選び、右下の歯車から **LaterStep** を選びます。
+Ubuntu 26.04 LTS（amd64）では、[0.4.6 の署名を確認し、deb またはソースからインストール](docs/install-0.4.6.md)します。ログイン画面（GDM）で自分の名前を選び、右下の歯車から **LaterStep** を選びます。
 
 [Debian 13 で試す（試験サポート）](docs/install-debian.md)
 
 ## リモートアクセス
 
-Ubuntu 版 0.4.5 では、**デスクトップ設定 → その他 → リモートアクセス** で[追加パッケージを管理](docs/update.md#リモートアクセスの管理)できます。導入後に再ログインし、[デスクトップ共有](docs/remote-access.md)の待受を開始します。接続先で毎回許可を受けて、ログイン中の画面を閲覧したり、アプリを起動・操作したりできます。遠隔起動とリモートログインは 0.5.0 以降の目標です。
+Ubuntu 版では、**デスクトップ設定 → その他 → リモートアクセス** で[追加パッケージを管理](docs/update.md#リモートアクセスの管理)できます。導入後にログインし直し、[デスクトップ共有](docs/remote-access.md)で画質を選んで待受を開始します。接続先で毎回許可を受けて、ログイン中の画面を閲覧したり、アプリを起動・操作したりできます。遠隔起動とリモートログインは 0.5.0 以降の目標です。
 
-[MIT ライセンス](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [リリースノート](docs/notes-0.4.5.md) · [変更履歴](CHANGELOG.md) · [画像の出典](docs/images/README.md) · [開発資料](docs/development.md)
+[MIT ライセンス](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [リリースノート](docs/notes-0.4.6.md) · [変更履歴](CHANGELOG.md) · [画像の出典](docs/images/README.md) · [開発資料](docs/development.md)
