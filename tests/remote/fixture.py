@@ -13,7 +13,18 @@ window.set_child(label)
 provider=Gtk.CssProvider()
 provider.load_from_data(b"window {background:#336699;color:white;font-size:28px;} window.click {background:#cc6633;} window.key {background:#338855;}")
 Gtk.StyleContext.add_provider_for_display(window.get_display(),provider,600)
-def click(*args):
+def click(gesture, count, x, y):
+    if os.getenv("LS_QUALITY_CHECK") == "1":
+        # Only the synthetic fullscreen target is active in this test.
+        active = window.has_css_class("click")
+        portion = .75 if active else .25
+        if (abs(x - window.get_width()*portion) > 3 or
+                abs(y - window.get_height()*portion) > 3):
+            print("pointer outside test target", flush=True)
+            return
+        if active:
+            window.remove_css_class("click")
+            return
     window.add_css_class("click")
     print("fixture=click",flush=True)
 def key(ctrl,value,code,state):

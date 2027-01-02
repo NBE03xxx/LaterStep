@@ -198,10 +198,42 @@ fn edit_file(path: &Path, change: impl FnOnce(&KeyFile)) -> outputs::Result<()> 
     Ok(())
 }
 
+#[cfg(feature = "remote-session")]
+fn save_quality(path: &Path, name: &str) -> outputs::Result<usize> {
+    let index = crate::remote_session::quality_index(name).ok_or("unknown quality")?;
+    edit_file(path, |file| {
+        file.set_string("RemoteAccess", "Quality", name)
+    })?;
+    Ok(index)
+}
+
+#[cfg(feature = "remote-session")]
+#[test]
+fn quality_preserves_other_settings() {
+    use crate::remote_session::{read_quality, STANDARD};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("appearance.ini");
+    assert_eq!(read_quality(&path), STANDARD);
+    std::fs::write(
+        &path,
+        "[Appearance]\nName=Test\n[RemoteAccess]\nQuality=unknown\n",
+    )
+    .unwrap();
+    assert_eq!(read_quality(&path), STANDARD);
+    for (i, key) in ["light", "standard", "high", "native"].iter().enumerate() {
+        assert_eq!(save_quality(&path, key).unwrap(), i);
+        assert_eq!(read_quality(&path), i);
+    }
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(saved.contains("Name=Test"));
+    assert!(save_quality(&path, "unknown").is_err());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), saved);
+}
+
 type DialogPipe = std::sync::Mutex<std::process::ChildStdin>;
 enum Event {
     #[cfg(feature = "remote-session")]
-    Remote(String, std::sync::mpsc::Sender<&'static str>),
+    Remote(String, std::sync::mpsc::Sender<String>),
     Update(String),
     Pipe(std::sync::Weak<DialogPipe>),
     Session(Option<u32>),
@@ -244,7 +276,7 @@ impl State {
                         app.cast.managing = true;
                     }
                     if reply
-                        .send(if ready { "managed" } else { "blocked" })
+                        .send(if ready { "managed" } else { "blocked" }.into())
                         .is_err()
                         && ready
                     {
@@ -260,10 +292,22 @@ impl State {
                         "start" => app.start_session_rdp(),
                         "stop" if app.cast.session.is_some() => app.stop_cast("settings"),
                         "details" => app.show_rdp_details(true),
+                        command if app.rdp_state() == "idle" => {
+                            if let Some(name) = command.strip_prefix("quality ") {
+                                let path = crate::equipment::path("appearance.ini");
+                                match save_quality(&path, name) {
+                                    Ok(index) => app.cast.quality = index,
+                                    Err(_) => app.local_notice(
+                                        "LaterStep RDP",
+                                        "画質を保存できませんでした。",
+                                    ),
+                                }
+                            }
+                        }
                         _ => (),
                     }
                 }
-                let _ = reply.send(app.rdp_settings_state());
+                let _ = reply.send(app.rdp_settings_reply());
             }
             channel::Event::Msg(Event::Update(version)) => app.update_notice(&version),
             channel::Event::Msg(Event::Pipe(pipe)) => app.preferences.pipe = pipe,

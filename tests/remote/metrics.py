@@ -12,14 +12,16 @@ def listening():
             if s.status == psutil.CONN_LISTEN and s.laddr.port == 43389]
 
 
-def counters(path):
+def counters(path=None):
     output = subprocess.check_output(
         ["ss", "-Htin", "state", "established", "sport", "=", ":43389"], text=True)
     counts = re.findall(r"\bbytes_sent:(\d+)", output)
     assert len(counts) == 1
     retries = re.findall(r"\bbytes_retrans:(\d+)", output)
-    return [int(counts[0]), int(retries[0]) if retries else 0,
-            *map(int, Path(path + ".counts").read_text().split())]
+    result = [int(counts[0]), int(retries[0]) if retries else 0]
+    if path:
+        result.extend(map(int, Path(path + ".counts").read_text().split()))
+    return result
 
 
 def sample(server, client, stage, screen, seconds=10, path=None):

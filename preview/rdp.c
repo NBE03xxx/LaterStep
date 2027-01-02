@@ -45,6 +45,7 @@ void paint_counts(UINT64 *counts) {
 }
 static UINT32 depth;
 static BOOL merge_tiles;
+static BOOL output_paused, redraw_pending;
 static BITMAP_PLANAR_CONTEXT *planar;
 static BITMAP_INTERLEAVED_CONTEXT *interleaved;
 
@@ -163,8 +164,39 @@ static BOOL connected(freerdp_peer *p) {
 static BOOL can_merge_tiles(UINT32 bpp, UINT32 os) {
     return bpp==32 && os==OSMAJORTYPE_UNIX;
 }
+
+// FreeRDP 3.33.1 initializes SuppressOutput with a client-side sender.
+// Consume the request here. Echoing it sends a client PDU back to mstsc.
+static BOOL suppress_output(rdpContext *ctx, BYTE allow, const RECTANGLE_16 *area) {
+    (void)ctx;
+    (void)area;
+    if (!active || stopping) return TRUE;
+    output_paused=!allow;
+    redraw_pending=allow!=0;
+    trace(allow ? "output-resumed" : "output-paused");
+    return TRUE;
+}
+
+// Coalesce refresh requests until the next frame. Never replay cached
+// desktop pixels from a callback, especially during approval or shutdown.
+static BOOL refresh_rect(rdpContext *ctx, BYTE count, const RECTANGLE_16 *areas) {
+    (void)ctx;
+    (void)areas;
+    if (active && !stopping && !output_paused && count && !redraw_pending) {
+        redraw_pending=TRUE;
+        trace("refresh-requested");
+    }
+    return TRUE;
+}
+
+int needs_redraw(void) {
+    return active && !stopping && !output_paused && redraw_pending;
+}
+
 static BOOL activate(freerdp_peer *p) {
     if (!p->authenticated || active) return FALSE;
+    p->context->update->SuppressOutput=suppress_output;
+    p->context->update->RefreshRect=refresh_rect;
     depth=freerdp_settings_get_uint32(p->context->settings,FreeRDP_ColorDepth);
     merge_tiles=can_merge_tiles(depth,freerdp_settings_get_uint32(p->context->settings,FreeRDP_OsMajorType));
     if (depth==32) {
@@ -214,6 +246,10 @@ static BOOL key(rdpInput *in, UINT16 flags, UINT8 sc) {
     }
     return TRUE;
 }
+// Both end pixels must remain reachable, including on a scaled desktop.
+static double pointer_axis(unsigned x, unsigned video, unsigned logical) {
+    return video<=1 || logical<=1 ? 0.0 : (double)x*(logical-1)/(video-1);
+}
 static BOOL pointer(rdpInput *in, UINT16 f, UINT16 x, UINT16 y) {
     (void)in;
     if (stopping || !active || !pos || !buttons || !wheel) return TRUE;
@@ -224,7 +260,7 @@ static BOOL pointer(rdpInput *in, UINT16 f, UINT16 x, UINT16 y) {
         return TRUE;
     }
     if (x >= width || y >= height) return TRUE;
-    ei_device_pointer_motion_absolute(pos,(double)x*logical_w/width,(double)y*logical_h/height);
+    ei_device_pointer_motion_absolute(pos,pointer_axis(x,width,logical_w),pointer_axis(y,height,logical_h));
     ei_device_frame(pos,ei_now(sender));
     unsigned b=(f & PTR_FLAGS_BUTTON1)?BTN_LEFT:(f & PTR_FLAGS_BUTTON2)?BTN_RIGHT:
                (f & PTR_FLAGS_BUTTON3)?BTN_MIDDLE:0;
@@ -286,7 +322,12 @@ int bind_input(int fd, unsigned w, unsigned h) {
     return sender && ei_setup_backend_fd(sender,fd)==0;
 }
 int service(void) {
-    if (stopping || !peer->CheckFileDescriptor(peer) || stopping) return -1;
+    if (stopping) return -1;
+    if (!peer->CheckFileDescriptor(peer)) {
+        if (active && !stopping) trace("transport-ended");
+        return -1;
+    }
+    if (stopping) return -1;
     if (sender) {
         ei_dispatch(sender);
         struct ei_event *e;
@@ -355,6 +396,9 @@ enum paint_mode { DELTA_FRAME, FULL_FRAME, STOP_FRAME };
 
 static int paint_frame(const BYTE *pixels, unsigned size, enum paint_mode mode) {
     if (!active || size!=width*height*4 || (stopping && mode!=STOP_FRAME)) return 0;
+    // Keep draining the video pipe and servicing control messages while hidden.
+    if (output_paused) return 1;
+    if (redraw_pending && mode==DELTA_FRAME) mode=FULL_FRAME;
     frames++;
     unsigned bw=merge_tiles?144:48, bh=merge_tiles?96:48;
     for (unsigned y=0;y<height;y+=bh) for (unsigned x=0;x<width;x+=bw) {
@@ -381,6 +425,10 @@ static int paint_frame(const BYTE *pixels, unsigned size, enum paint_mode mode) 
     if (!previous) previous=malloc(size);
     if (!previous) return 0;
     memcpy(previous,pixels,size);
+    if (redraw_pending) {
+        redraw_pending=FALSE;
+        trace("output-redrawn");
+    }
     return 1;
 }
 
@@ -394,6 +442,11 @@ int paint_full(const BYTE *pixels, unsigned size) {
 
 int finish_stream(void) {
     if (!stopping || !active || !previous) return 0;
+    if (output_paused) {
+        active=FALSE;
+        trace("stop-while-paused");
+        return 0;
+    }
     // Replace every tile, including edges, independently of the delta cache.
     // The generated BGRX pixels never come from the desktop or lock screen.
     unsigned size=width*height*4;

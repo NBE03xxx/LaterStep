@@ -49,7 +49,8 @@ fn only_idle_rdp_repeats_are_throttled() {
 }
 
 impl Stream {
-    fn start(width: i32, height: i32, rdp: bool, private: bool) -> Result<Self> {
+    fn start(width: i32, height: i32, rdp: bool, target: Option<(i32, i32)>) -> Result<Self> {
+        let private = target.is_some();
         // Bound both the readback and the parser's frame size.
         if width <= 0 || height <= 0 || i64::from(width) * i64::from(height) > 4096 * 2160 {
             return Err("unsupported sharing resolution".into());
@@ -75,7 +76,7 @@ impl Stream {
             "framerate=10/1",
             "!",
         ]);
-        if private {
+        if let Some((tw, th)) = target {
             // A session helper must not publish desktop pixels on the shared graph.
             command
                 .args([
@@ -84,7 +85,9 @@ impl Stream {
                     "videoscale",
                     "add-borders=false",
                     "!",
-                    "video/x-raw,format=BGRx,width=1280,height=800",
+                    &format!(
+                        "video/x-raw,format=BGRx,width={tw},height={th},pixel-aspect-ratio=1/1"
+                    ),
                     "!",
                     "fdsink",
                     "fd=1",
@@ -214,13 +217,17 @@ impl Drop for Stream {
 #[test]
 fn refuse_invalid_frame_sizes_before_launch() {
     for (width, height) in [(0, 720), (1280, -1), (4096, 2161), (i32::MAX, i32::MAX)] {
-        assert!(Stream::start(width, height, false, false).is_err());
+        assert!(Stream::start(width, height, false, None).is_err());
     }
 }
 
 pub struct Cast {
     #[cfg(feature = "remote-session")]
     pub allow_session: bool,
+    #[cfg(feature = "remote-session")]
+    pub source_size: Option<(i32, i32)>,
+    #[cfg(feature = "remote-session")]
+    pub quality: usize,
     #[cfg(feature = "remote-session")]
     pub managing: bool,
     #[cfg(feature = "remote-session")]
@@ -251,6 +258,10 @@ impl Cast {
             desktop: None,
             #[cfg(feature = "remote-session")]
             allow_session: false,
+            #[cfg(feature = "remote-session")]
+            source_size: None,
+            #[cfg(feature = "remote-session")]
+            quality: crate::remote_session::STANDARD,
             #[cfg(feature = "remote-session")]
             managing: false,
             #[cfg(feature = "remote-session")]
@@ -348,7 +359,20 @@ impl crate::App {
             .request
             .as_ref()
             .is_some_and(|r| r.ready.is_none());
-        match Stream::start(w, h, rdp || private, private) {
+        let target = if private {
+            #[cfg(feature = "remote-session")]
+            {
+                let Some(session) = self.cast.session.as_ref() else {
+                    return false;
+                };
+                Some(session.video)
+            }
+            #[cfg(not(feature = "remote-session"))]
+            return false;
+        } else {
+            None
+        };
+        match Stream::start(w, h, rdp || private, target) {
             Ok(s) => {
                 self.cast.stream = Some(s);
                 if let Some(req) = &self.cast.request {

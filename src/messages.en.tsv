@@ -830,7 +830,7 @@ Caps Lock が有効です	Caps Lock is on
 user@host の形式で指定してください。	Use the format user@host.
 この PC にコピーしました。接続元の端末で実行してください。	Copied on this PC. Run the command in the client terminal.
 2　RDP の準備と Windows 用ファイルの保存	2   Prepare RDP or save a Windows profile
-Windows には下のファイルを転送します。Remmina では RDP・NLA・1280×800 を選びます。準備ができたらこの PC で待受を開始し、5分以内に接続します。	Transfer the file below to Windows. In Remmina, select RDP, NLA and 1280×800. When ready, start listening here and connect within five minutes.
+Windows には下のファイルを転送します。Remmina では RDP・NLA と上記の転送サイズを選びます。準備ができたらこの PC で待受を開始し、5分以内に接続します。	Transfer the file below to Windows. In Remmina, select RDP, NLA and the video size shown above. When ready, start listening here and connect within five minutes.
 Windows 用 .rdp を保存…	Save .rdp for Windows…
 この PC に拡張子 .rdp で保存してください。	Choose a local file with the .rdp extension.
 保存しました。今回のパスワードや証明書は含まれません。	Saved without the one-time password or certificate.
@@ -880,3 +880,11 @@ GitHub から取得し、署名と依存関係を確認します。現在のパ�
 変更できませんでした。通信・署名・依存関係と「LaterStep について」の退避先を確認してください。	Changes failed. Check the connection, signatures, dependencies and backups in About LaterStep.
 現在の版を GitHub から取得して退避し、署名を確認してから管理者認証を求めます。	Download the current version from GitHub for backup and verify signatures before requesting administrator authentication.
 変更を準備しています…	Preparing changes…
+共有画面の画質	Shared Screen Quality
+軽量	Low Bandwidth
+標準	Standard
+高画質	High Quality
+元の解像度	Original Resolution
+この PC の画面の縦横比に自動で合わせます。解像度は変わりません。転送サイズが変わったら接続ファイルを作り直してください。	The video automatically matches this screen’s aspect ratio. This PC keeps its display resolution. Save a new connection file if the video size changes.
+画質を保存できませんでした。	Could not save the quality setting.
+この画面寸法では共有できません。別の画質または解像度を選んでください。	This screen size is not supported. Select another quality or display resolution.

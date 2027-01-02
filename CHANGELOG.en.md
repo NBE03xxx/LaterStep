@@ -2,6 +2,13 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.4.6 (Unreleased)
+
+[Release notes](docs/notes-0.4.6.en.md) · [Installation guide](docs/install-0.4.6.en.md)
+
+- Choose Low Bandwidth, Standard, High Quality or Original Resolution before starting Desktop Sharing. The video follows the host screen’s aspect ratio. The host keeps its display resolution and scale.
+- Fixed a disconnect when minimizing Windows Remote Desktop Connection. When the client requests updates again, LaterStep redraws the entire shared screen.
+
 ## [0.4.5](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.5) (2027-01-02 JST)
 
 [Release notes](docs/notes-0.4.5.en.md) · [Installation guide](docs/install-0.4.5.en.md)

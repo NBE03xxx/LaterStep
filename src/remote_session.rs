@@ -28,7 +28,43 @@ impl Drop for Helper {
     }
 }
 
+// The preset key is stable across languages. The cap applies to the longer edge.
+const QUALITIES: [(&str, i32); 4] = [
+    ("light", 1024),
+    ("standard", 1280),
+    ("high", 1920),
+    ("native", 4096),
+];
+pub const STANDARD: usize = 1;
+
+pub fn quality_index(name: &str) -> Option<usize> {
+    QUALITIES.iter().position(|&(key, _)| key == name)
+}
+
+pub fn read_quality(path: &std::path::Path) -> usize {
+    let file = gio::glib::KeyFile::new();
+    file.load_from_file(path, gio::glib::KeyFileFlags::NONE)
+        .and_then(|_| file.string("RemoteAccess", "Quality"))
+        .ok()
+        .and_then(|name| quality_index(&name))
+        .unwrap_or(STANDARD)
+}
+
+// The planar bitmap encoder requires a multiple of four pixels per row.
+// Derive height from the aligned width, never from a fixed aspect ratio.
+fn video_size((w, h): (i32, i32), quality: usize) -> Option<(i32, i32)> {
+    if !(200..=4096).contains(&w) || !(200..=2160).contains(&h) {
+        return None;
+    }
+    let edge = w.max(h);
+    let limit = edge.min(QUALITIES.get(quality)?.1);
+    let width = (w * limit / edge) / 4 * 4;
+    let height = (h * width + w / 2) / w;
+    (width >= 200 && height >= 200).then_some((width, height))
+}
+
 pub struct Session {
+    pub video: (i32, i32),
     child: Helper,
     socket: UnixDatagram,
     stage: Stage,
@@ -69,7 +105,7 @@ fn fingerprint_row(hex: &str) -> String {
 }
 
 impl Session {
-    fn start() -> io::Result<Self> {
+    fn start(video: (i32, i32)) -> io::Result<Self> {
         let path = std::env::current_exe()?.with_file_name("rdp/server.py");
         let runtime = std::env::var_os("XDG_RUNTIME_DIR").ok_or(io::ErrorKind::NotFound)?;
         let dir = tempfile::Builder::new()
@@ -83,6 +119,8 @@ impl Session {
             .arg("--session")
             .arg(dir.path())
             .arg(std::process::id().to_string())
+            .arg(video.0.to_string())
+            .arg(video.1.to_string())
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("WLOG_LEVEL", "OFF")
@@ -93,6 +131,7 @@ impl Session {
             .stderr(Stdio::null())
             .spawn()?;
         Ok(Self {
+            video,
             child: Helper(child),
             socket,
             stage: Stage::Starting,
@@ -202,7 +241,10 @@ impl Session {
                     "リモートアクセス  ·  接続待ち"
                 })
                 .into(),
-                "RDP   127.0.0.1:43389   /   laterstep".into(),
+                format!(
+                    "RDP   127.0.0.1:43389   /   laterstep   ·   {}×{}",
+                    self.video.0, self.video.1
+                ),
                 format!(
                     "{}   {}",
                     if en {
@@ -274,7 +316,39 @@ impl App {
             state => state,
         }
     }
+    pub fn set_rdp_source(&mut self, size: (i32, i32)) {
+        if self.cast.source_size != Some(size) && self.cast.session.is_some() {
+            self.stop_cast("output resized");
+        }
+        self.cast.source_size = Some(size);
+    }
+
+    pub fn rdp_settings_reply(&self) -> String {
+        let mut reply = format!(
+            "{} {}",
+            self.rdp_settings_state(),
+            QUALITIES[self.cast.quality].0
+        );
+        for index in 0..QUALITIES.len() {
+            let (w, h) = self
+                .cast
+                .source_size
+                .and_then(|s| video_size(s, index))
+                .unwrap_or_default();
+            reply.push_str(&format!(" {w}x{h}"));
+        }
+        reply
+    }
+
     pub fn start_session_rdp(&mut self) {
+        let Some(video) = self
+            .cast
+            .source_size
+            .and_then(|s| video_size(s, self.cast.quality))
+        else {
+            self.cast.last_rdp = Some("start_failed");
+            return;
+        };
         if self.rdp_state() != "idle" || !self.cast.acquire_share() {
             return;
         }
@@ -283,7 +357,7 @@ impl App {
             return;
         }
         self.cast.last_rdp = None;
-        match Session::start() {
+        match Session::start(video) {
             Ok(s) => {
                 self.cast.session = Some(s);
                 self.dirty = true;
@@ -357,6 +431,7 @@ pub fn check_sleep(app: &mut App, mode: &str) {
     let path = dir.path().to_owned();
     app.cast.allow_session = true;
     app.cast.session = Some(Session {
+        video: (1280, 800),
         child: Helper(Command::new("/bin/sleep").arg("30").spawn().unwrap()),
         socket,
         stage: if asking {
@@ -399,6 +474,33 @@ pub fn check_sleep(app: &mut App, mode: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn quality_follows_physical_output() {
+        for (source, sizes) in [
+            (
+                (2560, 1600),
+                [(1024, 640), (1280, 800), (1920, 1200), (2560, 1600)],
+            ),
+            (
+                (2560, 1440),
+                [(1024, 576), (1280, 720), (1920, 1080), (2560, 1440)],
+            ),
+        ] {
+            for (index, expected) in sizes.into_iter().enumerate() {
+                assert_eq!(video_size(source, index), Some(expected));
+            }
+        }
+        assert_eq!(video_size((1920, 1080), 1), Some((1280, 720)));
+        assert_eq!(video_size((1600, 1200), 1), Some((1280, 960)));
+        assert_eq!(video_size((1080, 1920), 1), Some((720, 1280)));
+        assert_eq!(video_size((816, 587), 2), Some((816, 587)));
+        assert_eq!(video_size((1366, 768), 3), Some((1364, 767)));
+        assert_eq!(video_size((4096, 2160), 3), Some((4096, 2160)));
+        assert_eq!(video_size((4097, 2160), 0), None);
+        assert_eq!(video_size((0, 0), 0), None);
+        assert_eq!(video_size((1024, 768), 4), None);
+    }
+
     use super::*;
 
     #[test]
@@ -432,6 +534,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().to_owned();
         let session = Session {
+            video: (1280, 800),
             child,
             socket,
             stage: Stage::Streaming,

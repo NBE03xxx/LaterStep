@@ -1,12 +1,29 @@
 # Remote Access (0.4.5)
 
-[日本語](remote-access.md) · [Installing 0.4.5](install-0.4.5.en.md) · [Installing 0.4.4](install-0.4.4.en.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md)
+[日本語](remote-access.md) · [Installing 0.4.5](install-0.4.5.en.md) · [Installing 0.4.4](install-0.4.4.en.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md) · [0.4.6 installation (unreleased)](install-0.4.6.en.md)
 
 ## Desktop Sharing
 
 Use Desktop Sharing to demonstrate a task or get help from another PC. Sign in to LaterStep on the host and open **Desktop Settings → Other → Remote Access**. Under **Desktop Sharing**, you can share your entire screen with one person. You approve each connection on the host.
 
 On 0.4.5, select **Install…** on the host if the package is missing, authenticate as an administrator and sign out and back in. Listening stays off until you start it. On 0.4.4 and earlier, this page appears after you [install the package in a terminal](update.en.md#terminal-instructions) and sign back in. Close private windows and notifications before sharing.
+
+## Shared Screen Quality
+
+**0.4.6 development build**
+
+Choose **Shared Screen Quality** before listening. Use **Standard** (the default) for everyday tasks, **Low Bandwidth** to reduce traffic, or **High Quality** or **Original Resolution** to read fine text.
+
+The video automatically matches the host screen’s aspect ratio. For example, **Standard** sends a 1920×1080 (16:9) desktop at 1280×720 and a 1920×1200 (16:10) desktop at 1280×800. If the client window has a different aspect ratio, fitting the entire desktop may leave empty space around it.
+
+The selector shows the actual video dimensions. LaterStep does not enlarge small screens and may round the width down to a multiple of four. The host display resolution stays unchanged.
+
+| Host screen | Low Bandwidth | Standard (default) | High Quality | Original Resolution |
+|---|---|---|---|---|
+| 2560×1440 (16:9) | 1024×576 | 1280×720 | 1920×1080 | 2560×1440 |
+| 2560×1600 (16:10) | 1024×640 | 1280×800 | 1920×1200 | 2560×1600 |
+
+Version 0.4.5 uses a fixed video size of 1280×800.
 
 ## 1. Start SSH forwarding on the client
 
@@ -20,9 +37,11 @@ On first use, verify the SSH host key fingerprint with the administrator. Leave 
 
 ## 2. Prepare the client and start listening
 
-Before listening, expand the second step. Choose **Save .rdp for Windows…** and save a new file, for example `LaterStep.rdp`. Transfer it to the Windows PC using a trusted channel. It points to the local SSH tunnel and contains no password or certificate. You can reuse it. With Remmina, use the settings below directly.
+Before listening, expand the second step. Choose **Save .rdp for Windows…** and save a new file, for example `LaterStep.rdp`. Transfer it to the Windows PC using a trusted channel. It includes the tunnel endpoint and video dimensions but no password or certificate. Save a new file if the dimensions change. With Remmina, use the settings below directly.
 
 Choose **Start listening** on the host. Within five minutes, open the file on Windows or connect manually.
+
+The examples below use 1280×800. For the development build, match the dimensions shown under **Shared Screen Quality**. For 1280×720, use `/w:1280 /h:720` on Windows or select 1280×720 in Remmina.
 
 - On Windows, press `Win + R` and run `mstsc /v:127.0.0.1:43389 /w:1280 /h:800 /prompt`.
 - In Remmina, select RDP, server `127.0.0.1:43389`, NLA security and 1280×800.
@@ -60,6 +79,8 @@ The status above the buttons shows when listening or approval expires, authentic
 When the host locks or sleeps, sharing stops. Unlocking does not restart it. To reconnect, start listening again and approve the new connection on the host.
 
 With both packages at 0.4.4 or later, the host tries to replace the last image with a solid dark gray screen before disconnecting. If the network drops first, the previous image may remain visible. Close the client window before leaving the device.
+
+**0.4.6 development build** — When the client requests a pause in display updates, for example when you minimize the window, the connection stays open. The host sends a full screen when the client requests updates again. If sharing ends during the pause, the host skips the gray screen and the last image may remain visible on the client.
 
 - In Windows Remote Desktop Connection, the last frame may remain visible behind the disconnection dialog. Select **OK** and make sure the session window closes.
 - Remmina may show a reconnection message on a black screen. Close the session window when you are finished. To skip retries, turn off automatic reconnection in the connection profile.

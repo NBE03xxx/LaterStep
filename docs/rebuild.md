@@ -2,7 +2,7 @@
 
 [English](rebuild.en.md)
 
-[0.4.5 の導入案内](install-0.4.5.md)
+[0.4.5 の導入案内](install-0.4.5.md) · [0.4.6 の導入案内（未公開）](install-0.4.6.md)
 
 0.4.0〜0.4.5 のキットでは `libeis-dev libei-dev freerdp3-dev libwinpr3-dev` も準備します。build.rs、src/eis.c、preview/rdp.c、preview/server.py を同梱します。下記の展開と CARGO_HOME の設定後に `bash scripts/build-rdp-package.sh --candidate` を実行すると、Ubuntu 用の両 deb を target に作成します。パッケージ化には Ubuntu の mate-polkit の deb も必要です。オフラインでは MATE_DEB に絶対パスを指定します。追加側は OS のライブラリを使い、FreeRDP の NOTICE と Apache-2.0 を同梱します。
 

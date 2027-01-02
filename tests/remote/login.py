@@ -61,6 +61,9 @@ settings = os.environ.get("LS_SETTINGS_CHECK") == "1"
 desktop = os.environ.get("LS_DESKTOP_CHECK") == "1"
 
 
+quality = os.getenv("LS_QUALITY_CHECK") == "1"
+
+
 def desktop_trial(client, root):
     print("共有元で Alt＋Shift＋R を押して離し、別の RDP 窓で操作してください。", flush=True)
     deadline = time.monotonic() + 240
@@ -123,7 +126,7 @@ def run(server, relay, root):
             modes.append("view")
         else:
             modes = ["cancel", "deny", "view", "timeout", "control", "keyboard", "disconnect", "view", "lock"]
-    if desktop:
+    if desktop or quality:
         modes = ["control"]
     for mode in modes:
         if mode == "view" and not settings and not manual:
@@ -133,18 +136,26 @@ def run(server, relay, root):
         print("試験", mode, flush=True)
         if settings:
             time.sleep(1)
+            if desktop:
+                print("画質を選択してください。待受開始後は共有元で Alt＋Shift＋R を押し、RDP 窓で操作します。", flush=True)
             step("「接続を待ち受ける」を押してください。", 475, 240)
         else:
             local("試験窓にフォーカスを合わせ、 Alt＋Shift＋F8 を押してください。", 64, 50, 74)
         data = relay.recv(100)
-        assert len(data) == 84
+        assert 84 < len(data) <= 93
+        size = data[84:].decode()
+        data = data[:84]
+        if quality:
+            assert size == os.environ["LS_VIDEO_SIZE"], size
+        if manual and desktop:
+            print("転送サイズ", size, flush=True)
         if mode == "cancel":
             keys(host, 64, 50, 39)
             time.sleep(.5)
             assert not list(root.glob("laterstep-rdp-*"))
             print("PASS cancel")
             continue
-        if settings:
+        if settings and not desktop:
             time.sleep(5 if manual else 1)
             if mode == "deny" and not manual:
                 click(host, 640, 460)
@@ -156,22 +167,26 @@ def run(server, relay, root):
             # credentials and pinned fingerprint only via the private pipe.
             import runpy
             profile = root / "LaterStep.rdp"
-            runpy.run_path("src/remote_page.py")["save_rdp_profile"](profile)
+            runpy.run_path("src/remote_page.py")["save_rdp_profile"](profile, (1280, 800))
             args = [str(profile)]
         else:
-            args = ["/v:127.0.0.1:43389", "/u:laterstep", "/size:1280x800", "-clipboard"]
+            args = ["/v:127.0.0.1:43389", "/u:laterstep", "/size:" + size, "-clipboard"]
         args += ["/p:"+data[:20].decode(), "/cert:fingerprint:sha256:"+data[20:].decode().lower(),
                  "/f", "/audio-mode:none", "/sec:nla", "-gfx"]
         client_env = os.environ.copy()
         if desktop and manual:
             args.remove("/f")
-            args += ["/t:LaterStep RDP 0.4.5", "-grab-keyboard"]
+            args += ["/t:LaterStep RDP 0.4.6", "-grab-keyboard"]
             client_env.update(DISPLAY=os.environ["LS_CLIENT_DISPLAY"], XAUTHORITY=os.environ["LS_CLIENT_AUTH"])
         client = sp.Popen(["xfreerdp", "/args-from:stdin"], stdin=sp.PIPE, env=client_env,
                           stdout=sp.DEVNULL, stderr=sp.DEVNULL)
         try:
             client.stdin.write(("\n".join(args)+"\n").encode())
             client.stdin.close()
+            if quality:
+                from quality import measure
+                measure(server, client, host, client_screen, keys, color)
+                continue
             if desktop:
                 if manual:
                     desktop_trial(client, root)
@@ -295,7 +310,7 @@ with tempfile.TemporaryDirectory(dir=build) as folder, socket.socket(socket.AF_U
     assert source.count(line)==1
     (tree/"rdp/server.py").write_text(source.replace(line,line+'''
             with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as pair:
-                pair.sendto((password + fingerprint.replace(":", "")).encode("ascii"),
+                pair.sendto((password + fingerprint.replace(":", "") + "x".join(sys.argv[4:6])).encode("ascii"),
                             str(Path(__file__).parents[1]/"pair"))'''))
     os.environ.update(GTK_A11Y="none", LATERSTEP_OUTPUTS="1", LATERSTEP_SCALE="1",
                       LATERSTEP_RDP_SESSION="1", LS_SESSION_FIXTURE="1")
@@ -311,6 +326,12 @@ with tempfile.TemporaryDirectory(dir=build) as folder, socket.socket(socket.AF_U
     if desktop:
         from shell_check import prepare
         prepare()
+    if quality:
+        assert not manual and root == Path.home()
+        config = root / "config/laterstep"
+        config.mkdir(parents=True, exist_ok=True)
+        (config / "appearance.ini").write_text("[RemoteAccess]\nQuality=" + env["LS_QUALITY_PRESET"] + "\n")
+        env["LATERSTEP_SCALE"] = env["LS_SOURCE_SCALE"]
     server = sp.Popen([tree/"laterstep"], env=env)
     fixture = None
     try:
@@ -320,6 +341,12 @@ with tempfile.TemporaryDirectory(dir=build) as folder, socket.socket(socket.AF_U
             assert server.poll() is None
             time.sleep(.05)
         if not settings and not desktop:
+            if quality:
+                output = host.screen().root
+                output.query_tree().children[-1].configure(width=host.screen().width_in_pixels,
+                                                            height=host.screen().height_in_pixels)
+                host.sync()
+                time.sleep(.5)
             fixture = sp.Popen(["/usr/bin/python3", "tests/remote/fixture.py"],
                            env=dict(env, WAYLAND_DISPLAY="laterstep-0", GDK_BACKEND="wayland"))
         time.sleep(1.5)

@@ -206,6 +206,10 @@ impl Backend for Host {
                 );
                 app.dirty = true;
             }
+            #[cfg(feature = "remote-session")]
+            if layout.is_empty() {
+                app.set_rdp_source((size.w, size.h));
+            }
             layout.push((name, scale, Area::new(pos, logical)));
             x += logical.w;
         }

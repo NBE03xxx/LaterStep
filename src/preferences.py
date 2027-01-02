@@ -659,8 +659,7 @@ class Preferences:
         note = label("", "detail")
         page.append(note)
         page.append(Gtk.Separator())
-        page.append(label(tr("接続方法"), "heading"))
-        set_sharing = connection_guide(page)
+        set_sharing, set_quality = connection_guide(page)
         page.append(label(tr("Alt＋Shift＋F8 で待受を開始し、Alt＋Shift＋S で停止できます。"), "detail"))
         states = {
             "idle": ("停止中", "待受を開始すると、接続情報がこの PC に表示されます。"),
@@ -698,6 +697,7 @@ class Preferences:
             if state in ("managed", "blocked"):
                 self.updates.authorized(state == "managed")
                 return
+            state, *spec = state.split()
             if packages.demo:
                 state = "idle" if packages.simulated else "absent"
                 sharing.set_sensitive(False)
@@ -710,9 +710,12 @@ class Preferences:
             indicator.set_text(tr(title))
             note.set_text(tr(hint))
             stopped = state in ("idle", "busy") or state in ended
+            valid_size = set_quality(spec, state == "idle" or state in ended)
             set_sharing(not stopped)
+            if spec and not valid_size and state == "idle":
+                note.set_text(tr("この画面寸法では共有できません。別の画質または解像度を選んでください。"))
             buttons["start"].set_visible(stopped)
-            buttons["start"].set_sensitive(stopped and state != "busy")
+            buttons["start"].set_sensitive(stopped and state != "busy" and valid_size)
             buttons["details"].set_visible(state in ("waiting", "auth"))
             buttons["details"].set_sensitive(True)
             buttons["stop"].set_visible(not stopped)

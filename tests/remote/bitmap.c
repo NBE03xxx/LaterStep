@@ -5,6 +5,11 @@
 static BITMAP_PLANAR_CONTEXT *decoder;
 static BYTE decoded[1280*800*4], source[sizeof(decoded)];
 static BOOL interrupt_next;
+static unsigned redrawn;
+
+static void event(const char *name) {
+    if (strcmp(name,"output-redrawn")==0) redrawn++;
+}
 
 static BOOL receive_bitmap(rdpContext *ctx, const BITMAP_UPDATE *update) {
     (void)ctx;
@@ -27,6 +32,40 @@ static void compare_frame(void) {
     assert(paint(source,sizeof(source)));
     for (unsigned i=0;i<sizeof(source);i+=4)
         assert(!memcmp(decoded+i,source+i,3));
+}
+
+static void check_output_control(UINT32 os, UINT64 first) {
+    merge_tiles=can_merge_tiles(depth,os);
+    tiles=redrawn=0;
+    RECTANGLE_16 area={0,0,width-1,height-1};
+    memset(source,0x33,sizeof(source));
+    compare_frame();
+    assert(tiles==first);
+    assert(suppress_output(peer->context,0,NULL));
+    assert(refresh_rect(peer->context,1,&area));
+    assert(!needs_redraw());
+    source[0]=42;
+    assert(paint(source,sizeof(source)) && paint_full(source,sizeof(source)));
+    assert(tiles==first && previous[0]==0x33);
+    // A restored client may have lost every pixel, even unchanged ones.
+    memset(decoded,0,sizeof(decoded));
+    assert(suppress_output(peer->context,1,&area) && needs_redraw());
+    assert(refresh_rect(peer->context,1,&area));
+    compare_frame();
+    compare_frame();
+    assert(!needs_redraw() && tiles==2*first && redrawn==1);
+    assert(refresh_rect(peer->context,1,&area) && needs_redraw());
+    compare_frame();
+    assert(tiles==3*first && redrawn==2);
+    assert(suppress_output(peer->context,0,NULL));
+    assert(raise(SIGTERM)==0);
+    assert(suppress_output(peer->context,1,&area));
+    assert(!needs_redraw() && !paint(source,sizeof(source)));
+    assert(!finish_stream() && tiles==3*first && !active);
+    free(previous);
+    previous=NULL;
+    stopping=output_paused=FALSE;
+    active=TRUE;
 }
 
 static void check_mode(UINT32 os, UINT64 first) {
@@ -78,10 +117,16 @@ static void check_mode(UINT32 os, UINT64 first) {
 }
 
 int main(void) {
+    assert(pointer_axis(0,1024,2560)==0);
+    assert(pointer_axis(1023,1024,2560)==2559);
+    assert(pointer_axis(1199,1200,800)==799);
+    assert(pointer_axis(512,1024,1024)==512);
+    assert(pointer_axis(0,1,800)==0);
     rdpUpdate update={.BitmapUpdate=receive_bitmap};
     rdpContext ctx={.update=&update};
     freerdp_peer test={.context=&ctx};
     peer=&test;
+    trace=event;
     active=TRUE;
     width=1280;
     height=800;
@@ -94,6 +139,9 @@ int main(void) {
     assert(!can_merge_tiles(24,OSMAJORTYPE_UNIX));
     check_mode(OSMAJORTYPE_WINDOWS,459);
     check_mode(OSMAJORTYPE_UNIX,81);
+    check_output_control(OSMAJORTYPE_WINDOWS,459);
+    check_output_control(OSMAJORTYPE_UNIX,81);
+    puts("PASS suppression, full redraw on resume and refresh, stop while paused");
     freerdp_bitmap_planar_context_free(decoder);
     freerdp_bitmap_planar_context_free(planar);
     puts("PASS small and merged Planar updates, interrupted frame and full solid stop screen");

@@ -363,6 +363,12 @@ Use Desktop Sharing to demonstrate a task or get help from another PC. Sign in t
 
 If Remote Access is not installed, choose **Install…** and check the version of `laterstep-rdp`. Sign out and back in after installation. Listening stays off until you start it. Close private windows and notifications before sharing.
 
+Choose **Shared Screen Quality** before listening. Use **Standard** (the default) for everyday tasks, **Low Bandwidth** to reduce traffic, or **High Quality** or **Original Resolution** to read fine text.
+
+The video automatically matches the host screen’s aspect ratio. For example, **Standard** sends a 1920×1080 (16:9) desktop at 1280×720 and a 1920×1200 (16:10) desktop at 1280×800. If the client window has a different aspect ratio, fitting the entire desktop may leave empty space around it.
+
+The selector shows the actual video dimensions. LaterStep does not enlarge small screens and may round the width down to a multiple of four. The host display resolution stays unchanged.
+
 ## 1. Start SSH forwarding on the client
 
 The host is the PC sharing its screen. The client is the PC you connect from. Open **How to connect** on the host and expand the first step. Enter the host SSH account and address, for example `guest@192.0.2.3`. Choose **Copy command** and take the command to your client. This only copies text on the host. It does not run SSH or send anything to another PC.
@@ -375,12 +381,12 @@ On first use, verify the SSH host key fingerprint with the administrator. Leave 
 
 ## 2. Prepare the client and start listening
 
-Before listening, expand the second step. Choose **Save .rdp for Windows…** and save a new file, for example `LaterStep.rdp`. Transfer it to the Windows PC using a trusted channel. It points to the local SSH tunnel and contains no password or certificate. You can reuse it. With Remmina, use the settings below directly.
+Before listening, expand the second step. Choose **Save .rdp for Windows…** and save a new file, for example `LaterStep.rdp`. Transfer it to the Windows PC using a trusted channel. It includes the tunnel endpoint and video dimensions but no password or certificate. Save a new file if the dimensions change. With Remmina, use the settings below directly.
 
-Choose **Start listening** on the host. Within five minutes, open the file on Windows or connect manually.
+Choose **Start listening** on the host. Within five minutes, open the file on Windows or connect manually. Replace the example width and height (1280×720) with the values shown under **Shared Screen Quality**.
 
-- On Windows, press `Win + R` and run `mstsc /v:127.0.0.1:43389 /w:1280 /h:800 /prompt`.
-- In Remmina, select RDP, server `127.0.0.1:43389`, NLA security and 1280×800.
+- On Windows, press `Win + R` and run `mstsc /v:127.0.0.1:43389 /w:1280 /h:720 /prompt`.
+- In Remmina, select RDP, server `127.0.0.1:43389`, NLA security and 1280×720.
 
 Use the name `laterstep` and the one-time password shown on the host. Enter the five groups of four characters without spaces. Do not save credentials. Choose **Show connection details** on the host. Compare all 64 SHA-256 digits in groups of eight, row 1/2 followed by row 2/2. If Windows does not show SHA-256, open View Certificate, export a new DER file and run `(Get-FileHash -Algorithm SHA256 "$HOME\Downloads\rdp.cer").Hash -replace '(.{8})','$1 '` in PowerShell, using the actual file path. Cancel if you cannot verify a match. Never install the certificate or suppress future warnings.
 

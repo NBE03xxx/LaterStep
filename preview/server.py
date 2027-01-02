@@ -13,7 +13,7 @@ from pathlib import Path
 import resource
 import struct
 
-local = len(sys.argv) == 4 and sys.argv[1] == "--session"
+local = len(sys.argv) in (4, 6) and sys.argv[1] == "--session"
 if local:
     # Only the compositor owns the other endpoint. No bus, test token or
     # desktop configuration is consulted on this path.
@@ -175,10 +175,13 @@ def waiting_screen(w, h, unattended):
         cr.set_font_size(size)
         cr.set_source_rgb(.95, .97, 1)
         x, _, width, *_ = cr.text_extents(text)
-        cr.move_to((w-width)/2-x, y)
+        cr.move_to((1280-width)/2-x, y)
         cr.show_text(text)
 
     fill(0, 0, w, h, (18, 32, 48))
+    factor = min(w / 1280, h / 800)
+    cr.translate((w - 1280 * factor) / 2, (h - 800 * factor) / 2)
+    cr.scale(factor, factor)
     fill(160, 215, 960, 370, (33, 52, 73))
     fill(160, 215, 960, 64, (49, 85, 114))
     title(258, "LaterStep   /   Remote Desktop", 26, True)
@@ -249,10 +252,12 @@ def session_stream(w, h):
     while not select.select([control], [], [], .015)[0]:
         if time.monotonic() >= deadline or peer.service() != 1:
             return
-        if time.monotonic() >= redraw_at:
+        scheduled = time.monotonic() >= redraw_at
+        if scheduled or peer.needs_redraw():
             if not peer.paint_full(image, len(image)):
                 raise RuntimeError("waiting screen redraw failed")
-            redraw_at = started_waiting + next(repeats, float("inf"))
+            if scheduled:
+                redraw_at = started_waiting + next(repeats, float("inf"))
     data, fds, flags, _ = socket.recv_fds(control, 8, 2)
     if flags & (socket.MSG_CTRUNC | socket.MSG_TRUNC) or len(fds) not in (1, 2):
         raise RuntimeError("invalid grant")
@@ -351,7 +356,9 @@ def serve(tmp):
             control.send(b"AUTH")
         status("authenticating")
         signal.alarm(180)
-        w,h=1280,800
+        w, h = map(int, sys.argv[4:6]) if local and len(sys.argv) == 6 else (1280, 800)
+        if not (200 <= w <= 4096 and 200 <= h <= 2160 and w % 4 == 0):
+            raise ValueError("unsupported video size")
         deadline = time.monotonic()+180
         for attempt in range(2):
             report = trace

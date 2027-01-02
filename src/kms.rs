@@ -959,6 +959,10 @@ impl Kms {
                 .to_f64()
                 .to_logical(h.scale)
                 .to_i32_round();
+            #[cfg(feature = "remote-session")]
+            if layout.is_empty() {
+                app.set_rdp_source((mode.size.w, mode.size.h));
+            }
             layout.push((h.output.name(), h.scale, Area::new(pos, size)));
             x += size.w;
             h.tracker = OutputDamageTracker::new(mode.size, h.scale, h.transform);

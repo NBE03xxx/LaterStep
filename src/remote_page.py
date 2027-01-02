@@ -22,12 +22,15 @@ def ssh_forward(destination):
             "-o ServerAliveCountMax=3 -L 127.0.0.1:43389:127.0.0.1:43389 " + destination)
 
 
-def save_rdp_profile(path):
+def save_rdp_profile(path, size):
+    width, height = size
+    if not (200 <= width <= 4096 and 200 <= height <= 2160 and width % 4 == 0):
+        raise ValueError("unsupported video size")
     # Fixed loopback endpoint, matching the negotiated desktop in server.py.
     # Do not export the SSH destination, secrets or a trust exception.
     settings = (
         "full address:s:127.0.0.1:43389", "username:s:laterstep",
-        "screen mode id:i:1", "desktopwidth:i:1280", "desktopheight:i:800",
+        "screen mode id:i:1", f"desktopwidth:i:{width}", f"desktopheight:i:{height}",
         "prompt for credentials:i:1", "enablecredsspsupport:i:1",
         "authentication level:i:2", "autoreconnection enabled:i:0",
         "redirectclipboard:i:0", "redirectprinters:i:0", "redirectsmartcards:i:0",
@@ -47,6 +50,44 @@ def connection_guide(page):
         section.set_child(items)
         page.append(section)
         return section, items
+
+    row = box(False, 12)
+    row.append(label(tr("共有画面の画質"), "heading"))
+    choice = SettingsChoice(sensitive=False)
+    row.append(choice)
+    page.append(row)
+    page.append(label(tr("この PC の画面の縦横比に自動で合わせます。解像度は変わりません。転送サイズが変わったら接続ファイルを作り直してください。"), "detail"))
+    page.append(Gtk.Separator())
+    page.append(label(tr("接続方法"), "heading"))
+    presets = {"light": tr("軽量"), "standard": tr("標準"), "high": tr("高画質"), "native": tr("元の解像度")}
+    video = None
+    previous = None
+
+    def select_quality(widget):
+        widget.set_sensitive(False)
+        export.set_sensitive(False)
+        print("remote quality", widget.get_active_id(), flush=True)
+
+    handler = choice.connect("changed", select_quality)
+
+    def update_quality(spec, idle):
+        nonlocal video, previous
+        if len(spec) != 5 or spec[0] not in presets:
+            choice.set_sensitive(False)
+            export.set_sensitive(False)
+            return False
+        if spec != previous or choice.get_active_id() != spec[0]:
+            sizes = dict(zip(presets, spec[1:]))
+            options = {key: title + "   " + sizes[key].replace("x", "×")
+                       if sizes[key] != "0x0" else title + "   —" for key, title in presets.items()}
+            with choice.handler_block(handler):
+                choice.replace_options(options, spec[0])
+            video = tuple(map(int, sizes[spec[0]].split("x")))
+            result.set_visible(False)
+            previous = spec
+        choice.set_sensitive(idle)
+        export.set_sensitive(idle and all(video))
+        return all(video)
 
     ssh, first = step("1　接続元で SSH 転送を開始",
                       "この PC の SSH ユーザー名とホスト名または IP を入力します。接続元でコマンドを実行し、SSH のホスト鍵を確認して端末を開いたままにします。")
@@ -82,7 +123,7 @@ def connection_guide(page):
     copy.connect("clicked", copy_command)
 
     rdp, second = step("2　RDP の準備と Windows 用ファイルの保存",
-                       "Windows には下のファイルを転送します。Remmina では RDP・NLA・1280×800 を選びます。準備ができたらこの PC で待受を開始し、5分以内に接続します。")
+                       "Windows には下のファイルを転送します。Remmina では RDP・NLA と上記の転送サイズを選びます。準備ができたらこの PC で待受を開始し、5分以内に接続します。")
     second.append(label("127.0.0.1:43389  ·  laterstep"))
     export = Gtk.Button(label=tr("Windows 用 .rdp を保存…"), halign=Gtk.Align.START)
     second.append(export)
@@ -91,6 +132,7 @@ def connection_guide(page):
     second.append(result)
 
     def choose(button):
+        size = video
         dialog = Gtk.FileChooserDialog(title=tr("Windows 用 .rdp を保存…"), transient_for=page.get_root(),
                                        modal=True, action=Gtk.FileChooserAction.SAVE)
         dialog.add_buttons(tr("キャンセル"), Gtk.ResponseType.CANCEL, tr("保存"), Gtk.ResponseType.ACCEPT)
@@ -106,7 +148,7 @@ def connection_guide(page):
                 message = "この PC に拡張子 .rdp で保存してください。"
             else:
                 try:
-                    save_rdp_profile(path)
+                    save_rdp_profile(path, size)
                     message = "保存しました。今回のパスワードや証明書は含まれません。"
                 except FileExistsError:
                     message = "同名のファイルがあります。別の名前で保存してください。"
@@ -146,7 +188,7 @@ def connection_guide(page):
             section.set_expanded(False)
         result.set_visible(False)
 
-    return sharing
+    return sharing, update_quality
 
 
 class RemotePackages:

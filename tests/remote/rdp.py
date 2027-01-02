@@ -78,16 +78,17 @@ def exercise(screen, case, paired=False):
             proc.stdin.close()
             return proc
 
+        def wait_for(marker):
+            limit = time.monotonic() + 8
+            while time.monotonic() < limit:
+                with open(result) as source:
+                    if "phase=" + marker + " " in source.read():
+                        return
+                time.sleep(.02)
+            raise AssertionError(marker)
+
         client = launch()
         if case == "retry":
-            def wait_for(marker):
-                limit = time.monotonic() + 8
-                while time.monotonic() < limit:
-                    with open(result) as source:
-                        if "phase=" + marker + " " in source.read():
-                            return
-                    time.sleep(.02)
-                raise AssertionError(marker)
             wait_for("fixture-pause")
             client.send_signal(signal.SIGSTOP)
             wait_for("retry-window")
@@ -127,6 +128,20 @@ def exercise(screen, case, paired=False):
                 print("click" if color == "3366cc" else "key",
                       f"to observed color={(time.monotonic()-event_time)*1000:.0f}ms", flush=True)
             if color == "996633":
+                if case == "restore":
+                    # Only the disposable client's Xvfb display, never the host.
+                    root = screen.screen().root
+                    windows = [v for v in root.query_tree().children
+                               if v.get_attributes().map_state == X.IsViewable
+                               and "xfreerdp" in (v.get_wm_class() or ())]
+                    assert len(windows) == 1
+                    windows[0].unmap()
+                    screen.sync()
+                    wait_for("output-paused")
+                    windows[0].map()
+                    screen.sync()
+                    wait_for("output-resumed")
+                    wait_for("output-redrawn")
                 xtest.fake_input(screen, X.MotionNotify, x=270, y=230)
                 screen.sync()
                 time.sleep(.25)
@@ -203,7 +218,7 @@ if not __debug__ or (not paired and os.environ.get("LATERSTEP_XVFB_TEST") != "rd
 with tempfile.TemporaryDirectory(dir="/dev/shm") as work:
     os.environ.update(HOME=work, XDG_CONFIG_HOME=work, XDG_RUNTIME_DIR=work, XDG_CACHE_HOME=work)
     screen = display.Display()
-    cases = ("once", "normal") if paired else ("tls-only", "certificate", "password", "once", "normal", "domain", "retry", "size", "16", "24", "15")
+    cases = ("once", "normal") if paired else ("tls-only", "certificate", "password", "once", "normal", "domain", "retry", "size", "16", "24", "15", "restore")
     if not paired and os.getenv("LATERSTEP_TEST_METRICS") == "1":
         cases = ("disconnect", "normal")
     for case in cases:

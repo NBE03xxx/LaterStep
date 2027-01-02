@@ -1,4 +1,5 @@
 import ast
+import os
 import runpy
 import tempfile
 import textwrap
@@ -26,7 +27,7 @@ class RemotePage(unittest.TestCase):
     def test_profile(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "LaterStep.rdp"
-            page["save_rdp_profile"](path)
+            page["save_rdp_profile"](path, (1280, 800))
             raw = path.read_bytes()
             self.assertTrue(raw.startswith(b"\xff\xfe"))
             lines = raw.decode("utf-16").split("\r\n")
@@ -44,8 +45,57 @@ class RemotePage(unittest.TestCase):
                 self.assertEqual(fields[name], "i:0")
             self.assertFalse(any("password" in k or "certificate" in k for k in fields))
             with self.assertRaises(FileExistsError):
-                page["save_rdp_profile"](path)
+                page["save_rdp_profile"](path, (1280, 800))
             self.assertEqual(path.read_bytes(), raw)
+
+    def test_video_sizes(self):
+        with tempfile.TemporaryDirectory() as d:
+            for width, height in [(1024, 576), (1280, 720), (1920, 1080), (2560, 1440),
+                                  (1024, 640), (1280, 800), (1920, 1200), (2560, 1600), (3840, 2160)]:
+                path = Path(d) / f"{width}x{height}.rdp"
+                page["save_rdp_profile"](path, (width, height))
+                lines = path.read_text(encoding="utf-16").splitlines()
+                self.assertIn(f"desktopwidth:i:{width}", lines)
+                self.assertIn(f"desktopheight:i:{height}", lines)
+            for invalid in [(0, 0), (1366, 768), (4096, 2161)]:
+                with self.assertRaises(ValueError):
+                    page["save_rdp_profile"](Path(d) / "invalid.rdp", invalid)
+
+    @unittest.skipUnless(os.getenv("LATERSTEP_TEST_PACKAGE_GUI") == "1", "needs a private GTK display")
+    def test_quality_control(self):
+        from unittest.mock import Mock
+        ui = dict(tr=lambda s: s, print=Mock())
+        for name in ("settings_window", "remote_page"):
+            exec((SRC / (name + ".py")).read_text(), ui)
+        widgets = (SRC / "preferences.py").read_text()
+        exec(widgets[widgets.index("def box("):widgets.index("DEFAULT_LAYOUT =")], ui)
+        container = ui["box"](True)
+        sharing, update = ui["connection_guide"](container)
+        choice = container.get_first_child().get_last_child()
+        spec = "standard 1024x576 1280x720 1920x1080 2560x1440".split()
+        self.assertTrue(update(spec, True))
+        self.assertEqual(choice.get_active_id(), "standard")
+        self.assertIn("1280×720", choice.get_selected_item().get_string())
+        model = choice.get_model()
+        update(spec, True)
+        self.assertIs(choice.get_model(), model)
+        # A different host aspect ratio updates the choices without changing the preset.
+        self.assertTrue(update("standard 1024x640 1280x800 1920x1200 2560x1600".split(), True))
+        self.assertIn("1280×800", choice.get_selected_item().get_string())
+        self.assertTrue(update(spec, True))
+        self.assertIn("1280×720", choice.get_selected_item().get_string())
+        ui["print"].assert_not_called()
+        choice.set_active_id("light")
+        ui["print"].assert_called_once_with("remote quality", "light", flush=True)
+        self.assertFalse(choice.is_sensitive())
+        spec[0] = "light"
+        update(spec, True)
+        self.assertTrue(choice.is_sensitive())
+        self.assertIn("1024×576", choice.get_selected_item().get_string())
+        sharing(True)
+        update(spec, False)
+        self.assertFalse(choice.is_sensitive())
+        self.assertFalse(update(["light"] + ["0x0"] * 4, True))
 
     def test_translation(self):
         messages = dict(line.split("\t", 1) for line in (SRC / "messages.en.tsv").read_text().splitlines())
