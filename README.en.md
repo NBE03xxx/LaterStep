@@ -18,12 +18,12 @@ Right-click the desktop and choose **Help** to read the offline guide. In Deskto
 
 ## Get started
 
-On Ubuntu 26.04 LTS (amd64), [verify and install the 0.4.6 deb or build from source](docs/install-0.4.6.en.md). At the GDM login screen, select your account and choose **LaterStep** from the gear menu.
+On Ubuntu 26.04 LTS (amd64), [verify and install the 0.4.7 deb or build from source](docs/install-0.4.7.en.md). At the GDM login screen, select your account and choose **LaterStep** from the gear menu.
 
 [Debian 13 experimental installation guide](docs/install-debian.en.md)
 
 ## Remote Access
 
-On Ubuntu, [manage the optional package](docs/update.en.md#remote-access-packages) in **Desktop Settings → Other → Remote Access**. After installing it, sign out and back in, then choose a quality setting under [Desktop Sharing](docs/remote-access.en.md) and start listening. The host approves each connection to view the signed-in desktop or control apps. Remote wake and remote login are goals for 0.5.0 and later.
+On Ubuntu, [manage the optional package](docs/update.en.md#remote-access-packages) in **Desktop Settings → Other → Remote Access**. After installing it, sign out and back in, then choose a quality setting under [Desktop Sharing](docs/remote-access.en.md) and open the connection instructions. Start SSH forwarding on the client, then start listening on the host. The host approves each connection to view the signed-in desktop or control apps. Remote wake and remote login are goals for 0.5.0 and later.
 
-[MIT license](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [Release notes](docs/notes-0.4.6.en.md) · [Changelog](CHANGELOG.en.md) · [Image credits](docs/images/README.en.md) · [Rebuild guide](docs/rebuild.en.md) · [DockApp development](docs/dockapp-api.en.md)
+[MIT license](LICENSE) · [Smithay](third_party/Smithay-MIT.txt) · [Release notes](docs/notes-0.4.7.en.md) · [Changelog](CHANGELOG.en.md) · [Image credits](docs/images/README.en.md) · [Rebuild guide](docs/rebuild.en.md) · [DockApp development](docs/dockapp-api.en.md)

@@ -1,6 +1,6 @@
 # Remote Access
 
-[日本語](remote-access.md) · [Installing 0.4.6](install-0.4.6.en.md) · [Installing 0.4.5](install-0.4.5.en.md) · [Installing 0.4.4](install-0.4.4.en.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md) · [0.4.7 installation (unreleased)](install-0.4.7.en.md)
+[日本語](remote-access.md) · [Installing 0.4.7](install-0.4.7.en.md) · [Installing 0.4.6](install-0.4.6.en.md) · [Installing 0.4.5](install-0.4.5.en.md) · [Installing 0.4.4](install-0.4.4.en.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md)
 
 ## Desktop Sharing
 
@@ -23,7 +23,7 @@ The selector shows the actual video dimensions. LaterStep does not enlarge small
 
 Version 0.4.5 uses a fixed video size of 1280×800.
 
-## Connecting with 0.4.7 (unreleased)
+## Connecting with 0.4.7
 
 On the host, open the connection instructions to find the SSH tunnel command, the Windows command for the selected resolution and the PowerShell command to check the certificate’s SHA-256 fingerprint. Copy places a command on the host clipboard. You still need to run it on the client. Prepare the SSH tunnel first because starting the listener clears the SSH account and address field.
 
