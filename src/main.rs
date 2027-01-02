@@ -1292,8 +1292,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     #[cfg(feature = "remote-session")]
     {
-        app.cast.allow_session = remote_session::installed()
-            && !recovery
+        app.preferences.remote_enabled = !recovery
             && !cfg!(feature = "smoke-test")
             && !portal
             && share.is_none()
@@ -1301,7 +1300,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 || (!direct && std::env::var("LATERSTEP_RDP_SESSION").as_deref() == Ok("1")))
             && std::env::var_os("LATERSTEP_RDP_PREVIEW").is_none()
             && std::env::var_os("LATERSTEP_REMOTE_PREVIEW").is_none();
-        app.preferences.remote_enabled = app.cast.allow_session;
+        app.cast.allow_session = app.preferences.remote_enabled
+            && std::env::var_os("LATERSTEP_PACKAGE_PREVIEW").is_none()
+            && remote_session::installed();
     }
     let mut startup = resume::login()
         || (cfg!(feature = "smoke-test") && std::env::var_os("LATERSTEP_TRAY_TEST").is_some());

@@ -87,9 +87,14 @@ def history_entries():
     return entries if isinstance(entries, list) else []
 
 
-def record(old, version, dest):
+def record(old, version, dest, *, rdp_change=None):
+    row = [timestamp(), old, version, str(dest)]
+    if rdp_change is not None:
+        if rdp_change not in ("rdp-add", "rdp-remove") or old != version:
+            raise ValueError("Invalid package history")
+        row.append(rdp_change)
     with history_lock():
-        rows = [[timestamp(), old, version, str(dest)]] + history_entries()[:19]
+        rows = [row] + history_entries()[:19]
         save_state("history", {"entries": rows})
 
 
@@ -209,12 +214,42 @@ def check(installed, login=False):
         return version if show or not login else ""
 
 
-def download(version, folder):
+def addon_version():
+    p = subprocess.run(["/usr/bin/dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "laterstep-rdp"],
+                       capture_output=True, text=True, timeout=5, env={"LC_ALL": "C"})
+    if p.returncode == 1 and "no packages found matching" in p.stderr:
+        return None
+    p.check_returncode()
+    state, version = p.stdout.split()
+    if state in ("not-installed", "config-files"):
+        return None
+    if state != "installed":
+        raise ValueError("Check dpkg status / パッケージ状態を確認してください")
+    return version
+
+
+def bundle_backup(folder):
+    """Only infer the proposed action here. stage() authenticates the packages."""
+    if not rollback_identity(folder):
+        raise ValueError("Backup changed")
+    cores = list(folder.glob("laterstep-session_0.4.*_amd64.deb"))
+    if len(cores) != 1:
+        raise ValueError("Signed backup required")
+    version = cores[0].name.split("_")[1]
+    return version, (folder / f"laterstep-rdp_{version}_amd64.deb").is_file()
+
+
+def download(version, folder, with_rdp=False):
     if not VERSION.fullmatch(version):
         raise ValueError("Expected a stable release")
     folder.mkdir(mode=0o700)
     url = RELEASES + "download/v" + version + "/"
-    for name in ("SHA256SUMS", "SHA256SUMS.sig", "laterstep-release.pub",
-                 f"laterstep-session_{version}_amd64.deb"):
+    names = ["SHA256SUMS", "SHA256SUMS.sig", "laterstep-release.pub",
+             f"laterstep-session_{version}_amd64.deb"]
+    if with_rdp:
+        if not version.startswith("0.4."):
+            raise ValueError("Unsupported RDP release")
+        names.append(f"laterstep-rdp_{version}_amd64.deb")
+    for name in names:
         data = fetch(url + name, 64 * 1024 * 1024 if name.endswith(".deb") else 16384)
         (folder / name).write_bytes(data)

@@ -361,7 +361,7 @@ The guide works offline and searches locally within the page. Your browser contr
 
 Use Desktop Sharing to demonstrate a task or get help from another PC. Sign in to LaterStep on the host and open **Desktop Settings → Other → Remote Access**. Under **Desktop Sharing**, you can share your entire screen with one person. You approve each connection on the host.
 
-This page appears after you install a compatible session and the optional `laterstep-rdp` package and sign in again. Close private windows and notifications before sharing.
+If Remote Access is not installed, choose **Install…** and check the version of `laterstep-rdp`. Sign out and back in after installation. Listening stays off until you start it. Close private windows and notifications before sharing.
 
 ## 1. Start SSH forwarding on the client
 
@@ -404,8 +404,12 @@ The status above the buttons shows when listening or approval expires, authentic
 
 When the host locks or sleeps, sharing stops. Unlocking does not restart it. To reconnect, start listening again and approve the new connection on the host.
 
-With both packages at 0.4.4, the host tries to replace the last image with a solid dark gray screen before disconnecting. If the network drops first, the previous image may remain visible. Close the client window before leaving the device.
+With both packages at 0.4.4 or later, the host tries to replace the last image with a solid dark gray screen before disconnecting. If the network drops first, the previous image may remain visible. Close the client window before leaving the device.
 
-## Before updating
+## Update, remove or restore
 
-Stop sharing and listening. If Remote Access is installed, sign out of LaterStep and update both packages together. If you only installed the desktop, use About LaterStep as usual.
+Save your work, stop listening and sharing, and make changes on this PC. Choose **Check for updates** and then **Update both…** to keep the two versions in sync. About LaterStep also updates Remote Access if it is installed. **Remove…** keeps LaterStep and your settings.
+
+Before making changes, LaterStep downloads the current release from GitHub, checks signatures and dependencies, and backs up the packages and settings. After administrator authentication, leave your settings unchanged until the operation finishes. Sign out and back in after success.
+
+Under **Other → About LaterStep → Backups**, choose a compatible backup and select **Restore packages…** to undo an installation or removal, or restore both packages to the earlier version. This keeps your current settings. Recovery also requires administrator authentication and a connection to back up the current version.

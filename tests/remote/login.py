@@ -165,7 +165,7 @@ def run(server, relay, root):
         client_env = os.environ.copy()
         if desktop and manual:
             args.remove("/f")
-            args += ["/t:LaterStep RDP 0.4.4", "-grab-keyboard"]
+            args += ["/t:LaterStep RDP 0.4.5", "-grab-keyboard"]
             client_env.update(DISPLAY=os.environ["LS_CLIENT_DISPLAY"], XAUTHORITY=os.environ["LS_CLIENT_AUTH"])
         client = sp.Popen(["xfreerdp", "/args-from:stdin"], stdin=sp.PIPE, env=client_env,
                           stdout=sp.DEVNULL, stderr=sp.DEVNULL)

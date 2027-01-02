@@ -106,6 +106,16 @@ class UpdateChecks(unittest.TestCase):
         for name in ("latest", "history"):
             self.assertEqual((self.env["STATE"]/name).stat().st_mode & 0o777, 0o600)
 
+    def test_same_version_history(self):
+        for action in ("rdp-add", "rdp-remove"):
+            self.env["record"]("0.4.5", "0.4.5", self.base, rdp_change=action)
+        snapshot = self.env["history_entries"]()
+        self.assertEqual([row[4] for row in snapshot], ["rdp-remove", "rdp-add"])
+        self.env["forget_updates"](snapshot, 0)
+        self.assertEqual(self.env["history_entries"](), snapshot[1:])
+        with self.assertRaises(ValueError):
+            self.env["record"]("0.4.5", "0.4.6", self.base, rdp_change="rdp-remove")
+
     def test_history_snapshot(self):
         self.env["record"]("0.2.4", "0.2.5", self.base)
         snapshot = self.env["history_entries"]()

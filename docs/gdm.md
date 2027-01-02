@@ -2,7 +2,7 @@
 
 [English](gdm.en.md) · [Debian 13 で試す](install-debian.md)
 
-[0.4.4 の導入案内](install-0.4.4.md)
+[0.4.4 の導入案内](install-0.4.4.md) · [0.4.5（未公開）](install-0.4.5.md)
 
 Ubuntu 26.04（amd64）のログイン画面に **LaterStep** を追加します。いつもの Ubuntu もそのまま選べます。
 

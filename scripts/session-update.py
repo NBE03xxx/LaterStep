@@ -1,7 +1,9 @@
 #!/usr/bin/python3 -I
 """Upgrade signed releases in-session, prepare an offline backup or queue a restore."""
 import argparse
+import fcntl
 import hashlib
+from contextlib import contextmanager
 import http.client
 import os
 from pathlib import Path
@@ -331,17 +333,7 @@ ABI = "laterstep-rdp-abi-1"
 
 
 def addon_version():
-    p = subprocess.run(["/usr/bin/dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", RDP],
-                       capture_output=True, text=True, env={"LC_ALL": "C"})
-    if p.returncode == 1 and "no packages found matching" in p.stderr:
-        return None
-    p.check_returncode()
-    state, version = p.stdout.split()
-    if state in ("not-installed", "config-files"):
-        return None
-    if state != "installed":
-        raise ValueError("Check dpkg status / パッケージ状態を確認してください")
-    return version
+    return updates["addon_version"]()
 
 
 def require_core_only():
@@ -404,7 +396,33 @@ def bundle_plan(directory, current, had, version, want, rollback):
     return args
 
 
-def apply_bundle(current, version, had, want, rollback):
+@contextmanager
+def package_lock():
+    # The directory survives a dpkg replacement of the executable. The
+    # compositor takes a shared lock before accepting any share or listener.
+    fd = os.open("/usr/libexec/laterstep", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if subprocess.run(["/usr/bin/pgrep", "-f", r"^/usr/bin/python3 -I /usr/libexec/laterstep/rdp/server\.py "],
+                          stdout=subprocess.DEVNULL).returncode != 1:
+            raise ValueError("Stop the RDP helper first")
+        yield
+    finally:
+        os.close(fd)
+
+
+def managed_transition(current, version, had, want, rollback):
+    if not all(updates["VERSION"].fullmatch(v) and v.startswith("0.4.") for v in (current, version)):
+        raise ValueError("Only stable 0.4 packages can be managed here")
+    # Never silently add or discard the optional package on a version change.
+    if current == version:
+        if had == want or rollback:
+            raise ValueError("Expected an optional package change")
+    elif not (had and want) or rollback != updates["newer"](current, version):
+        raise ValueError("Expected a paired upgrade or recovery")
+
+
+def apply_bundle(current, version, had, want, rollback, managed=False):
     # Rebuild the plan from bounded, independently verified stdin in a root-only workspace.
     os.chdir("/")
     os.environ.clear()
@@ -419,19 +437,26 @@ def apply_bundle(current, version, had, want, rollback):
         if want:
             (new / "laterstep-rdp.deb").chmod(0o644)
         apt = bundle_plan(new, current, had, version, want, rollback)
-        offline()
+        if not managed:
+            offline()
         subprocess.run([apt[0], "-y", *apt[1:]], check=True, stdin=subprocess.DEVNULL)
 
 
 def bundle(root, args, installed, arch):
     updates["require_platform"](arch)
-    offline()
+    managed = getattr(args, "managed", False)
+    if not managed:
+        offline()
     had, want = bool(addon_version()), args.with_rdp
     with tempfile.TemporaryDirectory() as temp:
         old, new = Path(temp)/"old", Path(temp)/"new"
         if stage(args.old, old, arch, had) != installed:
             raise ValueError("Wrong previous version")
         version = stage(args.new, new, arch, want)
+        if managed:
+            if version != args.version or had != args.had:
+                raise ValueError("The selected package state changed")
+            managed_transition(installed, version, had, want, args.rollback)
         bundle_plan(new, installed, had, version, want, args.rollback)
         print(f"{CORE} {installed} -> {version}, {RDP} {had} -> {want}", flush=True)
         if not args.confirm:
@@ -450,14 +475,55 @@ def bundle(root, args, installed, arch):
         if inspect(dest, arch) != installed or backup["snapshot"](root) != data:
             raise ValueError("Settings or package changed")
         check_root(root)
-        subprocess.run(["/usr/bin/sudo", "/usr/bin/laterstep-update", "apply-bundle",
-                        installed, version, str(int(had)), str(int(want)), str(int(args.rollback))],
-                       input=payload(args.new, version, want), check=True)
+        command = (["/usr/bin/pkexec", "--disable-internal-agent", "/usr/bin/laterstep-update", "apply-managed"]
+                   if managed else ["/usr/bin/sudo", "/usr/bin/laterstep-update", "apply-bundle"])
+        try:
+            subprocess.run([*command, installed, version, str(int(had)), str(int(want)), str(int(args.rollback))],
+                           input=payload(args.new, version, want), check=True)
+        except subprocess.CalledProcessError as error:
+            if managed and error.returncode == 126:
+                sys.exit(126)
+            raise
         if (installed_version() != version or addon_version() != (version if want else None)
                 or run("dpkg", "-V", CORE, *([RDP] if want else []))):
             raise ValueError("Check package integrity")
-        updates["record"](installed, version, dest)
+        try:
+            if installed == version:
+                updates["record"](installed, version, dest, rdp_change="rdp-add" if want else "rdp-remove")
+            else:
+                updates["record"](installed, version, dest)
+        except OSError:
+            print("Cannot save history / 更新履歴を保存できません", file=sys.stderr)
         print("PASS bundle")
+
+
+def manage(root, args, installed, arch):
+    """Prepare as the user. Only package bytes and constrained flags reach pkexec."""
+    updates["require_platform"](arch)
+    if installed != args.current or addon_version() != (installed if args.had else None):
+        raise ValueError("Installed packages changed")
+    want = args.with_rdp
+    rollback = updates["newer"](installed, args.version)
+    managed_transition(installed, args.version, args.had, want, rollback)
+    if args.saved:
+        if (updates["bundle_backup"](args.saved) != (args.version, want)
+                or updates["newer"](args.version, installed)):
+            raise ValueError("Unexpected backup")
+    elif rollback or (installed != args.version and updates["latest"]() != args.version):
+        raise ValueError("Check the latest version again")
+    with package_lock():
+        pass  # Fail before downloading. The privileged process locks again through APT.
+    with tempfile.TemporaryDirectory() as temp:
+        old, new = Path(temp)/"old", Path(temp)/"new"
+        updates["download"](installed, old, args.had or (want and installed == args.version and not args.saved))
+        if args.saved:
+            new = args.saved
+        elif installed == args.version:
+            new = old
+        else:
+            updates["download"](args.version, new, want)
+        bundle(root, argparse.Namespace(old=old, new=new, managed=True, confirm=True, with_rdp=want,
+                                        had=args.had, version=args.version, rollback=rollback), installed, arch)
 
 
 def main():
@@ -492,19 +558,33 @@ def main():
     choice.add_argument("--without-rdp", action="store_true")
     pair.add_argument("--confirm", action="store_true")
     pair.add_argument("--rollback", action="store_true")
-    admin = commands.add_parser("apply-bundle", help="internal authenticated install")
-    admin.add_argument("current")
-    admin.add_argument("version")
-    admin.add_argument("flags", nargs=3, choices=["0", "1"])
+    managed = commands.add_parser("manage", help="Manage the local optional package")
+    managed.add_argument("current")
+    managed.add_argument("version")
+    managed.add_argument("--had-rdp", dest="had", action="store_true")
+    managed.add_argument("--with-rdp", action="store_true")
+    managed.add_argument("--saved", type=Path)
+    managed.add_argument("--confirm", required=True, action="store_true")
+    for action in ("apply-bundle", "apply-managed"):
+        admin = commands.add_parser(action, help="internal authenticated install")
+        admin.add_argument("current")
+        admin.add_argument("version")
+        admin.add_argument("flags", nargs=3, choices=["0", "1"])
     args = parser.parse_args()
-    if args.action in ("apply", "apply-bundle"):
+    if args.action in ("apply", "apply-bundle", "apply-managed"):
         if os.geteuid() != 0 or Path(__file__).resolve() != Path("/usr/bin/laterstep-update"):
             raise ValueError("Use the installed updater")
+        if args.action == "apply-managed":
+            flags = tuple(flag == "1" for flag in args.flags)
+            managed_transition(args.current, args.version, *flags)
+            with package_lock():
+                return apply_bundle(args.current, args.version, *flags, managed=True)
         if args.action == "apply-bundle":
             if not updates["VERSION"].fullmatch(args.current):
                 raise ValueError("Invalid current version")
             return apply_bundle(args.current, args.version, *(flag == "1" for flag in args.flags))
-        return apply_signed(args.installed, args.version)
+        with package_lock():
+            return apply_signed(args.installed, args.version)
     if os.geteuid() == 0:
         raise ValueError("Run without sudo / 一般ユーザーで実行してください")
     if args.action in ("login", "check"):
@@ -521,6 +601,8 @@ def main():
         online(root, version, arch, args.version, args.confirm_migration)
     elif args.action == "live":
         live(root, args, version, arch)
+    elif args.action == "manage":
+        manage(root, args, version, arch)
     elif args.action == "bundle":
         bundle(root, args, version, arch)
     elif args.action == "prepare":

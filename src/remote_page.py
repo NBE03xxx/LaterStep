@@ -147,3 +147,136 @@ def connection_guide(page):
         result.set_visible(False)
 
     return sharing
+
+
+class RemotePackages:
+    """Optional package controls. Keep connection controls first when installed."""
+    def __init__(self, updates, page, sharing):
+        self.sharing = sharing
+        self.updates = updates
+        self.valid = self.idle = self.available = self.simulated = False
+        self.change = None
+        self.demo = updates.preview and os.getenv("LATERSTEP_PACKAGE_PREVIEW") == "1"
+        self.demo_version = "0.4.4"
+        self.demo_checked = False
+        self.demo_backup = False
+        if self.demo:
+            page.append(label(tr("試験表示です。パッケージや設定は変更しません。"), "detail"))
+        self.separator = Gtk.Separator()
+        page.append(self.separator)
+        self.version = label("")
+        page.append(self.version)
+        self.hint = label("", "detail")
+        page.append(self.hint)
+        self.actions = box()
+        page.append(self.actions)
+        self.add = Gtk.Button(label=tr("インストール…"))
+        self.lookup = Gtk.Button(label=tr("更新を確認"))
+        self.upgrade = Gtk.Button(label=tr("まとめて更新…"))
+        self.remove = Gtk.Button(label=tr("削除…"))
+        for button in (self.add, self.lookup, self.upgrade, self.remove):
+            self.actions.append(button)
+        self.lookup.connect("clicked", lambda *_: updates.start(False))
+        self.add.connect("clicked", lambda *_: self.ask(updates.installed, True))
+        self.remove.connect("clicked", lambda *_: self.ask(updates.installed, False))
+        self.upgrade.connect("clicked", lambda *_: self.ask(updates.target, True))
+        self.question = box(True)
+        page.append(self.question)
+        self.prompt = label("")
+        self.question.append(self.prompt)
+        row = box()
+        self.question.append(row)
+        self.back = Gtk.Button(label=tr("キャンセル"))
+        self.back.connect("clicked", lambda *_: self.cancel())
+        self.accept = Gtk.Button()
+        self.accept.connect("clicked", lambda *_: self.apply())
+        row.append(self.back)
+        row.append(self.accept)
+        self.message = label("")
+        page.append(self.message)
+        self.cancel()
+
+    def state(self, idle, available):
+        if (idle, available) == (self.idle, self.available):
+            return
+        self.idle, self.available = idle, available
+        if not idle:
+            self.updates.confirm(False)
+        self.sensitivity()
+
+    def sensitivity(self):
+        u = self.updates
+        self.sharing.set_visible(self.available and not self.change)
+        self.separator.set_visible(self.available and not self.change)
+        self.hint.set_visible(not self.change)
+        enabled = self.idle and self.valid and not u.busy
+        self.actions.set_sensitive(enabled)
+        self.accept.set_sensitive(enabled)
+        u.install.set_sensitive(self.idle)
+        u.accept_update.set_sensitive(self.idle)
+        u.restore.set_sensitive(enabled)
+        u.management.set_sensitive(self.idle and not u.busy and not u.question.get_visible())
+
+    def refresh(self, addon, supported):
+        u = self.updates
+        self.valid = supported and not u.relogin and (not u.paired or addon == u.installed)
+        self.version.set_text("laterstep-rdp    " + (addon if u.paired else tr("未導入")))
+        self.add.set_visible(not u.paired)
+        self.remove.set_visible(u.paired)
+        self.lookup.set_visible(u.paired)
+        self.upgrade.set_visible(bool(u.paired and u.target))
+        if not supported:
+            text = tr("Ubuntu 26.04 amd64 の正式版で利用できます。")
+        elif u.relogin:
+            text = u.versions.get_text()
+        elif not self.valid:
+            text = tr("本体と追加パッケージの導入状態を確認してください。")
+        elif not u.paired:
+            text = tr("別の PC からログイン中の画面を閲覧・操作できます。接続ごとにこの PC で許可します。導入しても自動では待ち受けません。")
+        elif u.target:
+            text = tr("本体とリモートアクセスを一緒に更新します。") + "  " + u.installed + " → " + u.target
+        else:
+            text = tr("本体と同じ版を使います。変更する前に待受と共有を停止してください。")
+        self.hint.set_text(text)
+        self.sensitivity()
+
+    def ask(self, target, want):
+        if not target or not self.actions.is_sensitive():
+            return
+        self.change = (target, want, None)
+        self.message.set_text("")
+        self.accept.remove_css_class("destructive-action")
+        if not want:
+            text = tr("リモートアクセスだけを削除します。本体と設定は残ります。")
+            action = "削除する"
+            self.accept.add_css_class("destructive-action")
+        elif self.updates.paired:
+            text = tr("本体とリモートアクセスを一緒に更新します。")
+            action = "取得して更新"
+        else:
+            text = tr("リモートアクセスを追加します。再ログイン後、手動で待受を開始できます。")
+            action = "インストールする"
+        versions = self.updates.installed + " → " + target if self.updates.paired and want else target
+        self.prompt.set_text(text + "\nlaterstep-rdp  " + versions + "\n" +
+                             tr("GitHub から取得し、署名と依存関係を確認します。現在のパッケージと設定を退避してから管理者認証を求めます。"))
+        self.accept.set_label(tr(action))
+        self.actions.set_visible(False)
+        self.question.set_visible(True)
+        self.sensitivity()
+        self.back.grab_focus()
+
+    def cancel(self):
+        self.change = None
+        self.actions.set_visible(True)
+        self.question.set_visible(False)
+        self.sensitivity()
+
+    def apply(self):
+        if self.change and self.accept.is_sensitive():
+            self.updates.start(True, self.change)
+
+    def simulate(self, change):
+        self.demo_backup = self.simulated and not change[2]
+        self.demo_version, self.simulated, _ = change
+        self.state(True, self.simulated)
+        self.updates.refresh()

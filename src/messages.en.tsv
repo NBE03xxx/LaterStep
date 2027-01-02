@@ -854,3 +854,29 @@ SSH 転送を確認し、もう一度待受を開始して5分以内に接続し
 接続元の窓を閉じ、再接続時は SSH 転送を確認して待受からやり直してください。	Close the client window. To reconnect, check SSH forwarding and start listening again.
 待受・共有を停止しました。次回は新しい接続情報を使います。	Listening and sharing stopped. Use new connection details next time.
 （現地のみ）	 (host only)
+試験表示です。パッケージや設定は変更しません。	Preview only. No packages or settings will be changed.
+インストール…	Install…
+更新を確認	Check for updates
+まとめて更新…	Update both…
+未導入	Not installed
+Ubuntu 26.04 amd64 の正式版で利用できます。	Requires a stable release for Ubuntu 26.04 amd64.
+リモートアクセスを追加	Added Remote Access
+リモートアクセスを削除	Removed Remote Access
+パッケージの変更	Package change
+本体と追加パッケージの導入状態を確認してください。	Check the installation of LaterStep and the optional package.
+別の PC からログイン中の画面を閲覧・操作できます。接続ごとにこの PC で許可します。導入しても自動では待ち受けません。	View and control this desktop from another PC. Approve each connection on this PC. Installation does not start the listener.
+本体とリモートアクセスを一緒に更新します。	LaterStep and Remote Access will be updated together.
+本体と同じ版を使います。変更する前に待受と共有を停止してください。	Use the same version as LaterStep. Stop listening and sharing before making changes.
+リモートアクセスだけを削除します。本体と設定は残ります。	Remove Remote Access only. Keep LaterStep and your settings.
+リモートアクセスを追加します。再ログイン後、手動で待受を開始できます。	Add Remote Access. You can start listening manually after signing in again.
+インストールする	Install
+GitHub から取得し、署名と依存関係を確認します。現在のパッケージと設定を退避してから管理者認証を求めます。	Download from GitHub, check signatures and dependencies, and back up the current packages and settings before requesting administrator authentication.
+パッケージを戻す…	Restore packages…
+退避したパッケージに戻します。現在の設定を維持します。	Restore the saved packages and keep your current settings.
+本体とリモートアクセス	LaterStep and Remote Access
+本体のみ	LaterStep only
+パッケージを戻す	Restore packages
+この PC で待受・共有を停止してから操作してください。	Stop listening and sharing on this PC before making changes.
+変更できませんでした。通信・署名・依存関係と「LaterStep について」の退避先を確認してください。	Changes failed. Check the connection, signatures, dependencies and backups in About LaterStep.
+現在の版を GitHub から取得して退避し、署名を確認してから管理者認証を求めます。	Download the current version from GitHub for backup and verify signatures before requesting administrator authentication.
+変更を準備しています…	Preparing changes…

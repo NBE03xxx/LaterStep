@@ -2,6 +2,13 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.4.5 (Unreleased)
+
+[Release notes](docs/notes-0.4.5.en.md) · [Installation guide](docs/install-0.4.5.en.md)
+
+- Manage the optional `laterstep-rdp` package from **Desktop Settings → Other → Remote Access**. You can install or remove it and update it together with LaterStep. Restore packages from a signed backup under **About LaterStep** without replacing current settings.
+- A single sign-in reminder appears when the installed version differs from the running version. History distinguishes adding Remote Access from removing it even when the version stays the same.
+
 ## [0.4.4](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.4) (2027-01-02 JST)
 
 [Release notes](docs/notes-0.4.4.en.md) · [Installation guide](docs/install-0.4.4.en.md)

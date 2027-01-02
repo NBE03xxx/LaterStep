@@ -237,6 +237,24 @@ impl State {
         handle.insert_source(rx, move |event, _, app| match event {
             #[cfg(feature = "remote-session")]
             channel::Event::Msg(Event::Remote(cmd, reply)) => {
+                if cmd == "manage" {
+                    // Final confirmation must be local, even if the GTK view is stale.
+                    let ready = app.preferences.remote_enabled && app.package_idle();
+                    if ready {
+                        app.cast.managing = true;
+                    }
+                    if reply
+                        .send(if ready { "managed" } else { "blocked" })
+                        .is_err()
+                        && ready
+                    {
+                        app.cast.managing = false;
+                    }
+                    return;
+                }
+                if cmd == "done" {
+                    app.cast.managing = false;
+                }
                 if app.cast.allow_session {
                     match cmd.as_str() {
                         "start" => app.start_session_rdp(),
@@ -307,6 +325,10 @@ impl State {
                 app.preferences.displays.cancel();
                 app.placement.editing = edit && !app.lock.active;
                 app.preferences.open = false;
+                #[cfg(feature = "remote-session")]
+                {
+                    app.cast.managing = false;
+                }
                 app.preferences.session_pid = None;
                 app.dirty = true;
             }

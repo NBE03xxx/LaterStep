@@ -42,7 +42,7 @@ pub struct Session {
 pub fn installed() -> bool {
     std::env::current_exe().is_ok_and(|exe| {
         let dir = exe.with_file_name("rdp");
-        dir.join("server.py").is_file() && dir.join("rdp.so").is_file()
+        exe.is_file() && dir.join("server.py").is_file() && dir.join("rdp.so").is_file()
     })
 }
 
@@ -229,6 +229,20 @@ impl App {
             self.dirty = true;
         }
     }
+    pub fn package_idle(&self) -> bool {
+        !self.cast.managing
+            && self.cast.share_lock.is_none()
+            && !self.cast.active
+            && self.cast.session.is_none()
+            && self.cast.request.is_none()
+            && self.cast.input.is_none()
+            && !self.cast.paused
+            && !self.lock.requested
+            && !self.lock.sleeping
+            && !self.lock.active
+            && !self.layout.is_empty()
+    }
+
     pub fn rdp_state(&self) -> &'static str {
         if let Some(s) = &self.cast.session {
             return match s.stage {
@@ -241,13 +255,7 @@ impl App {
             };
         }
         if !self.cast.allow_session
-            || self.cast.request.is_some()
-            || self.cast.active
-            || self.cast.paused
-            || self.lock.requested
-            || self.lock.sleeping
-            || self.lock.active
-            || self.layout.is_empty()
+            || !self.package_idle()
             || self.shell.menu.is_some()
             || self.shell.launcher.is_some()
             || self.drag.is_some()
@@ -258,13 +266,20 @@ impl App {
         "idle"
     }
     pub fn rdp_settings_state(&self) -> &'static str {
+        if self.package_idle() && (!self.cast.allow_session || !installed()) {
+            return "absent";
+        }
         match self.rdp_state() {
             "idle" => self.cast.last_rdp.unwrap_or("idle"),
             state => state,
         }
     }
     pub fn start_session_rdp(&mut self) {
-        if self.rdp_state() != "idle" || !installed() {
+        if self.rdp_state() != "idle" || !self.cast.acquire_share() {
+            return;
+        }
+        if !installed() {
+            self.cast.share_lock = None;
             return;
         }
         self.cast.last_rdp = None;
@@ -274,6 +289,7 @@ impl App {
                 self.dirty = true;
             }
             Err(_) => {
+                self.cast.share_lock = None;
                 self.cast.last_rdp = Some("start_failed");
                 self.local_notice("LaterStep RDP", "遠隔接続の待受を開始できませんでした。");
             }
@@ -367,6 +383,7 @@ pub fn check_sleep(app: &mut App, mode: &str) {
         }
     }
     assert_eq!(app.rdp_state(), mode);
+    assert!(!app.package_idle());
     app.sleep_event(true, None);
     assert!(app.lock.active && app.lock.input_blocked());
     assert_eq!(revoked.load(Ordering::Acquire), asking);
@@ -383,6 +400,21 @@ pub fn check_sleep(app: &mut App, mode: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn package_operation_and_sharing_are_mutually_exclusive() {
+        let mut cast = crate::share::Cast::new(None, false);
+        cast.managing = true;
+        assert!(!cast.acquire_share());
+        cast.managing = false;
+        assert!(cast.acquire_share());
+        let directory = std::env::current_exe().unwrap();
+        let update = std::fs::File::open(directory.parent().unwrap()).unwrap();
+        assert!(matches!(
+            update.try_lock(),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+    }
 
     #[test]
     fn unresponsive_stream_is_reaped_without_waiting_on_the_desktop() {

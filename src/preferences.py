@@ -562,7 +562,8 @@ class Preferences:
         show_updates = os.getenv("LATERSTEP_ABOUT") == "1" or self.updates.preview
         remote_first = os.getenv("LATERSTEP_RDP_PAGE") == "1" or (
             os.getenv("LATERSTEP_RDP_PAGE") == "session" and os.getenv("LATERSTEP_LOCALE_TEST") == "1"
-            and os.getenv("LATERSTEP_LOCALE_PAGE") == "remote" and not show_updates)
+            and os.getenv("LATERSTEP_LOCALE_PAGE") == "remote" and
+            (not show_updates or os.getenv("LATERSTEP_PACKAGE_PREVIEW") == "1"))
         self.tabs[20 if remote_first else 18 if show_updates else 4 if start_appearance else 0].set_active(True)
         GLib.io_add_watch(0, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.reply)
         if self.updates.preview and self.tabs[18].get_active():
@@ -638,6 +639,10 @@ class Preferences:
 
     def session_remote_page(self, page):
         page.set_spacing(12)
+        sharing = box(True, 12)
+        page.append(sharing)
+        outer = page
+        page = sharing
         page.append(label(tr("この画面を共有するには、接続のたびにこの PC で許可します。"), "detail"))
         page.append(Gtk.Separator())
         indicator = label("", "heading")
@@ -678,6 +683,9 @@ class Preferences:
         }
         states.update(ended)
 
+        packages = RemotePackages(self.updates, outer, sharing)
+        self.updates.packages = packages
+
         def send(cmd):
             if cmd == "start":
                 set_sharing(True)
@@ -687,6 +695,17 @@ class Preferences:
             print("remote", cmd, flush=True)
 
         def update(state):
+            if state in ("managed", "blocked"):
+                self.updates.authorized(state == "managed")
+                return
+            if packages.demo:
+                state = "idle" if packages.simulated else "absent"
+                sharing.set_sensitive(False)
+            # A missing helper must not hide the package management page.
+            available = packages.available if state == "busy" else state != "absent"
+            packages.state(state in ("idle", "absent") or state in ended, available)
+            if not available:
+                return
             title, hint = states[state]
             indicator.set_text(tr(title))
             note.set_text(tr(hint))
@@ -701,12 +720,19 @@ class Preferences:
 
         self.remote_update = update
         update("busy")
-        # Refresh only while this page is visible. No credentials on this pipe.
-        def mapped(*_):
+        # Only these two pages can request package changes. The pipe never carries credentials.
+        timers = {}
+
+        def mapped(widget):
+            packages.state(False, False)
+            if widget == outer:
+                self.updates.refresh()
             send("status")
-            self.remote_timer = GLib.timeout_add(500, lambda: send("status") or True)
-        page.connect("map", mapped)
-        page.connect("unmap", lambda *_: GLib.source_remove(self.remote_timer))
+            timers[widget] = GLib.timeout_add(500, lambda: send("status") or True)
+
+        for widget in (outer, self.stack.get_child_by_name("LaterStep について")):
+            widget.connect("map", mapped)
+            widget.connect("unmap", lambda w: GLib.source_remove(timers.pop(w)))
 
     def remote_page(self, page):
         page.append(label(tr("デスクトップ共有"), "heading"))

@@ -2,7 +2,7 @@
 
 [日本語](update.md) · [Installation and removal](gdm.en.md) · [Debian 13 trial](install-debian.en.md)
 
-[0.4.4 installation](install-0.4.4.en.md)
+[0.4.4 installation](install-0.4.4.en.md) · [0.4.5 (unreleased)](install-0.4.5.en.md)
 
 Save your work and finish or cancel pending restores.
 
@@ -148,6 +148,21 @@ python3 -I scripts/session-update.py restore "$HOME/LaterStep-rollback" --confir
 LaterStep saves the settings it replaces. To undo the restore, open Desktop Settings → Session, confirm the option to return to the previous settings and sign in again. If the old version also fails, return to Ubuntu and see [Remove LaterStep](gdm.en.md#remove-laterstep).
 
 ## Remote Access packages
+
+### Desktop Settings (0.4.5 development build)
+
+On 0.4.4 and earlier use the terminal instructions below. In a normal Ubuntu 26.04 amd64 session, save your work, stop listening and sharing, and open **Desktop Settings → Other → Remote Access** on the local PC.
+
+- **Install…** adds the version of `laterstep-rdp` matching LaterStep. Listening remains off after you sign back in.
+- **Check for updates → Update both…** updates the pair. About LaterStep includes Remote Access only if already installed.
+- **Remove…** removes only the optional package, keeping LaterStep and your settings.
+- Select a signed backup under **Other → About LaterStep → Backups**. If **Restore packages…** appears, check the proposed change. Undo an installation or removal at the same version, or restore both packages to an earlier version. Your current settings are preserved.
+
+Even for removal or recovery, LaterStep downloads the current release from GitHub for backup alongside your settings. Administrator authentication follows signature, version, compatibility and APT checks. Leave settings unchanged until the operation finishes, then sign out and back in. If other packages would change, the operation stops. Use the terminal instructions below to add missing dependencies, recover offline or return to 0.3.4.
+
+A single sign-in reminder appears when the installed version differs from the running version. History distinguishes adding Remote Access from removing it even when the version stays the same. For older records without an action label, LaterStep uses the matching backup when available. Otherwise it shows a generic package change.
+
+### Terminal instructions
 
 Starting with 0.4.0, stop listening and sharing, log out of all LaterStep sessions and use an Ubuntu terminal. Place verified release files for the current version in `~/old` and the target in `~/new`. For an add-on change alone, put the current release in `~/new`.
 

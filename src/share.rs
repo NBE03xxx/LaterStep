@@ -222,6 +222,10 @@ pub struct Cast {
     #[cfg(feature = "remote-session")]
     pub allow_session: bool,
     #[cfg(feature = "remote-session")]
+    pub managing: bool,
+    #[cfg(feature = "remote-session")]
+    pub share_lock: Option<std::fs::File>,
+    #[cfg(feature = "remote-session")]
     pub last_rdp: Option<&'static str>,
     #[cfg(feature = "remote-session")]
     pub session: Option<crate::remote_session::Session>,
@@ -248,6 +252,10 @@ impl Cast {
             #[cfg(feature = "remote-session")]
             allow_session: false,
             #[cfg(feature = "remote-session")]
+            managing: false,
+            #[cfg(feature = "remote-session")]
+            share_lock: None,
+            #[cfg(feature = "remote-session")]
             last_rdp: None,
             #[cfg(feature = "remote-session")]
             session: None,
@@ -258,6 +266,24 @@ impl Cast {
             request: None,
             paused: false,
         }
+    }
+    #[cfg(feature = "remote-session")]
+    pub fn acquire_share(&mut self) -> bool {
+        if self.managing {
+            return false;
+        }
+        // Same persistent directory as the updater. Never block the compositor.
+        let Ok(exe) = std::env::current_exe() else {
+            return false;
+        };
+        let Ok(file) = std::fs::File::open(exe.with_file_name(".")) else {
+            return false;
+        };
+        if file.try_lock_shared().is_err() {
+            return false;
+        }
+        self.share_lock = Some(file);
+        true
     }
     pub fn automatic(&self) -> bool {
         self.automatic
@@ -295,6 +321,10 @@ impl crate::App {
             self.cast.request = None;
             self.dirty = true;
             eprintln!("share stopped: {reason}");
+        }
+        #[cfg(feature = "remote-session")]
+        {
+            self.cast.share_lock = None;
         }
     }
     pub fn begin_cast(&mut self, w: i32, h: i32) -> bool {

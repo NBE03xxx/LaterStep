@@ -1,12 +1,12 @@
 # Remote Access (0.4.4)
 
-[日本語](remote-access.md) · [Installing 0.4.4](install-0.4.4.en.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md)
+[日本語](remote-access.md) · [Installing 0.4.4](install-0.4.4.en.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md) · [0.4.5 (unreleased)](install-0.4.5.en.md)
 
 ## Desktop Sharing
 
 Use Desktop Sharing to demonstrate a task or get help from another PC. Sign in to LaterStep on the host and open **Desktop Settings → Other → Remote Access**. Under **Desktop Sharing**, you can share your entire screen with one person. You approve each connection on the host.
 
-This page appears after you install a compatible session and the optional `laterstep-rdp` package and sign in again. Close private windows and notifications before sharing.
+On 0.4.4 and earlier, this page appears only after installing the matching add-on and signing back in. On 0.4.5 (unreleased), use this page to add it, then sign back in. Close private windows and notifications before sharing.
 
 ## 1. Start SSH forwarding on the client
 
@@ -66,7 +66,7 @@ With both packages at 0.4.4, the host tries to replace the last image with a sol
 
 ## Before updating
 
-Stop sharing and listening. If Remote Access is installed, sign out of LaterStep, sign in to Ubuntu and [update both packages together](update.en.md#remote-access-packages). If you only installed the desktop, use About LaterStep as usual.
+Stop sharing and listening. If Remote Access is installed, sign out of LaterStep, sign in to Ubuntu and [update both packages together](update.en.md#remote-access-packages). If you only installed the desktop, use About LaterStep as usual. Once you are running 0.4.5, you can update both packages in Desktop Settings.
 
 Use one display and stop sharing before putting the host to sleep. Sharing with multiple displays is still under review. This version requires local approval and cannot sign in remotely.
 

@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = (
+    "docs/notes-0.4.5", "docs/install-0.4.5",
     "docs/notes-0.4.4", "docs/install-0.4.4",
     "docs/notes-0.4.3", "docs/install-0.4.3",
     "docs/notes-0.4.2", "docs/install-0.4.2",

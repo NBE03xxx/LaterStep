@@ -2,7 +2,7 @@
 
 [日本語](gdm.md) · [Debian 13 trial](install-debian.en.md)
 
-[0.4.4 installation](install-0.4.4.en.md)
+[0.4.4 installation](install-0.4.4.en.md) · [0.4.5 (unreleased)](install-0.4.5.en.md)
 
 On Ubuntu 26.04 (amd64), you can choose **LaterStep** or your usual Ubuntu desktop each time you sign in.
 

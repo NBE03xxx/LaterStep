@@ -106,6 +106,10 @@ pub fn start(handle: LoopHandle<'static, App>, direct: bool) -> Result<()> {
                 if crate::remote::cancelled() {
                     return;
                 }
+                #[cfg(feature = "remote-session")]
+                if !app.cast.acquire_share() {
+                    return;
+                }
                 app.cast.active = r.control;
                 println!(
                     "portal={}",

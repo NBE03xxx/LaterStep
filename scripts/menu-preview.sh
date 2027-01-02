@@ -20,7 +20,9 @@ elif [[ -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
     echo 'Run this script in a desktop terminal.' >&2
     exit 1
 fi
-if [[ $mode == power || $mode == updates ]]; then
+if [[ $mode == packages ]]; then
+    features=(--features remote-session)
+elif [[ $mode == power || $mode == updates ]]; then
     features=(--features power-preview)
 fi
 if [[ ${1:-} != isolated ]]; then
@@ -54,7 +56,20 @@ export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
 export HOME="$work" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
 export XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state" GSETTINGS_BACKEND=memory
 mkdir -p "$XDG_CONFIG_HOME/laterstep"
-if [[ $mode == external || $mode == external-drm ]]; then
+if [[ $mode == packages ]]; then
+    export LATERSTEP_RDP_SESSION=1 LATERSTEP_PACKAGE_PREVIEW=1 LATERSTEP_UPDATE_DRY_RUN=1
+    export LATERSTEP_LOCALE_TEST=1 LATERSTEP_LOCALE_PAGE=remote
+    unset LATERSTEP_MIGRATION_PREVIEW LATERSTEP_RDP_PREVIEW LATERSTEP_REMOTE_PREVIEW
+    dir="$work/LaterStep-rollback-before-0.4.5"
+    mkdir -m700 "$dir"
+    touch "$dir"/{laterstep-session.deb,laterstep-session.deb.sha256,settings.json,SHA256SUMS,SHA256SUMS.sig,laterstep-release.pub,laterstep-session_0.4.4_amd64.deb,laterstep-rdp_0.4.4_amd64.deb}
+    echo '試験表示のみ。追加 → 更新を確認 → まとめて更新 →「LaterStep について」でパッケージを戻す → 削除。端末の Enter で終了します。'
+    "$exe" >"$work/log" 2>&1 &
+    server=$!
+    read -r ignored || :
+    if grep -q Traceback "$work/log"; then tail -n 12 "$work/log"; exit 1; fi
+    exit
+elif [[ $mode == external || $mode == external-drm ]]; then
     /usr/bin/python3 -I - <<'PYTHON'
 exec(open("src/external_dockapp.py").read())
 cfg = Path(os.environ["XDG_CONFIG_HOME"]) / "laterstep"
