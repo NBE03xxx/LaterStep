@@ -158,7 +158,7 @@ def run(server, relay, root):
         if settings and not desktop:
             time.sleep(5 if manual else 1)
             if mode == "deny" and not manual:
-                click(host, 640, 460)
+                click(host, 640, 490)  # Hide the nine-row connection card.
                 time.sleep(.6)
                 click(host, 475, 240)
                 time.sleep(.5)

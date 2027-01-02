@@ -2,6 +2,14 @@
 
 [日本語](CHANGELOG.md)
 
+## 0.4.7 (Unreleased)
+
+[Release notes](docs/notes-0.4.7.en.md) · [Installation guide](docs/install-0.4.7.en.md)
+
+- Desktop Sharing now shows Windows commands, groups the one-time password and certificate fingerprint for readability, and displays the time left for each connection step.
+- Reduced idle processing and shortened the wait for the first update after idle. Compatible Unix clients can use less bandwidth when scrolling vertically. Windows Remote Desktop Connection keeps the existing bitmap transfer method for compatibility.
+- Before a future upgrade to 0.5.x, review which packages will change and how settings carry over. Improved guidance for recovering from an interrupted update.
+
 ## [0.4.6](https://github.com/NBE03xxx/LaterStep/releases/tag/v0.4.6) (2027-01-02 JST)
 
 [Release notes](docs/notes-0.4.6.en.md) · [Installation guide](docs/install-0.4.6.en.md)

@@ -2,7 +2,7 @@
 
 [日本語](update.md) · [Installation and removal](gdm.en.md) · [Debian 13 trial](install-debian.en.md)
 
-[0.4.6 installation](install-0.4.6.en.md)
+[0.4.6 installation](install-0.4.6.en.md) · [0.4.7 installation (unreleased)](install-0.4.7.en.md)
 
 Save your work and finish or cancel pending restores.
 
@@ -21,6 +21,18 @@ In 0.2.4–0.2.7, open **Desktop → About LaterStep**. The cleanup options belo
 Under **Update history**, remove one record or all records. This keeps the previous versions and settings on disk.
 
 Under **Backups**, select a folder, choose **Move to Trash…** and check its path. You can also select backups that no longer appear in the history. Keep any backups needed for recovery. To reclaim disk space, permanently delete the selected folder from Trash.
+
+## Moving from 0.4.x to 0.5.x (in development)
+
+There is no stable 0.5.x release yet. These steps are being prepared for 0.4.7 on Ubuntu 26.04 amd64. The updater in 0.4.6 and earlier cannot recognize 0.5.x. Once available, install 0.4.7 first and sign back in.
+
+1. Stop listening and sharing. Review the target version and release notes in **Other → About LaterStep**. A desktop-only installation stays desktop-only. If you have Remote Access, you can also update both packages to the same version from **Remote Access**.
+2. Check which packages will change. Choose **Cancel** to stop or **Download and update** to proceed. The updater checks signatures and compatibility and backs up the old packages and settings before requesting administrator authentication.
+3. Sign back in. Check the running and installed versions and your settings, including sharing quality. Upgrading does not enable remote login. Keep the backup until you have verified the new version.
+
+For the command line, put verified old and new release files in `~/old` and `~/new` respectively. For the desktop alone, run `laterstep-update live ~/old ~/new --check-only`. Replace `--check-only` with `--confirm-migration` only after you agree to move to the new series. With Remote Access installed, sign out and preview the paired upgrade using the terminal instructions below. Append `--confirm --confirm-migration` to apply it. Add or remove Remote Access separately.
+
+To roll back, restore the desktop alone or both packages together as described below. Restore settings only if needed.
 
 ## Moving from 0.3.x to 0.4.x
 
@@ -90,7 +102,7 @@ Run this block in the verified download directory. It extracts the source for th
   test ! -e LaterStep
   tar -xf LaterStep.tar.gz
   mkdir LaterStep/target
-  deb=$(awk '$2 ~ /^laterstep-session_0[.][234][.][0-9]+_amd64[.]deb$/ {print $2}' SHA256SUMS)
+  deb=$(awk '$2 ~ /^laterstep-session_0[.][2345]\.(0|[1-9][0-9]{0,8})_amd64[.]deb$/ {print $2}' SHA256SUMS)
   test -f "$deb"
   sha256sum --strict -c SHA256SUMS
   cp "$deb" LaterStep/target/laterstep-session.deb
@@ -128,6 +140,10 @@ Review APT’s proposed changes. Stop if you see unexpected removals. After the 
 ## If the upgrade fails
 
 Return to Ubuntu. Check the installed version with `dpkg-query -W laterstep-session` and run `laterstep-check`. If the old version still works, you can keep using it. If APT reports an incomplete transaction, run `sudo dpkg --audit` and resolve it before continuing.
+
+**If a paired upgrade stops halfway**, run `dpkg-query -W -f='${Package} ${Version} ${db:Status-Status}\n' laterstep-session laterstep-rdp`. If the versions differ or a package is still unpacked, keep the backup and settings. Both the graphical updater and its rollback action require a consistent installation.
+
+From Ubuntu, [check the signing key fingerprint independently](signing.en.md) and follow the previous version’s installation guide to verify the manifest signature. Compare the filenames and SHA-256 hashes of **both versioned deb files** in the backup against that signed manifest. The backup omits other assets such as the source archive, so the full release check will not work here. Stop if either package is missing or mismatched. Check that both belong to the same previous version. Preview the recovery with `apt-get -s install --allow-downgrades --no-remove` followed by the absolute paths to both files. Proceed only if the plan restores the intended versions without removals or other package changes. Replace `apt-get -s` with `sudo apt-get` and keep the same arguments. Check `dpkg --audit` and both installed versions before signing back in.
 
 ### Reinstall the previous version
 

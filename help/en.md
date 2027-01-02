@@ -201,6 +201,8 @@ Check for updates once at login is on by default. LaterStep contacts GitHub abou
 
 Click an update notification or open **Other → About LaterStep** in Desktop Settings. Read the release notes, save your work and choose **Update…**. **Download and update** starts signature checks and backs up the previous version and settings. Review the authentication prompt before proceeding. Sign out and back in to use the new version.
 
+Once a stable 0.5.x release is available, review the changes in 0.4.7. Check whether the update includes the desktop alone or both the desktop and your installed Remote Access package. Choose Cancel to postpone. Your settings carry over and remote login stays off. Keep the backup until you have signed back in and checked the new version.
+
 When moving from 0.3.4 to 0.4.x, review the destination version and release notes in Desktop Settings. Only the desktop is updated. Remote Access is a separate installation.
 
 Before moving from 0.2.x to 0.3.x, review the version and release notes. Your settings carry over. To go back, note the folder under **Backups**, sign in to Ubuntu, check the saved deb against its checksum and reinstall it. To restore settings, see **Restore settings only if necessary** in `docs/update.en.md` in the source archive.
@@ -377,18 +379,24 @@ Check with the administrator that SSH is available on the host. Run the followin
 
 `ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -L 127.0.0.1:43389:127.0.0.1:43389 user@host`
 
-On first use, verify the SSH host key fingerprint with the administrator. Leave the terminal open.
+On first use, verify the SSH host key fingerprint with the administrator. Keep this terminal open even if it is silent after authentication. Use a separate terminal for other commands.
 
 ## 2. Prepare the client and start listening
 
-Before listening, expand the second step. Choose **Save .rdp for Windows…** and save a new file, for example `LaterStep.rdp`. Transfer it to the Windows PC using a trusted channel. It includes the tunnel endpoint and video dimensions but no password or certificate. Save a new file if the dimensions change. With Remmina, use the settings below directly.
+Before listening, expand the second step. Windows users can use the mstsc command shown for the selected video size. To use a file instead, choose **Save .rdp for Windows…** and transfer the new file to Windows over a trusted channel. It contains the tunnel endpoint and video dimensions but no password or certificate. Save a new file if the dimensions change.
 
 Choose **Start listening** on the host. Within five minutes, open the file on Windows or connect manually. Replace the example width and height (1280×720) with the values shown under **Shared Screen Quality**.
 
 - On Windows, press `Win + R` and run `mstsc /v:127.0.0.1:43389 /w:1280 /h:720 /prompt`.
 - In Remmina, select RDP, server `127.0.0.1:43389`, NLA security and 1280×720.
 
-Use the name `laterstep` and the one-time password shown on the host. Enter the five groups of four characters without spaces. Do not save credentials. Choose **Show connection details** on the host. Compare all 64 SHA-256 digits in groups of eight, row 1/2 followed by row 2/2. If Windows does not show SHA-256, open View Certificate, export a new DER file and run `(Get-FileHash -Algorithm SHA256 "$HOME\Downloads\rdp.cer").Hash -replace '(.{8})','$1 '` in PowerShell, using the actual file path. Cancel if you cannot verify a match. Never install the certificate or suppress future warnings.
+Use the name `laterstep`. Enter the five groups of four digits or lowercase letters a–f without spaces. Do not save the password. **Hide connection details** keeps the timer running. Choose **Show connection details** to see them again.
+
+Compare all 64 SHA-256 digits on the client in groups of eight, top row first. If Windows does not show SHA-256, use View Certificate to export a new DER file. In a second PowerShell window, run the command from step 3 with the path of the file you just saved.
+
+`(Get-FileHash -Algorithm SHA256 "$HOME\Downloads\rdp.cer").Hash -replace '(.{8})','$1 '`
+
+Cancel if you cannot verify a match. Never install the certificate or suppress future warnings.
 
 ## 3. Approve and stop on the host
 
@@ -406,7 +414,9 @@ Within 30 seconds of the prompt, press `Alt + Shift + Y` for viewing, `Alt + Shi
 
 ## If the connection ends
 
-The status above the buttons shows when listening or approval expires, authentication does not complete or a connection ends. If approval times out, reconnect and approve within 30 seconds. If authentication fails, verify the username, new password and certificate. If the client cannot connect, check the SSH tunnel and listening status. After listening ends, start again with a new password and certificate.
+The countdown shows minutes and seconds. Listening lasts five minutes. Authentication has a total of three minutes from the first request. If interrupted, the host may wait once for reconnection for up to 90 seconds within that limit. Keep SSH open and verify the same certificate fingerprint again. Approve on the host within 30 seconds after authentication.
+
+If the port is busy, check other listeners and SSH tunnels on the host. After a timeout or failed authentication, start listening again and use the new password and certificate.
 
 When the host locks or sleeps, sharing stops. Unlocking does not restart it. To reconnect, start listening again and approve the new connection on the host.
 

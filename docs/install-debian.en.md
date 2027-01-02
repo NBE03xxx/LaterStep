@@ -4,6 +4,8 @@
 
 **Experimental support for Debian 13 amd64 with GDM.** Use a virtual machine where you can sign back into GNOME. Take a snapshot first. Physical GPU, suspend and resume, and peripheral testing on hardware are pending.
 
+Full development of the Debian version will begin once remote login on Ubuntu is complete and stable. There is no target date for official Debian support.
+
 Use a Debian package you build locally. Ubuntu release packages and online updates are unsuitable for this trial. Stop and investigate any error before continuing.
 
 ## 1. Prepare and build

@@ -547,6 +547,24 @@ impl Label {
                     }
                     cr.translate(28., 0.);
                     text(style, &cr, &self.text, w - 28, 0, h, false);
+                } else if self.code_row {
+                    // Never ellipsize a credential. Fit the complete row even on narrow displays.
+                    let layout = functions::create_layout(&cr);
+                    let mut font = pango::FontDescription::from_string("Monospace Bold");
+                    font.set_absolute_size(f64::from(h) * 0.74 * f64::from(pango::SCALE));
+                    layout.set_font_description(Some(&font));
+                    layout.set_text(&self.text);
+                    let (tw, th) = layout.pixel_size();
+                    let fit = (f64::from((w - 16).max(1)) / f64::from(tw.max(1)))
+                        .min(f64::from(h) / f64::from(th.max(1)))
+                        .min(1.);
+                    cr.translate(
+                        (f64::from(w) - fit * f64::from(tw)) / 2.,
+                        (f64::from(h) - fit * f64::from(th)) / 2.,
+                    );
+                    cr.scale(fit, fit);
+                    cr.move_to(0., 0.);
+                    functions::show_layout(&cr, &layout);
                 } else if self.calendar_cell {
                     text(style, &cr, &self.text, w, CALENDAR_CENTER, h, false);
                 } else if let Some((name, mark)) = self
@@ -657,6 +675,7 @@ fn profile_menu() {
                 pin_background: false,
                 menu: true,
                 calendar_cell: false,
+                code_row: false,
                 heading_buttons: None,
                 note: false,
                 search_field: false,

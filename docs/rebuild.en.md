@@ -2,9 +2,9 @@
 
 [日本語](rebuild.md)
 
-[0.4.6 installation](install-0.4.6.en.md)
+[0.4.6 installation](install-0.4.6.en.md) · [0.4.7 installation (unreleased)](install-0.4.7.en.md)
 
-For the 0.4.0 through 0.4.6 kits, install `libeis-dev libei-dev freerdp3-dev libwinpr3-dev` as well. The kit includes build.rs, src/eis.c, preview/rdp.c and preview/server.py. After extracting the kit and setting CARGO_HOME as below, run `bash scripts/build-rdp-package.sh --candidate` to rebuild both Ubuntu packages under target. Building the packages also needs the Ubuntu mate-polkit deb. Set MATE_DEB to its absolute path for an offline build. The helper uses system libraries and ships FreeRDP NOTICE and Apache-2.0.
+For the 0.4.0 through 0.4.7 kits, install `libeis-dev libei-dev freerdp3-dev libwinpr3-dev` as well. The kit includes build.rs, src/eis.c, preview/rdp.c and preview/server.py. After extracting the kit and setting CARGO_HOME as below, run `bash scripts/build-rdp-package.sh --candidate` to rebuild both Ubuntu packages under target. Building the packages also needs the Ubuntu mate-polkit deb. Set MATE_DEB to its absolute path for an offline build. The helper uses system libraries and ships FreeRDP NOTICE and Apache-2.0.
 
 [Debian 13 rebuild test](rebuild-debian.en.md)
 

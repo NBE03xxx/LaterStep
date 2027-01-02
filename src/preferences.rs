@@ -15,14 +15,14 @@ use std::{
 
 // Keep the login notification in sync with updates.py's stable version filter.
 fn stable_update(version: &str) -> bool {
-    matches!(version.rsplit_once('.'), Some(("0.2" | "0.3" | "0.4", n))
+    matches!(version.rsplit_once('.'), Some(("0.2" | "0.3" | "0.4" | "0.5", n))
         if (1..=9).contains(&n.len()) && (n == "0" || !n.starts_with('0'))
             && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 #[test]
 fn stable_update_series() {
-    for v in ["0.2.10", "0.3.4", "0.4.0", "0.4.10"] {
+    for v in ["0.2.10", "0.3.4", "0.4.0", "0.4.10", "0.5.0"] {
         assert!(stable_update(v));
     }
     for v in [
@@ -30,7 +30,7 @@ fn stable_update_series() {
         "0.4.01",
         "0.4.0-rc.1",
         "0.4.1234567890",
-        "0.5.0",
+        "0.6.0",
         "0.4.0\nextra",
     ] {
         assert!(!stable_update(v));

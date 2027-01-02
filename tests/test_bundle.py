@@ -13,6 +13,11 @@ cli = runpy.run_path(str(Path(__file__).resolve().parents[1]/"scripts/session-up
 
 class BundleTests(unittest.TestCase):
     def test_signed_pair(self):
+        for version in ("0.4.0", "0.5.0"):
+            with self.subTest(version=version):
+                self.check_signed_pair(version)
+
+    def check_signed_pair(self, version):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             key = folder/"test"
@@ -21,9 +26,8 @@ class BundleTests(unittest.TestCase):
             (folder/"laterstep-release.pub").write_text(pub)
             control = folder/"data/DEBIAN"
             control.mkdir(parents=True)
-            version = "0.4.0"
             core, addon = cli["release_names"](version, True)[-2:]
-            header = ("Version: 0.4.0\nArchitecture: amd64\nX-LaterStep-Platform: ubuntu-26.04\n"
+            header = (f"Version: {version}\nArchitecture: amd64\nX-LaterStep-Platform: ubuntu-26.04\n"
                       "Description: test\nMaintainer: Test <test@example.org>\n")
 
             def build(package, fields, name):
@@ -40,7 +44,7 @@ class BundleTests(unittest.TestCase):
                     fields = {"wrong-abi":valid.replace("abi-1","abi-2"),
                               "wrong-os":valid.replace("ubuntu-26.04","debian-13"),
                               "wrong-arch":valid.replace("amd64","arm64"),
-                              "wrong-version":valid.replace("0.4.0","0.4.1")}.get(problem, valid)
+                              "wrong-version":valid.replace(version,"0.4.1")}.get(problem, valid)
                     if problem == "hook":
                         (control/"postinst").write_text("#!/bin/sh\nexit 0\n")
                         (control/"postinst").chmod(0o755)
@@ -65,6 +69,29 @@ class BundleTests(unittest.TestCase):
                     else:
                         with self.subTest(problem=problem), self.assertRaises(ValueError):
                             stage(folder,folder/str(n),"amd64",True)
+
+    def test_offline_series_boundary(self):
+        plan = cli["bundle_plan"]
+        for current, target, had, want, rollback in (
+                ("0.4.7", "0.5.0", False, True, False),
+                ("0.4.7", "0.5.0", True, False, False),
+                ("0.5.0", "0.4.7", True, False, True),
+                ("0.5.0", "0.3.4", True, False, True),
+                ("0.5.0", "0.3.4", False, False, False)):
+            with self.subTest(current=current, target=target, had=had), patch.dict(
+                    plan.__globals__, installed_version=lambda: current,
+                    addon_version=lambda: current if had else None,
+                    run=lambda *_: self.fail("Unexpected apt call")), self.assertRaises(ValueError):
+                plan(Path("."), current, had, target, want, rollback)
+
+    def test_interrupted_installation(self):
+        version = cli["updates"]["package_version"]
+        self.assertIsNone(version("not-installed "))
+        self.assertIsNone(version("config-files 0.4.7"))
+        self.assertEqual(version("installed 0.5.0\n"), "0.5.0")
+        for state in ("unpacked", "half-installed", "half-configured", "triggers-pending"):
+            with self.subTest(state=state), self.assertRaisesRegex(ValueError, "dpkg --audit"):
+                version(state + " 0.5.0")
 
     def test_plan(self):
         check = cli["check_bundle_plan"]
@@ -101,6 +128,18 @@ class BundleTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 updates["trash_rollback"](dest, identity)
 
+    def test_signed_backups_across_series(self):
+        updates = cli["updates"]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_value=Path(tmp)):
+            for before, after in (("0.4.7", "0.5.0"), ("0.5.0", "0.4.7")):
+                dest = Path(tmp)/f"LaterStep-rollback-before-{after}"
+                dest.mkdir(mode=0o700)
+                for name in (*updates["ROLLBACK_FILES"], *cli["release_names"](before, True)):
+                    (dest/name).touch()
+                self.assertEqual(updates["bundle_backup"](dest), (before, True))
+                (dest/f"laterstep-rdp_{after}_amd64.deb").touch()
+                self.assertIsNone(updates["rollback_identity"](dest))
+
     def test_cancel_and_apt_error_keep_backup(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
@@ -118,7 +157,7 @@ class BundleTests(unittest.TestCase):
                     return "0.4.0"
 
                 record = Mock()
-                args = SimpleNamespace(old=home, new=home, with_rdp=False, confirm=True, rollback=False)
+                args = SimpleNamespace(old=home, new=home, with_rdp=False, confirm=True, rollback=False, confirm_migration=False)
                 with patch.dict(bundle.__globals__, offline=Mock(), addon_version=lambda: "0.4.0",
                                 stage=stage, bundle_plan=Mock(), inspect=lambda *_: "0.4.0",
                                 check_root=Mock(), payload=Mock(return_value=b""),
@@ -136,6 +175,8 @@ class BundleTests(unittest.TestCase):
     def test_managed_transitions(self):
         transition = cli["managed_transition"]
         old, new = "0.4.3", "0.4.4"
+        transition("0.4.7", "0.5.0", True, True, False)
+        transition("0.5.0", "0.4.7", True, True, True)
         for args in ((old, old, False, True, False), (old, old, True, False, False),
                      (old, new, True, True, False), (new, old, True, True, True)):
             transition(*args)
@@ -151,7 +192,7 @@ class BundleTests(unittest.TestCase):
         from unittest.mock import Mock
         manage = cli["manage"]
         old, new = "0.4.3", "0.4.4"
-        args = SimpleNamespace(current=old, had=False, version=old, with_rdp=True, saved=None)
+        args = SimpleNamespace(current=old, had=False, version=old, with_rdp=True, saved=None, confirm_migration=False)
         bundle, fetch = Mock(), Mock()
         updates = dict(cli["updates"], latest=lambda: new, require_platform=Mock(), download=fetch)
         with patch.dict(manage.__globals__, package_lock=nullcontext, updates=updates,
@@ -173,6 +214,15 @@ class BundleTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 manage(None, args, new, "amd64")
             fetch.assert_not_called()
+            args.current, args.version = "0.4.7", "0.5.0"
+            updates["latest"] = lambda: args.version
+            with self.assertRaisesRegex(ValueError, "confirm-migration"):
+                manage(None, args, args.current, "amd64")
+            fetch.assert_not_called()
+            args.confirm_migration = True
+            manage(None, args, args.current, "amd64")
+            self.assertEqual([(c.args[0], c.args[2]) for c in fetch.call_args_list],
+                             [("0.4.7", True), ("0.5.0", True)])
 
     def test_package_lock(self):
         import fcntl
@@ -197,11 +247,12 @@ class BundleTests(unittest.TestCase):
     def test_download_addon_is_opt_in(self):
         download = cli["updates"]["download"]
         with tempfile.TemporaryDirectory() as tmp, patch.dict(download.__globals__, fetch=lambda *_: b""):
-            for paired in (False, True):
-                folder = Path(tmp)/str(paired)
-                download("0.4.4", folder, paired)
-                self.assertEqual(sorted(p.name for p in folder.iterdir()),
-                                 sorted(cli["release_names"]("0.4.4", paired)))
+            for version in ("0.4.4", "0.5.0"):
+                for paired in (False, True):
+                    folder = Path(tmp)/(version + str(paired))
+                    download(version, folder, paired)
+                    self.assertEqual(sorted(p.name for p in folder.iterdir()),
+                                     sorted(cli["release_names"](version, paired)))
 
     @unittest.skipUnless(os.getenv("LATERSTEP_TEST_PACKAGE_GUI") == "1",
                          "requires a private GTK display")
@@ -268,6 +319,7 @@ class BundleTests(unittest.TestCase):
             self.assertFalse(about.paired)
             self.assertTrue(panel.add.get_visible())
             about.preview = False
+            work = about.work
             about.work = Mock()
             about.start(True, ("0.4.4", True, None))
             self.assertIsNotNone(about.waiting)
@@ -287,3 +339,51 @@ class BundleTests(unittest.TestCase):
                 self.assertNotIn("Ubuntu", text)
                 self.assertIn("0.4.5", text)
             self.assertFalse(panel.remove.is_sensitive())
+
+            # Drive the actual confirmation paths without starting a privileged process.
+            about.work = work
+            os.environ["LATERSTEP_RUNNING_VERSION"] = "0.4.7"
+            for addon in (None, "0.4.7"):
+                panel.state(True, bool(addon))
+                with patch.object(sp, "check_output", return_value="installed 0.4.7"), \
+                        patch.dict(ui, addon_version=lambda: addon, require_platform=Mock(),
+                                   read_state=lambda name: {"version": "0.5.0"} if name == "latest" else {}):
+                    about.refresh()
+                self.assertEqual(about.target, "0.5.0")
+                about.install.emit("clicked")
+                self.assertIn("リモートログインは自動で有効になりません", about.prompt.get_text())
+                self.assertIn("本体とリモートアクセス" if addon else "本体のみ", about.prompt.get_text())
+                about.cancel_update.emit("clicked")
+                if addon:
+                    panel.upgrade.emit("clicked")
+                    self.assertIn("リモートログインは自動で有効になりません", panel.prompt.get_text())
+                    panel.back.emit("clicked")
+                    self.assertIsNone(panel.change)
+                self.assertIsNone(about.waiting)
+                self.assertFalse(about.busy)
+                self.assertEqual(about.installed, "0.4.7")
+                if addon:
+                    panel.upgrade.emit("clicked")
+                    panel.accept.emit("clicked")
+                else:
+                    about.install.emit("clicked")
+                    about.accept_update.emit("clicked")
+                self.assertEqual(about.waiting, ("0.5.0", bool(addon), None))
+                with patch.object(ui["threading"], "Thread", side_effect=lambda target, daemon: Mock(start=target)), \
+                        patch.object(sp, "run", return_value=sp.CompletedProcess([], 126)) as run, \
+                        patch.object(ui["GLib"], "idle_add") as finish:
+                    about.authorized(True)
+                    command = run.call_args.args[0]
+                    self.assertEqual(command[1], "manage" if addon else "upgrade")
+                    self.assertIn("--confirm-migration", command)
+                    self.assertEqual("--with-rdp" in command, bool(addon))
+                    finish.assert_called_once_with(about.finish, 126)
+                about.busy = about.installing = False
+
+            with patch.object(sp, "check_output", return_value="unpacked 0.5.0"), \
+                    patch.dict(ui, require_platform=Mock()):
+                about.refresh()
+            self.assertIn("dpkg --audit", about.info.get_text())
+            self.assertIn("dpkg --audit", panel.hint.get_text())
+            self.assertIsNone(about.target)
+            self.assertFalse(panel.actions.is_sensitive())

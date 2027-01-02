@@ -6,6 +6,37 @@ static BITMAP_PLANAR_CONTEXT *decoder;
 static BYTE decoded[1280*800*4], source[sizeof(decoded)];
 static BOOL interrupt_next;
 static unsigned redrawn;
+static unsigned copied_pixels;
+static BOOL painting;
+
+static BOOL begin(rdpContext *ctx) {
+    (void)ctx;
+    assert(!painting);
+    painting=TRUE;
+    return TRUE;
+}
+
+static BOOL end(rdpContext *ctx) {
+    (void)ctx;
+    assert(painting);
+    painting=FALSE;
+    return TRUE;
+}
+
+static BOOL copy_pixels(rdpContext *ctx, const SCRBLT_ORDER *o) {
+    (void)ctx;
+    assert(painting && o->bRop==0xCC && o->nLeftRect==o->nXSrc);
+    assert(o->nXSrc>=0 && o->nXSrc+o->nWidth<=(int)width);
+    assert(o->nYSrc>=0 && o->nYSrc+o->nHeight<=(int)height);
+    assert(o->nTopRect>=0 && o->nTopRect+o->nHeight<=(int)height);
+    for (int i=0;i<o->nHeight;i++) {
+        int j=o->nYSrc>o->nTopRect ? i : o->nHeight-1-i;
+        memcpy(decoded+((o->nTopRect+j)*width+o->nLeftRect)*4,
+               decoded+((o->nYSrc+j)*width+o->nXSrc)*4,o->nWidth*4);
+    }
+    copied_pixels+=o->nWidth*o->nHeight;
+    return TRUE;
+}
 
 static void event(const char *name) {
     if (strcmp(name,"output-redrawn")==0) redrawn++;
@@ -30,8 +61,54 @@ static BOOL receive_bitmap(rdpContext *ctx, const BITMAP_UPDATE *update) {
 
 static void compare_frame(void) {
     assert(paint(source,sizeof(source)));
+    assert(!painting);
     for (unsigned i=0;i<sizeof(source);i+=4)
         assert(!memcmp(decoded+i,source+i,3));
+}
+
+static void check_scroll(void) {
+    merge_tiles=scroll_copy=TRUE;
+    for (unsigned y=0;y<height;y++) for (unsigned x=0;x<width;x++) {
+        BYTE *p=source+(y*width+x)*4;
+        p[0]=x;
+        p[1]=y;
+        p[2]=y>>8;
+    }
+    compare_frame();
+    assert(!copied_pixels);
+    UINT64 full_tiles=tiles;
+    tiles=0;
+    const unsigned shift=21*width*4;
+    memmove(source,source+shift,sizeof(source)-shift);
+    // One different pixel in the middle of an otherwise matching tile.
+    source[(175*width+307)*4]^=1;
+    compare_frame();
+    assert(copied_pixels>width*height*4/5 && tiles<full_tiles);
+    tiles=0;
+    copied_pixels=0;
+    memmove(source+shift,source,sizeof(source)-shift);
+    compare_frame();
+    assert(copied_pixels>width*height*4/5 && tiles<full_tiles);
+    copied_pixels=0;
+    memmove(source,source+shift,sizeof(source)-shift);
+    memset(decoded,0,sizeof(decoded));
+    assert(refresh_rect(peer->context,1,NULL));
+    compare_frame();
+    assert(!copied_pixels);
+    assert(suppress_output(peer->context,0,NULL));
+    memmove(source+shift,source,sizeof(source)-shift);
+    assert(paint(source,sizeof(source)) && !copied_pixels);
+    assert(suppress_output(peer->context,1,NULL));
+    memset(decoded,0,sizeof(decoded));
+    compare_frame();
+    assert(!copied_pixels);
+    scroll_copy=FALSE;
+    memmove(source+shift,source,sizeof(source)-shift);
+    compare_frame();
+    assert(!copied_pixels);
+    free(previous);
+    previous=NULL;
+    puts("PASS exact scrolling in both directions, changed pixel, refresh and fallback");
 }
 
 static void check_output_control(UINT32 os, UINT64 first) {
@@ -122,7 +199,8 @@ int main(void) {
     assert(pointer_axis(1199,1200,800)==799);
     assert(pointer_axis(512,1024,1024)==512);
     assert(pointer_axis(0,1,800)==0);
-    rdpUpdate update={.BitmapUpdate=receive_bitmap};
+    rdpPrimaryUpdate primary={.ScrBlt=copy_pixels};
+    rdpUpdate update={.BitmapUpdate=receive_bitmap,.primary=&primary,.BeginPaint=begin,.EndPaint=end};
     rdpContext ctx={.update=&update};
     freerdp_peer test={.context=&ctx};
     peer=&test;
@@ -137,6 +215,7 @@ int main(void) {
     assert(arm_stop());
     assert(!can_merge_tiles(32,OSMAJORTYPE_UNSPECIFIED));
     assert(!can_merge_tiles(24,OSMAJORTYPE_UNIX));
+    check_scroll();
     check_mode(OSMAJORTYPE_WINDOWS,459);
     check_mode(OSMAJORTYPE_UNIX,81);
     check_output_control(OSMAJORTYPE_WINDOWS,459);

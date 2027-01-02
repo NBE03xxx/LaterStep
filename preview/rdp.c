@@ -45,6 +45,7 @@ void paint_counts(UINT64 *counts) {
 }
 static UINT32 depth;
 static BOOL merge_tiles;
+static BOOL scroll_copy;
 static BOOL output_paused, redraw_pending;
 static BITMAP_PLANAR_CONTEXT *planar;
 static BITMAP_INTERLEAVED_CONTEXT *interleaved;
@@ -199,6 +200,11 @@ static BOOL activate(freerdp_peer *p) {
     p->context->update->RefreshRect=refresh_rect;
     depth=freerdp_settings_get_uint32(p->context->settings,FreeRDP_ColorDepth);
     merge_tiles=can_merge_tiles(depth,freerdp_settings_get_uint32(p->context->settings,FreeRDP_OsMajorType));
+    const BYTE *orders=freerdp_settings_get_pointer(p->context->settings,FreeRDP_OrderSupport);
+    rdpUpdate *update=p->context->update;
+    scroll_copy=merge_tiles && orders && orders[NEG_SCRBLT_INDEX] && update->primary &&
+                update->primary->ScrBlt && update->BeginPaint && update->EndPaint;
+    if (scroll_copy) trace("bitmap-scroll");
     if (depth==32) {
         planar=freerdp_bitmap_planar_context_new(PLANAR_FORMAT_HEADER_NA|PLANAR_FORMAT_HEADER_RLE,144,96);
         if (!planar) return FALSE;
@@ -368,6 +374,70 @@ static int changed(const BYTE *pixels, unsigned x, unsigned y, unsigned w, unsig
     return 0;
 }
 
+// Estimate a single vertical displacement from sparse, changed scanlines.
+// Samples only guide the search. Every copied pixel is checked below.
+static int scroll_offset(const BYTE *pixels) {
+    enum { RANGE=96 };
+    unsigned votes[2*RANGE+1]={0}, best=0;
+    int offset=0;
+    for (int y=48;y<(int)height;y+=96) for (unsigned x=48;x+48<=width;x+=144) {
+        const BYTE *line=pixels+(y*width+x)*4;
+        if (!memcmp(line,previous+(y*width+x)*4,48*4)) continue;
+        // A flat scanline has many ambiguous matches.
+        if (!memcmp(line,line+4,47*4)) continue;
+        for (int d=-RANGE;d<=RANGE;d++) {
+            if (y+d<0 || y+d>=(int)height) continue;
+            if (memcmp(line,previous+((y+d)*width+x)*4,48*4)) continue;
+            if (++votes[d+RANGE]>best) {
+                best=votes[d+RANGE];
+                offset=d;
+            }
+            break;
+        }
+    }
+    return best>=3 ? offset : 0;
+}
+
+static BOOL matches_scroll(const BYTE *pixels, unsigned x, unsigned y, unsigned src) {
+    for (unsigned j=0;j<48;j++)
+        if (memcmp(pixels+((y+j)*width+x)*4,previous+((src+j)*width+x)*4,48*4))
+            return FALSE;
+    return changed(pixels,x,y,48,48);
+}
+
+// Send copies in memmove order, before any bitmap overwrites their source.
+// Leave partial tiles and all mismatches to the ordinary bitmap pass.
+static BOOL copy_scroll(const BYTE *pixels, int dy) {
+    if (!dy) return TRUE;
+    rdpContext *ctx=peer->context;
+    rdpUpdate *u=ctx->update;
+    BOOL started=FALSE;
+    for (unsigned i=0;i<height/48;i++) {
+        const int y=(int)(dy>0 ? i : height/48-1-i)*48;
+        const int src=y+dy;
+        if (src<0 || src+48>(int)height) continue;
+        for (unsigned x=0;x+48<=width;) {
+            if (stopping) return FALSE;
+            const unsigned left=x;
+            while (x+48<=width && matches_scroll(pixels,x,y,src)) x+=48;
+            if (x==left) {
+                x+=48;
+                continue;
+            }
+            if (!started && !u->BeginPaint(ctx)) return FALSE;
+            started=TRUE;
+            SCRBLT_ORDER order={.nLeftRect=left,.nTopRect=y,.nWidth=x-left,.nHeight=48,
+                                .nXSrc=left,.nYSrc=src,.bRop=0xCC}; // SRCCOPY
+            if (!u->primary->ScrBlt(ctx,&order)) return FALSE;
+            for (unsigned j=0;j<48;j++) {
+                unsigned start=((y+j)*width+left)*4;
+                memcpy(previous+start,pixels+start,(x-left)*4);
+            }
+        }
+    }
+    return !started || u->EndPaint(ctx);
+}
+
 // 144*96*4 fits the 16-bit uncompressed size field. A negative return
 // requests splitting a dense rectangle back into its original tiles.
 static int rectangle(const BYTE *pixels, unsigned x, unsigned y, unsigned w, unsigned h) {
@@ -400,6 +470,9 @@ static int paint_frame(const BYTE *pixels, unsigned size, enum paint_mode mode) 
     if (output_paused) return 1;
     if (redraw_pending && mode==DELTA_FRAME) mode=FULL_FRAME;
     frames++;
+    if (mode==DELTA_FRAME && previous && !memcmp(previous,pixels,size)) return 1;
+    if (scroll_copy && previous && mode==DELTA_FRAME &&
+        !copy_scroll(pixels,scroll_offset(pixels))) return 0;
     unsigned bw=merge_tiles?144:48, bh=merge_tiles?96:48;
     for (unsigned y=0;y<height;y+=bh) for (unsigned x=0;x<width;x+=bw) {
         if (stopping && mode!=STOP_FRAME) return 0;

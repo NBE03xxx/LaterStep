@@ -34,8 +34,9 @@ def exercise(screen, case, paired=False):
         import metrics
         assert not metrics.listening()
         env["LATERSTEP_TEST_CHANGES"] = result + ".start"
-    if case == "retry":
-        env["LATERSTEP_TEST_RDP_DROP"] = "1"
+    reconnect = case in ("retry", "retry-twice", "retry-reject")
+    if reconnect:
+        env["LATERSTEP_TEST_RDP_DROP"] = "both" if case == "retry-twice" else "1"
     server = subprocess.Popen(["bash", "scripts/remote-preview.sh", "rdp-pair" if paired else "rdp-test"],
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL if paired else None,
                               env=env, text=True, start_new_session=True)
@@ -58,7 +59,6 @@ def exercise(screen, case, paired=False):
                 pass
         pin = fingerprint.replace(":", "").lower()
         args = ["/v:127.0.0.1:43389", "/u:laterstep",
-                "/p:" + ("wrong" if case == "password" else password),
                 "/cert:deny" if case == "certificate" else "/cert:fingerprint:sha256:" + pin,
                 "/size:1280x800", "/f", "-clipboard", "/audio-mode:none"]
         if case == "domain":
@@ -71,32 +71,53 @@ def exercise(screen, case, paired=False):
             args.remove("/f")
             args[args.index("/size:1280x800")] = "/size:1920x1080"
 
-        def launch():
+        def launch(reject=False):
             proc = subprocess.Popen(["xfreerdp", "/args-from:stdin"], stdin=subprocess.PIPE,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
-            proc.stdin.write("\n".join(args)+"\n")
+            proc.stdin.write("\n".join([*args, "/p:" + ("wrong" if reject else password)])+"\n")
             proc.stdin.close()
             return proc
 
-        def wait_for(marker):
+        def wait_for(marker, count=1):
             limit = time.monotonic() + 8
             while time.monotonic() < limit:
                 with open(result) as source:
-                    if "phase=" + marker + " " in source.read():
+                    if source.read().count("phase=" + marker + " ") >= count:
                         return
                 time.sleep(.02)
             raise AssertionError(marker)
 
-        client = launch()
-        if case == "retry":
+        client = launch(reject=case == "password")
+        if reconnect:
             wait_for("fixture-pause")
             client.send_signal(signal.SIGSTOP)
             wait_for("retry-window")
             client.kill()
             client.wait(timeout=5)
-            # A fresh connection arriving after the original five-second window.
-            time.sleep(6)
-            client = launch()
+            if case == "retry":
+                # A fresh connection arriving after the original five-second window.
+                time.sleep(6)
+            client = launch(reject=case == "retry-reject")
+            if case == "retry-twice":
+                wait_for("fixture-pause", 2)
+                client.send_signal(signal.SIGSTOP)
+                wait_for("failed")
+                client.kill()
+            if case != "retry":
+                client.wait(timeout=10)
+                log = server.communicate(timeout=8)[0]
+                check_log(result, password, fingerprint, log)
+                phases = re.findall(r"^phase=([a-z-]+) ", log, re.M)
+                assert phases.count("retry-window") == phases.count("retry-connected") == 1
+                assert phases.count("tls-ok") == phases.count("handshake-ended") == 2
+                assert "nla-ok" not in phases and "activated" not in phases
+                assert "rdp=permission" not in log and "failed" in phases
+                if case == "retry-twice":
+                    assert phases.count("nla-read-ended") == 2
+                else:
+                    assert "nla-integrity" in phases[phases.index("retry-connected"):]
+                print("PASS", case, "stopped without another retry or approval")
+                return
         if case in ("password", "tls-only", "certificate"):
             assert client.wait(timeout=15) != 0
             log = server.communicate(timeout=8)[0]
@@ -218,7 +239,9 @@ if not __debug__ or (not paired and os.environ.get("LATERSTEP_XVFB_TEST") != "rd
 with tempfile.TemporaryDirectory(dir="/dev/shm") as work:
     os.environ.update(HOME=work, XDG_CONFIG_HOME=work, XDG_RUNTIME_DIR=work, XDG_CACHE_HOME=work)
     screen = display.Display()
-    cases = ("once", "normal") if paired else ("tls-only", "certificate", "password", "once", "normal", "domain", "retry", "size", "16", "24", "15", "restore")
+    cases = ("once", "normal") if paired else (
+        "tls-only", "certificate", "password", "once", "normal", "domain",
+        "retry", "retry-twice", "retry-reject", "size", "16", "24", "15", "restore")
     if not paired and os.getenv("LATERSTEP_TEST_METRICS") == "1":
         cases = ("disconnect", "normal")
     for case in cases:

@@ -11,6 +11,22 @@ page = runpy.run_path(str(SRC / "remote_page.py"))
 
 
 class RemotePage(unittest.TestCase):
+    def test_status_timer_is_separate_from_video_options(self):
+        parse = page["remote_status"]
+        options = "standard 1024x576 1280x720 1920x1080 2560x1440"
+        for state, seconds, text in (("waiting", 300, "05:00"), ("auth", 159, "02:39"),
+                                     ("retry", 90, "01:30"), ("permission", 9, "00:09")):
+            self.assertEqual(parse(f"{state} {options} {seconds}"),
+                             (state, options.split(), "   " + text))
+        for state in ("idle", "waiting", "auth_expired", "retry_expired", "control", "view"):
+            self.assertEqual(parse(f"{state} {options}"), (state, options.split(), ""))
+
+    def test_windows_run_command(self):
+        for w, h in [(1024, 640), (1280, 720), (1920, 1080), (2560, 1600)]:
+            self.assertEqual(page["windows_command"]((w, h)),
+                             f"mstsc /v:127.0.0.1:43389 /w:{w} /h:{h} /prompt")
+        self.assertEqual(page["windows_command"]((0, 0)), "")
+
     def test_command(self):
         forward = page["ssh_forward"]
         for value in ("guest@pc", "a-b@host.example", "demo@192.0.2.3", "demo@2001:db8::1"):
@@ -72,8 +88,16 @@ class RemotePage(unittest.TestCase):
         container = ui["box"](True)
         sharing, update = ui["connection_guide"](container)
         choice = container.get_first_child().get_last_child()
+        ssh, rdp, verify = [section for section in container if isinstance(section, ui["Gtk"].Expander)]
+        ssh_fields = list(ssh.get_child())
+        target = ssh_fields[1].get_first_child()
+        target.set_text("guest@pc")
+        self.assertEqual(ssh_fields[2].get_text(), page["ssh_forward"]("guest@pc"))
+        mstsc = list(rdp.get_child())[2]
+        self.assertIn("Get-FileHash -Algorithm SHA256", list(verify.get_child())[2].get_text())
         spec = "standard 1024x576 1280x720 1920x1080 2560x1440".split()
         self.assertTrue(update(spec, True))
+        self.assertEqual(mstsc.get_text(), page["windows_command"]((1280, 720)))
         self.assertEqual(choice.get_active_id(), "standard")
         self.assertIn("1280×720", choice.get_selected_item().get_string())
         model = choice.get_model()
@@ -82,6 +106,7 @@ class RemotePage(unittest.TestCase):
         # A different host aspect ratio updates the choices without changing the preset.
         self.assertTrue(update("standard 1024x640 1280x800 1920x1200 2560x1600".split(), True))
         self.assertIn("1280×800", choice.get_selected_item().get_string())
+        self.assertEqual(mstsc.get_text(), page["windows_command"]((1280, 800)))
         self.assertTrue(update(spec, True))
         self.assertIn("1280×720", choice.get_selected_item().get_string())
         ui["print"].assert_not_called()
@@ -93,9 +118,14 @@ class RemotePage(unittest.TestCase):
         self.assertTrue(choice.is_sensitive())
         self.assertIn("1024×576", choice.get_selected_item().get_string())
         sharing(True)
+        self.assertEqual(target.get_text(), "")
+        self.assertEqual(ssh_fields[2].get_text(), "")
+        self.assertFalse(ssh.get_sensitive() or rdp.get_sensitive())
+        self.assertTrue(verify.get_sensitive())
         update(spec, False)
         self.assertFalse(choice.is_sensitive())
         self.assertFalse(update(["light"] + ["0x0"] * 4, True))
+        self.assertEqual(mstsc.get_text(), "")
 
     def test_translation(self):
         messages = dict(line.split("\t", 1) for line in (SRC / "messages.en.tsv").read_text().splitlines())

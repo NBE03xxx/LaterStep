@@ -1,6 +1,7 @@
 """Single-use RDP endpoint for an existing session, never a login service."""
 import cairo
 import ctypes as ct
+import errno
 import os
 import secrets
 import signal
@@ -236,7 +237,7 @@ def permission(w, h):
 
 
 # end preview only
-def session_stream(w, h):
+def session_stream(w, h, transport):
     import select
 
     image = waiting_screen(w, h, False)
@@ -271,7 +272,7 @@ def session_stream(w, h):
     # The compositor owns the converter. The pipe closes on any revocation.
     video = fds[0]
     try:
-        forward_video(video, w*h*4)
+        forward_video(video, w*h*4, transport)
     finally:
         os.close(video)
         # Only an explicit stop sends the solid frame. Allow a brief display
@@ -281,24 +282,32 @@ def session_stream(w, h):
             time.sleep(.2)
 
 
-def forward_video(video, limit):
+def forward_video(video, limit, transport):
     import select
 
-    frame = bytearray()
+    # Read directly into a reusable buffer. paint() is synchronous and
+    # keeps its own copy of the last frame for damage tracking.
+    frame = bytearray(limit)
+    view = memoryview(frame)
+    pixels = (ct.c_ubyte * limit).from_buffer(frame)
+    used = 0
     deadline = time.monotonic()+5
     while peer.service() == 1:
         if time.monotonic() >= deadline:
             raise TimeoutError()
-        if not select.select([video], [], [], .005)[0]:
+        # Wake immediately for network input. Keep a bounded timeout for
+        # buffered TLS input, EIS and the compositor's stop signal.
+        ready, _, _ = select.select([video, transport], [], [], .025)
+        if video not in ready:
             continue
-        chunk = os.read(video, limit-len(frame))
-        if not chunk:
+        count = os.readv(video, [view[used:]])
+        if not count:
             return
-        frame.extend(chunk)
-        if len(frame) == limit:
-            if not peer.paint(bytes(frame), limit):
+        used += count
+        if used == limit:
+            if not peer.paint(pixels, limit):
                 raise RuntimeError("video transport failed")
-            frame.clear()
+            used = 0
             deadline = time.monotonic()+5
 
 
@@ -324,7 +333,12 @@ def serve(tmp):
                                   text=True).strip().split("=")[1]
     with socket.socket() as listener:
         listener.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
-        listener.bind(("127.0.0.1",43389))
+        try:
+            listener.bind(("127.0.0.1",43389))
+        except OSError as error:
+            if local and error.errno == errno.EADDRINUSE:
+                raise SystemExit(21) from None
+            raise
         listener.listen(1)
         status("waiting")
         # Dedicated local terminal or anonymous pipe to the regression client.
@@ -352,6 +366,8 @@ def serve(tmp):
             if local:
                 raise SystemExit(20) from None
             raise
+        # Only send additional progress messages to compositors that understand them.
+        progress = local and os.environ.get("RDP_PROGRESS") == "1"
         if local:
             control.send(b"AUTH")
         status("authenticating")
@@ -363,9 +379,10 @@ def serve(tmp):
         for attempt in range(2):
             report = trace
 # begin preview only
-            if (not attempt and os.getenv("LATERSTEP_PORTAL_TEST") == "1"
-                    and os.getenv("LATERSTEP_TEST_RDP_DROP") == "1"):
-                # Isolated regression fixture only. End the first transport before login.
+            drop = os.getenv("LATERSTEP_TEST_RDP_DROP")
+            if (not local and os.getenv("LATERSTEP_PORTAL_TEST") == "1"
+                    and (drop == "both" or (not attempt and drop == "1"))):
+                # Isolated regression fixture only. Interrupt before login.
                 probe = conn.dup()
 
                 @ct.CFUNCTYPE(None, ct.c_char_p)
@@ -374,12 +391,13 @@ def serve(tmp):
                     if name == b"credssp-key" and probe.fileno() >= 0:
                         probe.shutdown(socket.SHUT_RD)
                         probe.close()
-                        # Give the harness time to pause its own first client.
+                        # Give the harness time to pause its own client.
                         phase("fixture-pause")
                         time.sleep(1)
 
 # end preview only
-            if not peer.start_peer(conn.detach(),bytes(crt),bytes(pem),bytes(sam),w,h,report):
+            transport = conn.detach()  # FreeRDP owns the descriptor until disconnect.
+            if not peer.start_peer(transport,bytes(crt),bytes(pem),bytes(sam),w,h,report):
                 raise RuntimeError("peer setup")
             while time.monotonic() < deadline:
                 result = peer.service()
@@ -398,6 +416,8 @@ def serve(tmp):
             remaining = min(90, deadline-time.monotonic())
             if remaining <= 0:
                 raise TimeoutError()
+            if progress:
+                control.send(b"RETRY")
             print(f"Waiting up to {int(remaining)}s for one reconnect. Keep this window open.", flush=True)
             try:
                 conn = first_request(listener, remaining)
@@ -405,11 +425,13 @@ def serve(tmp):
                 phase("retry-expired")
                 raise
             phase("retry-connected")
+            if progress:
+                control.send(b"RESUME")
             print("Reconnecting with the same certificate. Verify the fingerprint again.", flush=True)
         signal.alarm(0)
     sam.unlink()
     if local:
-        return session_stream(w, h)
+        return session_stream(w, h, transport)
 # begin preview only
     session, grant = permission(w, h)
     node, props = grant["streams"][0]
@@ -434,6 +456,8 @@ try:
         serve(Path(directory))
 except TimeoutError:
     phase("timeout")
+    if local:
+        raise SystemExit(22) from None
     raise SystemExit("RDP wait expired. Start a new preview.") from None
 except Exception:
     phase("failed")

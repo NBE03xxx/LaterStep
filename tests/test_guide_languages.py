@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = (
+    "docs/notes-0.4.7", "docs/install-0.4.7",
     "docs/notes-0.4.6", "docs/install-0.4.6",
     "docs/notes-0.4.5", "docs/install-0.4.5",
     "docs/notes-0.4.4", "docs/install-0.4.4",
@@ -100,5 +101,7 @@ class GuideLanguages(unittest.TestCase):
                 name = re.search(r"`(laterstep-session_[0-9.]+_amd64\.deb)`", guide.read_text())[1]
                 self.assertRegex(name, pattern)
             self.assertRegex("laterstep-session_0.3.0_amd64.deb", pattern)
-            self.assertNotRegex("laterstep-session_0.5.0_amd64.deb", pattern)
+            self.assertRegex("laterstep-session_0.5.0_amd64.deb", pattern)
+            for invalid in ("0.6.0", "0.5.0-rc.1", "0.5.01", "0.5.1234567890"):
+                self.assertNotRegex(f"laterstep-session_{invalid}_amd64.deb", pattern)
             self.assertNotRegex("laterstep-session_0.2.2~local_amd64.deb", pattern)

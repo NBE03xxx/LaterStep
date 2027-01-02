@@ -19,7 +19,7 @@ class UpdateTest(unittest.TestCase):
         with patch("platform.freedesktop_os_release", return_value={"ID":"ubuntu", "VERSION_ID":"26.04"}) as info:
             check("0.2.10", "")
             check("0.3.0", "ubuntu-26.04")
-            for version, target in [(trial, ""), ("0.3.0", ""), ("0.4.0", ""), ("0.4.0", "debian-13"), ("0.3.0", "debian-13")]:
+            for version, target in [(trial, ""), ("0.3.0", ""), ("0.4.0", ""), ("0.5.0", ""), ("0.4.0", "debian-13"), ("0.3.0", "debian-13")]:
                 with self.assertRaisesRegex(ValueError, "target"):
                     check(version, target)
             info.return_value = {"ID":"debian", "VERSION_ID":"13"}
@@ -146,6 +146,9 @@ class UpdateTest(unittest.TestCase):
     def test_signed_bridge_and_recovery(self):
         self.check_migration("0.3.4", "0.4.0")
 
+    def test_signed_remote_login_bridge(self):
+        self.check_migration("0.4.7", "0.5.0")
+
     def check_migration(self, previous, target):
         from argparse import Namespace
         from unittest.mock import Mock
@@ -163,7 +166,7 @@ class UpdateTest(unittest.TestCase):
             subprocess.run(["dpkg-deb", "--root-owner-group", "--build", ".", name], cwd=folder, check=True)
             sums = folder / "SHA256SUMS"
             sums.write_bytes(subprocess.check_output(["sha256sum", name], cwd=folder))
-            if version.startswith("0.4."):
+            if version.startswith(("0.4.", "0.5.")):
                 # Only the core is requested, even when the signed release lists the add-on.
                 with sums.open("a") as f:
                     f.write("a"*64 + f"  laterstep-rdp_{version}_amd64.deb\n")
@@ -174,7 +177,7 @@ class UpdateTest(unittest.TestCase):
         pins.write_text("4 example\n")
         mod = update["updates"]
         plan = Mock(return_value=["unused"])
-        with patch.dict(live.__globals__, RELEASE_KEY=" ".join(pub.split()[:2]), apt_plan=plan), \
+        with patch.dict(live.__globals__, RELEASE_KEY=" ".join(pub.split()[:2]), apt_plan=plan, addon_version=lambda: None), \
                 patch.dict(mod, require_platform=Mock()):
             with self.assertRaisesRegex(ValueError, "confirm-migration"):
                 live(self.cfg, args, previous, "amd64")
@@ -226,9 +229,10 @@ class UpdateTest(unittest.TestCase):
             if change:
                 (root / "pins").write_text("updated")
 
-        with patch.dict(live.__globals__, stage=stage, prepare=save, run=run, expose_package=Mock(), updates={"record": Mock(), "newer": Mock(return_value=True),
-                        "require_platform": Mock(), "migration": Mock(return_value=False)},
-                        installed_version=lambda: "2", notify=notify), \
+        checks = dict(update["updates"], record=Mock(), newer=Mock(return_value=True),
+                      require_platform=Mock(), migration=Mock(return_value=False))
+        with patch.dict(live.__globals__, stage=stage, prepare=save, run=run, expose_package=Mock(),
+                        updates=checks, installed_version=lambda: "2", notify=notify), \
                 patch.object(Path, "home", return_value=self.root), patch.object(subprocess, "run") as process:
             change = True
             with self.assertRaisesRegex(ValueError, "Settings changed"):

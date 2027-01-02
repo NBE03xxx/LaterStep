@@ -667,12 +667,17 @@ class Preferences:
             "starting": ("待受を準備中", "接続情報を準備しています。"),
             "waiting": ("接続待ち", "パスワードは今回限りです。接続情報の撮影や保存は避けてください。"),
             "auth": ("認証中", "接続元で証明書の指紋を確認してください。"),
+            "retry": ("再接続待ち", "認証中に通信が途切れました。SSH 転送を維持し、自動再接続時も同じ証明書の指紋を照合してください。"),
             "permission": ("現地の許可待ち", "画面中央で共有範囲を選んでください。30秒で自動的に拒否します。"),
             "view": ("閲覧のみ", "接続元ではマウスとキーボードを操作できません。"),
             "control": ("遠隔操作中", "この PC のキー操作やクリックでも停止できます。"),
         }
         ended = {
             "start_failed": ("待受を開始できません", "ほかの待受を終了し、共有用パッケージの導入を確認してください。"),
+            "port_busy": ("待受ポートを使用中", "この PC の 43389 番ポートが使用中です。ほかの待受や SSH 転送を確認してください。"),
+            "request_failed": ("RDP 接続要求を受信できません", "接続元の SSH 転送と RDP の接続先を確認し、待受からやり直してください。"),
+            "auth_expired": ("認証期限切れ", "認証時間は合計3分です。証明書の確認手順を準備し、新しい接続情報でやり直してください。"),
+            "retry_expired": ("再接続期限切れ", "再接続を待ちましたが接続できませんでした。SSH 転送を確認し、待受からやり直してください。"),
             "wait_expired": ("待受期限切れ", "SSH 転送を確認し、もう一度待受を開始して5分以内に接続してください。"),
             "auth_failed": ("認証・接続の未完了", "新しく待受を開始し、今回のパスワードと証明書を確認してください。"),
             "approval_expired": ("許可期限切れ", "再度接続し、30秒以内にこの PC で許可してください。"),
@@ -697,7 +702,7 @@ class Preferences:
             if state in ("managed", "blocked"):
                 self.updates.authorized(state == "managed")
                 return
-            state, *spec = state.split()
+            state, spec, remaining = remote_status(state)
             if packages.demo:
                 state = "idle" if packages.simulated else "absent"
                 sharing.set_sensitive(False)
@@ -707,7 +712,7 @@ class Preferences:
             if not available:
                 return
             title, hint = states[state]
-            indicator.set_text(tr(title))
+            indicator.set_text(tr(title) + remaining)
             note.set_text(tr(hint))
             stopped = state in ("idle", "busy") or state in ended
             valid_size = set_quality(spec, state == "idle" or state in ended)
@@ -716,7 +721,7 @@ class Preferences:
                 note.set_text(tr("この画面寸法では共有できません。別の画質または解像度を選んでください。"))
             buttons["start"].set_visible(stopped)
             buttons["start"].set_sensitive(stopped and state != "busy" and valid_size)
-            buttons["details"].set_visible(state in ("waiting", "auth"))
+            buttons["details"].set_visible(state in ("waiting", "auth", "retry"))
             buttons["details"].set_sensitive(True)
             buttons["stop"].set_visible(not stopped)
             buttons["stop"].set_sensitive(True)

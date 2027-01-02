@@ -18,11 +18,49 @@ use std::{
 type Latest = Arc<Mutex<Option<Vec<u8>>>>;
 type Mapping = <GlesRenderer as ExportMem>::TextureMapping;
 
+const FRAME_PERIOD: Duration = Duration::from_millis(100);
+const REPEAT_PERIOD: Duration = Duration::from_secs(1);
+
 pub struct Stream {
     size: (i32, i32),
     child: Child,
     worker: Option<JoinHandle<()>>,
     latest: Latest,
+    private: bool,
+}
+
+// A private stream has one reader from the start. Rate-limit consecutive
+// changes, but don't make the first change after a pause wait for a tick.
+fn private_wait(changed: Option<Duration>, sent: Option<Duration>, pending: bool) -> Duration {
+    if pending {
+        FRAME_PERIOD.saturating_sub(changed.unwrap_or(FRAME_PERIOD))
+    } else {
+        REPEAT_PERIOD.saturating_sub(sent.unwrap_or_default())
+    }
+}
+
+#[test]
+fn private_stream_wakes_for_changes_but_caps_continuous_motion() {
+    let recent = Some(Duration::from_millis(20));
+    assert_eq!(private_wait(None, None, true), Duration::ZERO);
+    assert_eq!(private_wait(None, None, false), REPEAT_PERIOD);
+    assert_eq!(
+        private_wait(recent, recent, true),
+        Duration::from_millis(80)
+    );
+    assert_eq!(
+        private_wait(recent, recent, false),
+        Duration::from_millis(980)
+    );
+    // A keepalive must not postpone the next interactive frame.
+    assert_eq!(
+        private_wait(Some(REPEAT_PERIOD), recent, true),
+        Duration::ZERO
+    );
+    assert_eq!(
+        private_wait(recent, Some(REPEAT_PERIOD), false),
+        Duration::ZERO
+    );
 }
 
 fn send_frame(rdp: bool, changed: bool, age: Duration, elapsed: Option<Duration>) -> bool {
@@ -112,6 +150,7 @@ impl Stream {
             child,
             worker: None,
             latest: Default::default(),
+            private,
         };
         let pending = Arc::downgrade(&stream.latest);
         // Never wait for a consumer in the compositor. Repeat the latest frame
@@ -119,17 +158,34 @@ impl Stream {
         stream.worker = Some(thread::Builder::new().name("screencast".into()).spawn(
             move || {
                 let mut current = None;
-                let mut sent = None;
+                let mut sent: Option<Instant> = None;
+                let mut last_change: Option<Instant> = None;
                 let joined = Instant::now();
                 loop {
                     let start = Instant::now();
                     let Some(slot) = pending.upgrade() else {
                         break;
                     };
-                    let pending_frame = slot.lock().unwrap().take();
+                    let mut queued = slot.lock().unwrap();
+                    if private {
+                        let wait = private_wait(
+                            last_change.map(|t| start.duration_since(t)),
+                            sent.map(|t| start.duration_since(t)),
+                            queued.is_some(),
+                        );
+                        if !wait.is_zero() {
+                            drop(queued);
+                            drop(slot);
+                            thread::park_timeout(wait);
+                            continue;
+                        }
+                    }
+                    let pending_frame = queued.take();
+                    drop(queued);
                     drop(slot);
                     let changed = pending_frame.is_some();
                     if changed {
+                        last_change = Some(start);
                         current = pending_frame;
                     }
                     if let Some(frame) = &current {
@@ -148,7 +204,9 @@ impl Stream {
                             sent = Some(start);
                         }
                     }
-                    thread::sleep(Duration::from_millis(100).saturating_sub(start.elapsed()));
+                    if !private {
+                        thread::sleep(FRAME_PERIOD.saturating_sub(start.elapsed()));
+                    }
                 }
             },
         )?);
@@ -156,6 +214,15 @@ impl Stream {
             println!("share node={name} size={width}x{height}");
         }
         Ok(stream)
+    }
+
+    fn publish(&self, frame: Vec<u8>) {
+        *self.latest.lock().unwrap() = Some(frame);
+        if self.private {
+            if let Some(worker) = &self.worker {
+                worker.thread().unpark();
+            }
+        }
     }
 
     #[cfg(feature = "kms")]
@@ -166,7 +233,7 @@ impl Stream {
                 frame.extend_from_slice(&[p[2], p[1], p[0], 255]);
             }
         }
-        *self.latest.lock().unwrap() = Some(frame);
+        self.publish(frame);
     }
     pub fn check(&mut self) -> Result<()> {
         if self.worker.as_ref().is_some_and(|w| w.is_finished()) {
@@ -192,14 +259,14 @@ impl Stream {
     pub fn submit(&self, renderer: &mut GlesRenderer, pixels: Mapping, flip: bool) -> Result<()> {
         let data = renderer.map_texture(&pixels)?;
         if !flip {
-            *self.latest.lock().unwrap() = Some(data.to_vec());
+            self.publish(data.to_vec());
             return Ok(());
         }
         let mut frame = Vec::with_capacity(data.len());
         for row in data.chunks_exact(self.size.0 as usize * 4).rev() {
             frame.extend_from_slice(row);
         }
-        *self.latest.lock().unwrap() = Some(frame);
+        self.publish(frame);
         Ok(())
     }
 }
@@ -209,6 +276,7 @@ impl Drop for Stream {
         let _ = self.child.wait();
         self.latest = Default::default();
         if let Some(worker) = self.worker.take() {
+            worker.thread().unpark();
             let _ = worker.join();
         }
     }

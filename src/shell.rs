@@ -303,6 +303,7 @@ struct Label {
     pin_background: bool,
     menu: bool,
     calendar_cell: bool,
+    code_row: bool,
     // Width of the buttons excluded from this tile. Negative for left buttons.
     heading_buttons: Option<i32>,
     note: bool,
@@ -539,6 +540,7 @@ impl Tile {
                 ),
                 menu: false,
                 calendar_cell: false,
+                code_row: false,
                 slider: None,
                 symbol: None,
                 detail: None,
@@ -1893,9 +1895,10 @@ impl App {
             if !self.lock.active && !self.lock.requested && !self.cast.active {
                 let rows = session.labels();
                 let count = rows.len();
-                let w = scaled_menu_width(540, area.size.w);
+                let w = scaled_menu_width(580, area.size.w);
                 let x = area.loc.x + (area.size.w - w) / 2;
-                let y = area.loc.y + (area.size.h - count as i32 * row_height()).max(0) / 2;
+                let height = row_height().min(area.size.h / (count as i32).max(1)).max(1);
+                let y = area.loc.y + (area.size.h - count as i32 * height).max(0) / 2;
                 for (j, label) in rows.into_iter().enumerate() {
                     let action = match count - j {
                         1 if count > 1 => Control::StopCast,
@@ -1904,12 +1907,15 @@ impl App {
                     };
                     let mut tile = Tile::new(
                         x,
-                        y + j as i32 * row_height(),
+                        y + j as i32 * height,
                         w,
                         label,
                         j == 0 || self.shell.hover == Some(action) && action != Control::Dismiss,
                         action,
                     );
+                    tile.rect.size.h = height;
+                    tile.label.height = height;
+                    tile.label.code_row = matches!(j, 3 | 5 | 6);
                     tile.label.calendar_cell = true;
                     tile.label.use_palette = true;
                     tile.label.outlined = j > 0 && action != Control::Dismiss;

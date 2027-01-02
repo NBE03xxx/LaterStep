@@ -52,7 +52,7 @@ def check_target(version, target):
     debian = version.endswith("+deb13")
     expected = ("debian", "13") if debian else ("ubuntu", "26.04")
     if (host != expected or (target and target != "-".join(expected))
-            or (not target and version.startswith(("0.3.", "0.4.")))):
+            or (not target and version.startswith(("0.3.", *updates["RDP_SERIES"])))):
         raise ValueError("Package target mismatch / この OS 用のパッケージではありません")
 
 
@@ -117,7 +117,7 @@ def stage(source, directory, arch, with_rdp=False):
     matches = re.findall(rf"^([0-9a-f]{{64}})  (laterstep-session_({pattern})_amd64\.deb)$",
                          manifest.decode(), re.M)
     if len(matches) != 1:
-        raise ValueError("Expected one stable deb / 0.2〜0.4 系の本体の正式版 deb が1件必要です")
+        raise ValueError("Expected one stable deb / 0.2〜0.5 系の本体の正式版 deb が1件必要です")
     digest, filename, version = matches[0]
     if sum("  laterstep-session_" in line for line in manifest.decode().splitlines()) != 1:
         raise ValueError("Duplicate or mixed desktop packages")
@@ -135,7 +135,7 @@ def stage(source, directory, arch, with_rdp=False):
     if with_rdp:
         name = f"laterstep-rdp_{version}_amd64.deb"
         rows = [row for row in manifest.decode().splitlines() if "  laterstep-rdp_" in row]
-        if (not version.startswith("0.4.") or len(rows) != 1
+        if (not version.startswith(updates["RDP_SERIES"]) or len(rows) != 1
                 or not re.fullmatch(r"[0-9a-f]{64}  " + re.escape(name), rows[0])
                 or run("dpkg-deb", "-f", directory / DEB, "Provides") != ABI):
             raise ValueError("Missing, mixed or incompatible RDP release")
@@ -175,8 +175,9 @@ def check_root(root):
 
 
 def installed_version():
-    status, version = run("dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "laterstep-session").split()
-    if status != "installed":
+    status = run("dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "laterstep-session")
+    version = updates["package_version"](status)
+    if version is None:
         raise ValueError("LaterStep is not installed / LaterStep が未導入です")
     return version
 
@@ -276,7 +277,7 @@ def online(root, installed, arch, version, confirmed=False):
 
 
 def live(root, args, installed, arch):
-    if installed.startswith("0.4."):
+    if installed.startswith(updates["RDP_SERIES"]):
         require_core_only()
     updates["require_platform"](arch)
     with tempfile.TemporaryDirectory(dir="/tmp") as temp:
@@ -369,8 +370,14 @@ def check_bundle_plan(plan, changes):
 def bundle_plan(directory, current, had, version, want, rollback):
     if installed_version() != current or addon_version() != (current if had else None):
         raise ValueError("Installed versions changed or mixed")
-    if not current.startswith("0.4.") or not version.startswith(("0.3.", "0.4.")):
+    if (not current.startswith(updates["RDP_SERIES"])
+            or not all(updates["VERSION"].fullmatch(v) for v in (current, version))
+            or (current != version and not updates["newer"](version, current)
+                and not updates["newer"](current, version))):
         raise ValueError("Unsupported transition")
+    # Preserve the installed package set across the 0.4 / 0.5 boundary.
+    if current.startswith("0.5.") != version.startswith("0.5.") and had != want:
+        raise ValueError("Change the optional package separately")
     if rollback != updates["newer"](current, version):
         raise ValueError("Use --rollback only for downgrades / 旧版への復旧には --rollback が必要です")
     changes = {}
@@ -412,8 +419,8 @@ def package_lock():
 
 
 def managed_transition(current, version, had, want, rollback):
-    if not all(updates["VERSION"].fullmatch(v) and v.startswith("0.4.") for v in (current, version)):
-        raise ValueError("Only stable 0.4 packages can be managed here")
+    if not all(updates["VERSION"].fullmatch(v) and v.startswith(updates["RDP_SERIES"]) for v in (current, version)):
+        raise ValueError("Only stable 0.4 and 0.5 packages can be managed here")
     # Never silently add or discard the optional package on a version change.
     if current == version:
         if had == want or rollback:
@@ -457,6 +464,8 @@ def bundle(root, args, installed, arch):
             if version != args.version or had != args.had:
                 raise ValueError("The selected package state changed")
             managed_transition(installed, version, had, want, args.rollback)
+        if args.confirm and not managed:
+            confirm_migration(installed, version, args.confirm_migration)
         bundle_plan(new, installed, had, version, want, args.rollback)
         print(f"{CORE} {installed} -> {version}, {RDP} {had} -> {want}", flush=True)
         if not args.confirm:
@@ -505,6 +514,7 @@ def manage(root, args, installed, arch):
     want = args.with_rdp
     rollback = updates["newer"](installed, args.version)
     managed_transition(installed, args.version, args.had, want, rollback)
+    confirm_migration(installed, args.version, args.confirm_migration)
     if args.saved:
         if (updates["bundle_backup"](args.saved) != (args.version, want)
                 or updates["newer"](args.version, installed)):
@@ -544,9 +554,6 @@ def main():
     commands.add_parser("login")
     online_parser = commands.add_parser("upgrade")
     online_parser.add_argument("version")
-    for command in (upgrade, online_parser):
-        command.add_argument("--confirm-migration", action="store_true",
-                             help="Confirm the move to the next release series")
     privileged = commands.add_parser("apply", help="internal authenticated install")
     privileged.add_argument("installed")
     privileged.add_argument("version")
@@ -565,6 +572,9 @@ def main():
     managed.add_argument("--with-rdp", action="store_true")
     managed.add_argument("--saved", type=Path)
     managed.add_argument("--confirm", required=True, action="store_true")
+    for command in (upgrade, online_parser, pair, managed):
+        command.add_argument("--confirm-migration", action="store_true",
+                             help="Confirm the move to the next release series")
     for action in ("apply-bundle", "apply-managed"):
         admin = commands.add_parser(action, help="internal authenticated install")
         admin.add_argument("current")

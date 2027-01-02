@@ -615,10 +615,14 @@ GitHub に接続し、新しい正式版があれば通知します。自動で�
 再ログインすると更新が反映されます。	Sign out and back in to use the update.
 最終確認	Last checked
 公開版	Published version
-更新対象は Ubuntu 26.04 amd64 用の 0.2 系・0.3 系・0.4 系の正式版です。	Updates require a stable 0.2.x, 0.3.x or 0.4.x package for Ubuntu 26.04 amd64.
+導入状態を確認できません。dpkg --audit の結果と退避先を確認してください。	Cannot verify installation status. Check the output of dpkg --audit and your backup.
+更新対象は Ubuntu 26.04 amd64 用の 0.2 系・0.3 系・0.4 系・0.5 系の正式版です。	Updates require a stable 0.2.x, 0.3.x, 0.4.x or 0.5.x package for Ubuntu 26.04 amd64.
 この環境または公開版は更新対象外です。	This system or release is not supported by the updater.
 公開版の情報を確認できませんでした。	Could not verify the release information.
 0.3 系に移行します。変更内容を確認してください。設定は引き継がれます。旧版に戻すには退避先とヘルプの復旧手順を使います。	Moving to 0.3.x. Review the release notes first. Your settings will carry over. To go back, use the backup and the recovery instructions in Help.
+0.5 系へ移行し、設定を引き継ぎます。リモートログインは自動で有効になりません。	Moving to 0.5.x keeps your settings. Remote login stays off.
+本体のみを更新します。	Only the desktop will be updated.
+旧版に戻すには、退避先とヘルプの復旧手順を使います。	To go back, use your backup and follow the recovery steps in Help.
 0.4 系に移行します。設定を引き継ぎ、本体だけを更新します。リモートアクセスは別途導入できます。	Moving to 0.4.x. This updates only the desktop and keeps your settings. You can install Remote Access separately.
 最新です	Up to date
 更新履歴はありません	No updates recorded.
@@ -825,12 +829,9 @@ RDP  ·  {name} の画面全体を共有しますか？	RDP  ·  Share the entir
 パスワードを入力して Enter で解除	Enter your password and press Enter to unlock
 Caps Lock が有効です	Caps Lock is on
 1　接続元で SSH 転送を開始	1   Start SSH forwarding on the client
-この PC の SSH ユーザー名とホスト名または IP を入力します。接続元でコマンドを実行し、SSH のホスト鍵を確認して端末を開いたままにします。	Enter the SSH username and hostname or IP of this PC. Run the command on the client, verify the SSH host key and keep the terminal open.
 コマンドをコピー	Copy command
 user@host の形式で指定してください。	Use the format user@host.
-この PC にコピーしました。接続元の端末で実行してください。	Copied on this PC. Run the command in the client terminal.
 2　RDP の準備と Windows 用ファイルの保存	2   Prepare RDP or save a Windows profile
-Windows には下のファイルを転送します。Remmina では RDP・NLA と上記の転送サイズを選びます。準備ができたらこの PC で待受を開始し、5分以内に接続します。	Transfer the file below to Windows. In Remmina, select RDP, NLA and the video size shown above. When ready, start listening here and connect within five minutes.
 Windows 用 .rdp を保存…	Save .rdp for Windows…
 この PC に拡張子 .rdp で保存してください。	Choose a local file with the .rdp extension.
 保存しました。今回のパスワードや証明書は含まれません。	Saved without the one-time password or certificate.
@@ -838,7 +839,6 @@ Windows 用 .rdp を保存…	Save .rdp for Windows…
 保存できませんでした。保存先を確認してください。	Could not save the file. Check the destination.
 3　証明書を照合して、この PC で許可	3   Check the certificate and approve on this PC
 接続情報の SHA-256 を上段から順に全64桁照合します。不一致や確認できない場合は中止してください。	Compare all 64 SHA-256 digits in connection details, top row first. Cancel if they differ or cannot be verified.
-Windows では証明書を DER 形式で保存し、PowerShell で確認できます。詳しくは F1 を押してください。	On Windows, export the certificate in DER format and check it in PowerShell. Press F1 for instructions.
 30秒以内に Alt＋Shift＋Y で閲覧、Alt＋Shift＋R で操作を許可します。Esc で拒否できます。	Within 30 seconds, press Alt+Shift+Y for viewing or Alt+Shift+R for control. Press Esc to deny.
 待受を開始できません	Could not start listening
 ほかの待受を終了し、共有用パッケージの導入を確認してください。	Stop other listeners and check the Desktop Sharing package.
@@ -888,3 +888,20 @@ GitHub から取得し、署名と依存関係を確認します。現在のパ�
 この PC の画面の縦横比に自動で合わせます。解像度は変わりません。転送サイズが変わったら接続ファイルを作り直してください。	The video automatically matches this screen’s aspect ratio. This PC keeps its display resolution. Save a new connection file if the video size changes.
 画質を保存できませんでした。	Could not save the quality setting.
 この画面寸法では共有できません。別の画質または解像度を選んでください。	This screen size is not supported. Select another quality or display resolution.
+この PC にコピーしました。	Copied on this PC.
+この PC の SSH 接続先を入力します。接続元の端末でコマンドを1行で実行し、ホスト鍵を照合してください。認証後に何も表示されなくても、端末は開いたままにします。	Enter the SSH address of this PC. Run the command as one line on the client and verify the host key. Leave the terminal open even if nothing appears after authentication.
+Windows では .rdp を渡すか、下のコマンドを Win＋R で実行します。Remmina では RDP・NLA と上記の転送サイズを指定します。待受を開始してから5分以内に接続してください。	On Windows, use the .rdp file or press Win+R and run the command below. In Remmina, select RDP, NLA and the video size above. Connect within five minutes of starting the listener.
+Windows では「証明書の表示」から今回の証明書を DER 形式で新規保存します。別の PowerShell で保存先に合わせてパスを変更し、実行してください。	On Windows, use View Certificate to export the current certificate to a new DER file. In a second PowerShell window, replace the path with the actual file path and run the command.
+リモートアクセス  ·  再接続待ち	Remote Access  ·  Awaiting reconnection
+一時パスワード  ·  空白なしで入力（数字と小文字 a〜f）	One-time password  ·  No spaces (digits and lowercase a–f)
+証明書の SHA-256  ·  上から全64桁を照合	Certificate SHA-256  ·  Check all 64 digits, top row first
+再接続待ち	Awaiting reconnection
+認証中に通信が途切れました。SSH 転送を維持し、自動再接続時も同じ証明書の指紋を照合してください。	Connection interrupted during authentication. Keep SSH open and verify the same certificate fingerprint on reconnection.
+待受ポートを使用中	Listening port in use
+この PC の 43389 番ポートが使用中です。ほかの待受や SSH 転送を確認してください。	Port 43389 on this PC is in use. Check other listeners and SSH tunnels.
+RDP 接続要求を受信できません	No RDP request received
+接続元の SSH 転送と RDP の接続先を確認し、待受からやり直してください。	Check SSH forwarding and the RDP destination on the client, then start listening again.
+認証期限切れ	Authentication timed out
+認証時間は合計3分です。証明書の確認手順を準備し、新しい接続情報でやり直してください。	Authentication has a three-minute total limit. Prepare to check the certificate and try again with new connection details.
+再接続期限切れ	Reconnection timed out
+再接続を待ちましたが接続できませんでした。SSH 転送を確認し、待受からやり直してください。	The client did not reconnect in time. Check SSH forwarding and start listening again.

@@ -1,5 +1,21 @@
 """Connection aids for the local settings window. No credential transport."""
 
+def remote_status(reply):
+    state, *spec = reply.split()
+    remaining = ""
+    if state in ("waiting", "auth", "retry", "permission") and len(spec) == 6:
+        seconds = int(spec.pop())
+        remaining = f"   {seconds // 60:02d}:{seconds % 60:02d}"
+    return state, spec, remaining
+
+
+def windows_command(size):
+    width, height = size
+    if not width or not height:
+        return ""
+    return f"mstsc /v:127.0.0.1:43389 /w:{width} /h:{height} /prompt"
+
+
 def ssh_forward(destination):
     import ipaddress
     import re
@@ -41,6 +57,35 @@ def save_rdp_profile(path, size):
 
 
 def connection_guide(page):
+    def command_row(items, command):
+        code = label(command, "detail")
+        code.add_css_class("monospace")
+        code.set_wrap_mode(Pango.WrapMode.CHAR)
+        code.set_selectable(True)
+        items.append(code)
+        row = box(False, 8)
+        copy = Gtk.Button(label=tr("コマンドをコピー"))
+        copied = label(tr("この PC にコピーしました。"), "detail")
+        copied.set_visible(False)
+        row.append(copy)
+        row.append(copied)
+        items.append(row)
+
+        def clicked(button):
+            if code.get_text():
+                button.get_clipboard().set(code.get_text())
+                copied.set_visible(True)
+
+        copy.connect("clicked", clicked)
+
+        def refresh(value):
+            code.set_text(value)
+            copy.set_sensitive(bool(value))
+            copied.set_visible(False)
+
+        refresh(command)
+        return refresh
+
     def step(title, text):
         section = Gtk.Expander(label=tr(title))
         items = box(True, 6)
@@ -75,6 +120,8 @@ def connection_guide(page):
         if len(spec) != 5 or spec[0] not in presets:
             choice.set_sensitive(False)
             export.set_sensitive(False)
+            set_mstsc("")
+            previous = None
             return False
         if spec != previous or choice.get_active_id() != spec[0]:
             sizes = dict(zip(presets, spec[1:]))
@@ -83,6 +130,7 @@ def connection_guide(page):
             with choice.handler_block(handler):
                 choice.replace_options(options, spec[0])
             video = tuple(map(int, sizes[spec[0]].split("x")))
+            set_mstsc(windows_command(video))
             result.set_visible(False)
             previous = spec
         choice.set_sensitive(idle)
@@ -90,41 +138,28 @@ def connection_guide(page):
         return all(video)
 
     ssh, first = step("1　接続元で SSH 転送を開始",
-                      "この PC の SSH ユーザー名とホスト名または IP を入力します。接続元でコマンドを実行し、SSH のホスト鍵を確認して端末を開いたままにします。")
+                      "この PC の SSH 接続先を入力します。接続元の端末でコマンドを1行で実行し、ホスト鍵を照合してください。認証後に何も表示されなくても、端末は開いたままにします。")
     row = box(False, 6)
     target = Gtk.Entry(placeholder_text="user@host", max_length=320, hexpand=True)
-    copy = Gtk.Button(label=tr("コマンドをコピー"), sensitive=False)
     row.append(target)
-    row.append(copy)
     first.append(row)
-    preview = label("", "detail")
-    preview.set_wrap_mode(Pango.WrapMode.CHAR)
-    preview.set_selectable(True)
-    first.append(preview)
+    set_ssh = command_row(first, "")
     status = label("", "detail")
     first.append(status)
 
     def changed(entry):
         command = ssh_forward(entry.get_text())
-        copy.set_sensitive(bool(command))
-        preview.set_text(command or "")
+        set_ssh(command or "")
         status.set_text(tr("user@host の形式で指定してください。") if entry.get_text() and not command else "")
         status.set_visible(bool(status.get_text()))
 
-    def copy_command(button):
-        command = ssh_forward(target.get_text())
-        if command:
-            button.get_clipboard().set(command)
-            status.set_text(tr("この PC にコピーしました。接続元の端末で実行してください。"))
-            status.set_visible(True)
-
     target.connect("changed", changed)
     changed(target)
-    copy.connect("clicked", copy_command)
 
     rdp, second = step("2　RDP の準備と Windows 用ファイルの保存",
-                       "Windows には下のファイルを転送します。Remmina では RDP・NLA と上記の転送サイズを選びます。準備ができたらこの PC で待受を開始し、5分以内に接続します。")
+                       "Windows では .rdp を渡すか、下のコマンドを Win＋R で実行します。Remmina では RDP・NLA と上記の転送サイズを指定します。待受を開始してから5分以内に接続してください。")
     second.append(label("127.0.0.1:43389  ·  laterstep"))
+    set_mstsc = command_row(second, "")
     export = Gtk.Button(label=tr("Windows 用 .rdp を保存…"), halign=Gtk.Align.START)
     second.append(export)
     result = label("", "detail")
@@ -163,7 +198,8 @@ def connection_guide(page):
     export.connect("clicked", choose)
     verify, third = step("3　証明書を照合して、この PC で許可",
                          "接続情報の SHA-256 を上段から順に全64桁照合します。不一致や確認できない場合は中止してください。")
-    third.append(label(tr("Windows では証明書を DER 形式で保存し、PowerShell で確認できます。詳しくは F1 を押してください。"), "detail"))
+    third.append(label(tr("Windows では「証明書の表示」から今回の証明書を DER 形式で新規保存します。別の PowerShell で保存先に合わせてパスを変更し、実行してください。"), "detail"))
+    command_row(third, r"""(Get-FileHash -Algorithm SHA256 "$HOME\Downloads\rdp.cer").Hash -replace '(.{8})','$1 '""")
     third.append(label(tr("30秒以内に Alt＋Shift＋Y で閲覧、Alt＋Shift＋R で操作を許可します。Esc で拒否できます。"), "detail"))
     steps = (ssh, rdp, verify)
 
@@ -267,7 +303,9 @@ class RemotePackages:
         self.remove.set_visible(u.paired)
         self.lookup.set_visible(u.paired)
         self.upgrade.set_visible(bool(u.paired and u.target))
-        if not supported:
+        if u.incomplete:
+            text = tr("導入状態を確認できません。dpkg --audit の結果と退避先を確認してください。")
+        elif not supported:
             text = tr("Ubuntu 26.04 amd64 の正式版で利用できます。")
         elif u.relogin:
             text = u.versions.get_text()
@@ -293,7 +331,7 @@ class RemotePackages:
             action = "削除する"
             self.accept.add_css_class("destructive-action")
         elif self.updates.paired:
-            text = tr("本体とリモートアクセスを一緒に更新します。")
+            text = self.updates.update_notice(target).rstrip()
             action = "取得して更新"
         else:
             text = tr("リモートアクセスを追加します。再ログイン後、手動で待受を開始できます。")

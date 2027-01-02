@@ -213,9 +213,12 @@ class UpdatePage:
         self.confirm(False)
         running = os.environ.get("LATERSTEP_RUNNING_VERSION", "—")
         try:
-            installed = subprocess.check_output(
+            status = subprocess.check_output(
                 ["/usr/bin/dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "laterstep-session"],
-                stderr=subprocess.DEVNULL, text=True, timeout=3).removeprefix("installed ").strip()
+                stderr=subprocess.DEVNULL, text=True, timeout=3)
+            installed = package_version(status) or "—"
+        except ValueError:
+            installed = "?"
         except (OSError, subprocess.SubprocessError):
             installed = "—"
         supported = True
@@ -243,16 +246,19 @@ class UpdatePage:
         self.target = (version if eligible and known and not pending and not self.lookup_failed
                        and newer(version, installed) else None)
         try:
-            addon = addon_version() if eligible and installed.startswith("0.4.") else None
+            addon = addon_version() if eligible and installed.startswith(RDP_SERIES) else None
         except (OSError, ValueError, subprocess.SubprocessError):
             addon = "?"
         if self.packages and self.packages.demo:
             addon = installed if self.packages.simulated else None
+        self.incomplete = installed == "?" or addon == "?"
+        if installed == "?":
+            addon = "?"
         self.paired = addon is not None
         if self.paired and (not self.packages or addon != installed):
             self.target = None
         if self.packages:
-            self.packages.refresh(addon, bool(eligible and installed.startswith("0.4.") and (running == installed or pending)))
+            self.packages.refresh(addon, bool(eligible and installed.startswith(RDP_SERIES) and (running == installed or pending)))
         self.install.set_visible(bool(self.target))
         self.notes.set_visible(bool(known) and cache.get("checked") != "TEST")
         if known:
@@ -260,11 +266,13 @@ class UpdatePage:
         text = tr("最終確認") + "  " + str(cache.get("checked", "—"))
         if known:
             text += "\n" + tr("公開版") + "  " + version
-        if not eligible:
-            text += "\n" + tr("更新対象は Ubuntu 26.04 amd64 用の 0.2 系・0.3 系・0.4 系の正式版です。")
+        if self.incomplete:
+            text += "\n" + tr("導入状態を確認できません。dpkg --audit の結果と退避先を確認してください。")
+        elif not eligible:
+            text += "\n" + tr("更新対象は Ubuntu 26.04 amd64 用の 0.2 系・0.3 系・0.4 系・0.5 系の正式版です。")
         elif known and installed == version and not self.lookup_failed:
             text += "    " + tr("最新です")
-        if self.paired:
+        if self.paired and not self.incomplete:
             if addon != installed:
                 text += "\n" + tr("本体と追加パッケージの導入状態を確認してください。")
             elif self.packages and self.target:
@@ -273,6 +281,20 @@ class UpdatePage:
                 text += "\n" + tr("リモートアクセスを導入済みです。ログアウト後に本体と一緒に更新してください。")
         self.info.set_text(text)
         self.refresh_records()
+
+    def update_notice(self, target):
+        paired = tr("本体とリモートアクセスを一緒に更新します。") if self.paired else ""
+        if not migration(self.installed, target):
+            return paired + "\n" if paired else ""
+        if target.startswith("0.5."):
+            return "\n".join([
+                tr("0.5 系へ移行し、設定を引き継ぎます。リモートログインは自動で有効になりません。"),
+                paired or tr("本体のみを更新します。"),
+                tr("旧版に戻すには、退避先とヘルプの復旧手順を使います。"),
+            ]) + "\n"
+        if target.startswith("0.4."):
+            return tr("0.4 系に移行します。設定を引き継ぎ、本体だけを更新します。リモートアクセスは別途導入できます。") + "\n"
+        return tr("0.3 系に移行します。変更内容を確認してください。設定は引き継がれます。旧版に戻すには退避先とヘルプの復旧手順を使います。") + "\n"
 
     def confirm(self, show, recovery=None):
         self.selected_recovery = recovery
@@ -297,12 +319,7 @@ class UpdatePage:
             self.accept_update.set_label(tr("パッケージを戻す"))
         elif show and self.target:
             self.accept_update.set_label(tr("取得して更新"))
-            notice = tr("本体とリモートアクセスを一緒に更新します。") + "\n" if self.paired else ""
-            if migration(self.installed, self.target):
-                if self.target.startswith("0.4."):
-                    notice = tr("0.4 系に移行します。設定を引き継ぎ、本体だけを更新します。リモートアクセスは別途導入できます。") + "\n"
-                else:
-                    notice = tr("0.3 系に移行します。変更内容を確認してください。設定は引き継がれます。旧版に戻すには退避先とヘルプの復旧手順を使います。") + "\n"
+            notice = self.update_notice(self.target)
             self.prompt.set_text(f"{self.installed} → {self.target}\n" + notice + tr(
                 "作業を保存してください。署名を確認し、旧版と設定を退避してから管理者認証を求めます。更新中は設定を変更しないでください。"))
 
@@ -373,8 +390,8 @@ class UpdatePage:
                             command.extend(["--saved", str(saved)])
                     else:
                         command = ["/usr/bin/laterstep-update", "upgrade", target]
-                        if migration(installed, target):
-                            command.append("--confirm-migration")
+                    if migration(installed, target):
+                        command.append("--confirm-migration")
                     result = subprocess.run(command,
                                             env={**os.environ, "XDG_CONFIG_HOME": str(self.root.parent)},
                                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,

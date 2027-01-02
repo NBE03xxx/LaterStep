@@ -1,6 +1,6 @@
-# Remote Access (0.4.6)
+# Remote Access
 
-[日本語](remote-access.md) · [Installing 0.4.6](install-0.4.6.en.md) · [Installing 0.4.5](install-0.4.5.en.md) · [Installing 0.4.4](install-0.4.4.en.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md)
+[日本語](remote-access.md) · [Installing 0.4.6](install-0.4.6.en.md) · [Installing 0.4.5](install-0.4.5.en.md) · [Installing 0.4.4](install-0.4.4.en.md) · [Installing 0.4.3](install-0.4.3.en.md) · [Installing 0.4.2](install-0.4.2.en.md) · [0.4.7 installation (unreleased)](install-0.4.7.en.md)
 
 ## Desktop Sharing
 
@@ -22,6 +22,12 @@ The selector shows the actual video dimensions. LaterStep does not enlarge small
 | 2560×1600 (16:10) | 1024×640 | 1280×800 | 1920×1200 | 2560×1600 |
 
 Version 0.4.5 uses a fixed video size of 1280×800.
+
+## Connecting with 0.4.7 (unreleased)
+
+On the host, open the connection instructions to find the SSH tunnel command, the Windows command for the selected resolution and the PowerShell command to check the certificate’s SHA-256 fingerprint. Copy places a command on the host clipboard. You still need to run it on the client. Prepare the SSH tunnel first because starting the listener clears the SSH account and address field.
+
+During authentication, check the remaining time. The password has five groups of four characters. The fingerprint spans two lines, each with four groups of eight digits. Hiding the details does not extend the deadline. The three-minute authentication limit includes any wait for reconnection. Connection details disappear when the host asks for permission.
 
 ## 1. Start SSH forwarding on the client
 
@@ -45,6 +51,10 @@ The examples below use 1280×800. On 0.4.6 or later, match the dimensions shown 
 - In Remmina, select RDP, server `127.0.0.1:43389`, NLA security and 1280×800.
 
 Use the name `laterstep` and the one-time password shown on the host. Enter the five groups of four characters without spaces. Do not save credentials. Choose **Show connection details** on the host. Compare all 64 SHA-256 digits in groups of eight, row 1/2 followed by row 2/2. If Windows does not show SHA-256, open View Certificate, export a new DER file and run `(Get-FileHash -Algorithm SHA256 "$HOME\Downloads\rdp.cer").Hash -replace '(.{8})','$1 '` in PowerShell, using the actual file path. Cancel if you cannot verify a match. Never install the certificate or suppress future warnings.
+
+**After checking the certificate on Windows**  If the host shows **Awaiting reconnection**, keep the SSH tunnel and the connection window open. Windows may reconnect automatically. Avoid starting a second client. If the certificate prompt appears again, compare all 64 digits again.
+
+Only a specific interruption during authentication allows one reconnect. The host waits up to 90 seconds, within the original three-minute authentication limit. If authentication is rejected or time runs out, start listening again.
 
 ## 3. Approve and stop on the host
 

@@ -17,16 +17,19 @@ import urllib.parse
 PROJECT = "NBE03xxx/LaterStep"
 API = "https://api.github.com/repos/" + PROJECT + "/releases/latest"
 RELEASES = "https://github.com/" + PROJECT + "/releases/"
-VERSION = re.compile(r"0\.[234]\.(?:0|[1-9][0-9]{0,8})")
+VERSION = re.compile(r"0\.[2345]\.(?:0|[1-9][0-9]{0,8})")
+RDP_SERIES = ("0.4.", "0.5.")
 CONFIG = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "laterstep"
 STATE = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "laterstep" / "updates"
 OFF = CONFIG / "disable-update-check"
 
 
 def newer(candidate, installed):
-    return bool(VERSION.fullmatch(candidate) and VERSION.fullmatch(installed)
-                and not (installed.startswith("0.2.") and candidate.startswith("0.4."))
-                and tuple(map(int, candidate.split("."))) > tuple(map(int, installed.split("."))))
+    if not VERSION.fullmatch(candidate) or not VERSION.fullmatch(installed):
+        return False
+    target = tuple(map(int, candidate.split(".")))
+    current = tuple(map(int, installed.split(".")))
+    return current < target and target[1] <= current[1] + 1
 
 
 class UnsupportedUpdate(ValueError):
@@ -127,7 +130,7 @@ def rollback_identity(path):
         names = {p.name for p in path.iterdir()}
         allowed = set(ROLLBACK_FILES)
         if names != allowed:
-            cores = [n for n in names if re.fullmatch(r"laterstep-session_0\.4\.(?:0|[1-9][0-9]{0,8})_amd64\.deb", n)]
+            cores = [n for n in names if re.fullmatch(r"laterstep-session_0\.[45]\.(?:0|[1-9][0-9]{0,8})_amd64\.deb", n)]
             if len(cores) != 1:
                 return None
             allowed.update(["SHA256SUMS", "SHA256SUMS.sig", "laterstep-release.pub", cores[0]])
@@ -198,12 +201,14 @@ def check(installed, login=False):
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
     require_platform()
     if not VERSION.fullmatch(installed):
-        raise UnsupportedUpdate("Expected a stable 0.2.x, 0.3.x or 0.4.x package")
+        raise UnsupportedUpdate("Expected a stable 0.2.x, 0.3.x, 0.4.x or 0.5.x package")
     with (STATE / "check.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         version = latest()
         if installed.startswith("0.2.") and version.startswith("0.4."):
             raise UnsupportedUpdate("Install 0.3.4 first / 先に 0.3.4 に更新してください")
+        if installed.startswith(("0.2.", "0.3.")) and version.startswith("0.5."):
+            raise UnsupportedUpdate("Upgrade through 0.4.7 / 0.4.7 を経由してください")
         cache = read_state("latest")
         cache.update(version=version, checked=timestamp())
         show = (login and not OFF.exists() and newer(version, installed)
@@ -220,11 +225,17 @@ def addon_version():
     if p.returncode == 1 and "no packages found matching" in p.stderr:
         return None
     p.check_returncode()
-    state, version = p.stdout.split()
+    return package_version(p.stdout)
+
+
+def package_version(status):
+    """An interrupted installation must never look like an absent package."""
+    state, _, version = status.strip().partition(" ")
     if state in ("not-installed", "config-files"):
         return None
-    if state != "installed":
-        raise ValueError("Check dpkg status / パッケージ状態を確認してください")
+    if state != "installed" or not version:
+        raise ValueError("Incomplete installation. Run dpkg --audit and check the backup / "
+                         "導入が完了していません。dpkg --audit の結果と退避先を確認してください")
     return version
 
 
@@ -232,7 +243,7 @@ def bundle_backup(folder):
     """Only infer the proposed action here. stage() authenticates the packages."""
     if not rollback_identity(folder):
         raise ValueError("Backup changed")
-    cores = list(folder.glob("laterstep-session_0.4.*_amd64.deb"))
+    cores = list(folder.glob("laterstep-session_0.[45].*_amd64.deb"))
     if len(cores) != 1:
         raise ValueError("Signed backup required")
     version = cores[0].name.split("_")[1]
@@ -247,7 +258,7 @@ def download(version, folder, with_rdp=False):
     names = ["SHA256SUMS", "SHA256SUMS.sig", "laterstep-release.pub",
              f"laterstep-session_{version}_amd64.deb"]
     if with_rdp:
-        if not version.startswith("0.4."):
+        if not version.startswith(RDP_SERIES):
             raise ValueError("Unsupported RDP release")
         names.append(f"laterstep-rdp_{version}_amd64.deb")
     for name in names:
